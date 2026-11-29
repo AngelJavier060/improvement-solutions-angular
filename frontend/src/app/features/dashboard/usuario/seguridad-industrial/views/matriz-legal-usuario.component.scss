@@ -484,6 +484,33 @@
   }
 }
 
+.obs-marca {
+  display: inline-block;
+  max-width: 220px;
+  padding: 0.125rem 0.5rem;
+  border-radius: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: normal;
+}
+
+.obs-ok {
+  background: #ecfdf5;
+  color: #059669;
+  border: 1px solid #a7f3d0;
+}
+
+.obs-falta {
+  background: #fef2f2;
+  color: #dc2626;
+  border: 1px solid #fecaca;
+}
+
+.obs-vacio {
+  color: #94a3b8;
+}
+
 .priority-badge {
   padding: 0.125rem 0.625rem;
   border-radius: 0.25rem;

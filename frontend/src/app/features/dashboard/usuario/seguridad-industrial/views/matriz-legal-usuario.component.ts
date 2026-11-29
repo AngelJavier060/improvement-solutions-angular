@@ -261,13 +261,29 @@ export class MatrizLegalUsuarioComponent implements OnInit {
 
   resolveDescription(item: any): string {
     if (!item) return '';
-    // 1) Descripción directa de la relación o del item
-    const desc = (item.description ?? item.detalle ?? item.detail ?? '').toString().trim();
-    if (desc.length > 0) return desc;
-    // 2) Si hay catálogo anidado, tomar su descripción
+    const obs = String(item.observations || '').trim();
     const matrix = (item.obligationMatrix ?? item.obligation_matrix) as any;
-    const nestedDesc = (matrix?.description ?? matrix?.detalle ?? matrix?.detail ?? '').toString().trim();
-    return nestedDesc;
+    const catalogo = String(matrix?.description ?? matrix?.detalle ?? matrix?.detail ?? '').trim();
+    const propia = String(item.description ?? item.detalle ?? item.detail ?? '').trim();
+    if (catalogo && catalogo !== obs) return catalogo;
+    if (propia && propia !== obs) return propia;
+    return catalogo;
+  }
+
+  observacionTexto(item: any): string {
+    const obs = String(item?.observations || '').trim();
+    if (!obs) return '';
+    const matrix = item?.obligationMatrix ?? item?.obligation_matrix;
+    const desc = String(item?.description || matrix?.description || '').trim();
+    if (desc && obs === desc) return '';
+    return obs;
+  }
+
+  observacionMarca(item: any): 'ok' | 'falta' | '' {
+    const texto = this.observacionTexto(item).toLowerCase();
+    if (!texto) return '';
+    if (/\bok\b/.test(texto) || /\bcumple\b/.test(texto)) return 'ok';
+    return 'falta';
   }
 
   resolveLegalRegulation(item: any): string {
