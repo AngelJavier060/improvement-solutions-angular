@@ -39,6 +39,7 @@
           type="text"
           id="legalCompliance"
           formControlName="legalCompliance"
+          maxlength="255"
           [class.is-invalid]="matrizLegalForm.get('legalCompliance')?.invalid && matrizLegalForm.get('legalCompliance')?.touched"
         >
         <div class="invalid-feedback" *ngIf="matrizLegalForm.get('legalCompliance')?.errors?.['required'] && matrizLegalForm.get('legalCompliance')?.touched">
@@ -53,6 +54,7 @@
           type="text"
           id="legalRegulation"
           formControlName="legalRegulation"
+          maxlength="255"
           [class.is-invalid]="matrizLegalForm.get('legalRegulation')?.invalid && matrizLegalForm.get('legalRegulation')?.touched"
         >
         <div class="invalid-feedback" *ngIf="matrizLegalForm.get('legalRegulation')?.errors?.['required'] && matrizLegalForm.get('legalRegulation')?.touched">
@@ -67,6 +69,7 @@
           id="description"
           rows="3"
           formControlName="description"
+          maxlength="255"
           [class.is-invalid]="matrizLegalForm.get('description')?.invalid && matrizLegalForm.get('description')?.touched"
         ></textarea>
         <div class="invalid-feedback" *ngIf="matrizLegalForm.get('description')?.errors?.['required'] && matrizLegalForm.get('description')?.touched">

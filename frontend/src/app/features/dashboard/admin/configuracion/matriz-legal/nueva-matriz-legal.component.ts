@@ -18,9 +18,9 @@ export class NuevaMatrizLegalComponent implements OnInit {
   error: string | null = null;
   successMessage: string | null = null;
   readonly limites = {
-    legalCompliance: 500,
-    legalRegulation: 2000,
-    description: 4000
+    legalCompliance: 255,
+    legalRegulation: 255,
+    description: 255
   };
 
   constructor(
@@ -30,9 +30,9 @@ export class NuevaMatrizLegalComponent implements OnInit {
     private router: Router
   ) {
     this.matrizLegalForm = this.fb.group({
-      legalCompliance: ['', [Validators.required, Validators.maxLength(500)]],
-      legalRegulation: ['', [Validators.required, Validators.maxLength(2000)]],
-      description: ['', [Validators.required, Validators.maxLength(4000)]],
+      legalCompliance: ['', [Validators.required, Validators.maxLength(255)]],
+      legalRegulation: ['', [Validators.required, Validators.maxLength(255)]],
+      description: ['', [Validators.required, Validators.maxLength(255)]],
       departmentId: ['', [Validators.required]]
     });
   }
@@ -86,6 +86,10 @@ export class NuevaMatrizLegalComponent implements OnInit {
 
   caracteres(control: string): number {
     return String(this.matrizLegalForm.get(control)?.value || '').length;
+  }
+
+  excede(control: 'legalCompliance' | 'legalRegulation' | 'description'): boolean {
+    return this.caracteres(control) > this.limites[control];
   }
 
   faltaLlenar(control: string): boolean {

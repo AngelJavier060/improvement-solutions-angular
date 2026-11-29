@@ -36,7 +36,8 @@
         >
         <div class="field-meta">
           <span class="falta-hint" *ngIf="faltaLlenar('legalCompliance')">Falta llenarlo. Por eso no se puede guardar.</span>
-          <span class="char-count">{{ caracteres('legalCompliance') }} / {{ limites.legalCompliance }}</span>
+          <span class="falta-hint" *ngIf="excede('legalCompliance')">Máximo 255 caracteres.</span>
+          <span class="char-count" [class.sobre]="excede('legalCompliance')">{{ caracteres('legalCompliance') }} / {{ limites.legalCompliance }}</span>
         </div>
       </div>
 
@@ -51,7 +52,8 @@
         >
         <div class="field-meta">
           <span class="falta-hint" *ngIf="faltaLlenar('legalRegulation')">Falta llenarlo. Por eso no se puede guardar.</span>
-          <span class="char-count">{{ caracteres('legalRegulation') }} / {{ limites.legalRegulation }}</span>
+          <span class="falta-hint" *ngIf="excede('legalRegulation')">Máximo 255 caracteres.</span>
+          <span class="char-count" [class.sobre]="excede('legalRegulation')">{{ caracteres('legalRegulation') }} / {{ limites.legalRegulation }}</span>
         </div>
       </div>
 
@@ -66,7 +68,8 @@
         ></textarea>
         <div class="field-meta">
           <span class="falta-hint" *ngIf="faltaLlenar('description')">Falta llenarlo. Por eso no se puede guardar.</span>
-          <span class="char-count">{{ caracteres('description') }} / {{ limites.description }}</span>
+          <span class="falta-hint" *ngIf="excede('description')">Máximo 255 caracteres. Recorta la descripción para poder guardar.</span>
+          <span class="char-count" [class.sobre]="excede('description')">{{ caracteres('description') }} / {{ limites.description }}</span>
         </div>
       </div>
 

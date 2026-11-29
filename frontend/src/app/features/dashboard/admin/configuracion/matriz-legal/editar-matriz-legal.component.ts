@@ -31,7 +31,7 @@ export class EditarMatrizLegalComponent implements OnInit {
     this.matrizLegalForm = this.fb.group({
       legalCompliance: ['', [Validators.required, Validators.maxLength(255)]],
       legalRegulation: ['', [Validators.required, Validators.maxLength(255)]],
-      description: ['', [Validators.required, Validators.maxLength(500)]],
+      description: ['', [Validators.required, Validators.maxLength(255)]],
       departmentId: ['', Validators.required]
     });
   }
@@ -94,7 +94,7 @@ export class EditarMatrizLegalComponent implements OnInit {
       },
       error: (err) => {
         console.error('Error al actualizar matriz legal', err);
-        this.error = 'No se pudo actualizar la matriz legal. Por favor intente nuevamente.';
+        this.error = err?.error?.message || 'No se pudo actualizar la matriz legal. Por favor intente nuevamente.';
         this.submitting = false;
       }
     });

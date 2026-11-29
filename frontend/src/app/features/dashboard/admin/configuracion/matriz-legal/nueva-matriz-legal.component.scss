@@ -131,6 +131,11 @@ form {
     .char-count {
       margin-left: auto;
       color: #64748b;
+
+      &.sobre {
+        color: #ff6347;
+        font-weight: 600;
+      }
     }
     
     textarea {

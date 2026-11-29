@@ -609,9 +609,16 @@ public class MasterDataController {
             return ResponseEntity.badRequest().body(java.util.Map.of(
                     "message", "Cumplimiento legal, regulación, descripción y departamento son obligatorios."));
         }
+        ResponseEntity<?> tooLong = matrixTextTooLong(compliance, regulation, description);
+        if (tooLong != null) {
+            return tooLong;
+        }
         if (!departmentRepository.existsById(obligationMatrix.getDepartmentId())) {
             return ResponseEntity.badRequest().body(java.util.Map.of(
                     "message", "El departamento seleccionado no existe. Vuelva a cargar la lista e intente de nuevo."));
+        }
+        if (complianceAlreadyExists(compliance, null)) {
+            return duplicateCompliance();
         }
         obligationMatrix.setLegalCompliance(compliance);
         obligationMatrix.setLegalRegulation(regulation);
@@ -623,18 +630,32 @@ public class MasterDataController {
 
     @PutMapping("/obligation-matrices/{id}")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
-    public ResponseEntity<ObligationMatrix> updateObligationMatrix(@PathVariable Long id, @RequestBody ObligationMatrix obligationMatrix) {
+    public ResponseEntity<?> updateObligationMatrix(@PathVariable Long id, @RequestBody ObligationMatrix obligationMatrix) {
         Optional<ObligationMatrix> existingObligationMatrixOpt = obligationMatrixRepository.findById(id);
         if (existingObligationMatrixOpt.isEmpty()) {
             return ResponseEntity.notFound().build();
         }
 
+        String compliance = text(obligationMatrix.getLegalCompliance());
+        String regulation = text(obligationMatrix.getLegalRegulation());
+        String description = text(obligationMatrix.getDescription());
+        if (compliance.isBlank() || regulation.isBlank() || description.isBlank() || obligationMatrix.getDepartmentId() == null) {
+            return ResponseEntity.badRequest().body(java.util.Map.of(
+                    "message", "Cumplimiento legal, regulación, descripción y departamento son obligatorios."));
+        }
+        ResponseEntity<?> tooLong = matrixTextTooLong(compliance, regulation, description);
+        if (tooLong != null) {
+            return tooLong;
+        }
+        if (complianceAlreadyExists(compliance, id)) {
+            return duplicateCompliance();
+        }
         ObligationMatrix existingObligationMatrix = existingObligationMatrixOpt.get();
-        existingObligationMatrix.setLegalCompliance(text(obligationMatrix.getLegalCompliance()));
-        existingObligationMatrix.setLegalRegulation(text(obligationMatrix.getLegalRegulation()));
-        existingObligationMatrix.setDescription(text(obligationMatrix.getDescription()));
+        existingObligationMatrix.setLegalCompliance(compliance);
+        existingObligationMatrix.setLegalRegulation(regulation);
+        existingObligationMatrix.setDescription(description);
         existingObligationMatrix.setDepartmentId(obligationMatrix.getDepartmentId());
-        existingObligationMatrix.setName(text(obligationMatrix.getLegalCompliance()));
+        existingObligationMatrix.setName(compliance);
         existingObligationMatrix.setUpdatedAt(LocalDateTime.now());
         return ResponseEntity.ok(obligationMatrixRepository.save(existingObligationMatrix));
     }
@@ -649,7 +670,41 @@ public class MasterDataController {
         return ResponseEntity.ok().build();
     }
 
+    private static final int MATRIX_TEXT_MAX = 255;
+
     private static String text(String value) {
         return value == null ? "" : value.trim();
+    }
+
+    private static String complianceKey(String value) {
+        return text(value).replaceAll("\\s+", " ").toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private boolean complianceAlreadyExists(String compliance, Long exceptId) {
+        String key = complianceKey(compliance);
+        return obligationMatrixRepository.findAll().stream().anyMatch(row ->
+                (exceptId == null || !exceptId.equals(row.getId()))
+                        && key.equals(complianceKey(row.getLegalCompliance())));
+    }
+
+    private static ResponseEntity<?> duplicateCompliance() {
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(java.util.Map.of(
+                "message", "Ya existe una matriz con ese cumplimiento legal. Cada registro es único y no se puede repetir."));
+    }
+
+    private static ResponseEntity<?> matrixTextTooLong(String compliance, String regulation, String description) {
+        if (compliance.length() > MATRIX_TEXT_MAX) {
+            return ResponseEntity.badRequest().body(java.util.Map.of(
+                    "message", "Cumplimiento legal admite máximo 255 caracteres."));
+        }
+        if (regulation.length() > MATRIX_TEXT_MAX) {
+            return ResponseEntity.badRequest().body(java.util.Map.of(
+                    "message", "Regulación legal admite máximo 255 caracteres."));
+        }
+        if (description.length() > MATRIX_TEXT_MAX) {
+            return ResponseEntity.badRequest().body(java.util.Map.of(
+                    "message", "La descripción admite máximo 255 caracteres. Recórtala y vuelve a guardar."));
+        }
+        return null;
     }
 }
