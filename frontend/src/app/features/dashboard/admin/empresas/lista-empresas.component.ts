@@ -254,7 +254,7 @@ export class ListaEmpresasComponent implements OnInit {
 
   openNuevaEmpresaModal(): void {
     const dialogRef = this.dialog.open(NuevaEmpresaComponent, {
-      width: '600px',
+      width: '980px',
       maxWidth: '90vw',
       maxHeight: '90vh',
       panelClass: 'custom-modal',

@@ -980,12 +980,18 @@ public class BusinessController {
             Business createdBusiness = businessService.create(business);
             return new ResponseEntity<>(createdBusiness, HttpStatus.CREATED);
         } catch (DataIntegrityViolationException dive) {
-            log.error("[BusinessController] Violación de integridad al crear empresa: {}", dive.getMessage());
+            String raw = dive.getMostSpecificCause() != null
+                    ? dive.getMostSpecificCause().getMessage()
+                    : dive.getMessage();
+            log.error("[BusinessController] Violación de integridad al crear empresa: {}", raw);
+            String message = "No se pudo guardar la empresa. Revise que el RUC no esté repetido.";
+            if (raw != null && raw.toLowerCase().contains("value too long")) {
+                message = "Un texto supera el límite del registro. Acorte la dirección, la descripción o la razón social.";
+            } else if (raw != null && raw.toLowerCase().contains("ruc")) {
+                message = "Ese RUC ya está registrado.";
+            }
             return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body(new com.improvementsolutions.dto.ErrorResponse(
-                            "Conflicto de datos (posible RUC duplicado)",
-                            "CONFLICT",
-                            409));
+                    .body(new com.improvementsolutions.dto.ErrorResponse(message, "CONFLICT", 409));
         } catch (IllegalArgumentException iae) {
             log.warn("[BusinessController] Datos inválidos al crear empresa: {}", iae.getMessage());
             return ResponseEntity.status(HttpStatus.BAD_REQUEST)

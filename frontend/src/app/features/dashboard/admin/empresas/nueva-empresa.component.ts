@@ -30,20 +30,20 @@ export class NuevaEmpresaComponent implements OnInit {
     this.empresaForm = this.fb.group({
       ruc: ['', [Validators.required, Validators.pattern(/^[0-9]{13}$/)]],
       taxId: ['', [Validators.maxLength(20)]],
-      name: ['', [Validators.required, Validators.maxLength(100)]],
+      name: ['', [Validators.required, Validators.maxLength(255)]],
       nameShort: ['', [Validators.maxLength(50)]],
-      legalRepresentative: ['', [Validators.required, Validators.maxLength(100)]],
-      email: ['', [Validators.required, Validators.email]],
-      website: ['', [Validators.pattern(/^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([\/\w .-]*)*\/?$/)]],
-      address: ['', [Validators.required, Validators.maxLength(200)]],
+      legalRepresentative: ['', [Validators.required, Validators.maxLength(255)]],
+      email: ['', [Validators.required, Validators.email, Validators.maxLength(255)]],
+      website: ['', [this.optionalWebsite]],
+      address: ['', [Validators.required, Validators.maxLength(2000)]],
       city: ['', [Validators.maxLength(100)]],
       province: ['', [Validators.maxLength(100)]],
       country: ['Ecuador', [Validators.maxLength(100)]],
       postalCode: ['', [Validators.maxLength(20)]],
-      phone: ['', [Validators.required, Validators.maxLength(20)]],
-      sector: ['', [Validators.maxLength(100)]],
+      phone: ['', [Validators.required, Validators.maxLength(40)]],
+      sector: ['', [Validators.maxLength(255)]],
       employeesCount: [null, [Validators.min(0), Validators.max(1000000)]],
-      description: ['', [Validators.maxLength(500)]],
+      description: ['', [Validators.maxLength(8000)]],
       status: ['active']
     });
   }
@@ -52,6 +52,57 @@ export class NuevaEmpresaComponent implements OnInit {
   }
   get f(): any {
     return this.empresaForm.controls;
+  }
+
+  /** Aviso visible mientras Guardar está deshabilitado. */
+  get pendingIssues(): string[] {
+    const labels: Record<string, string> = {
+      ruc: 'RUC',
+      taxId: 'Tax ID',
+      name: 'Razón social',
+      nameShort: 'Nombre corto',
+      legalRepresentative: 'Representante legal',
+      email: 'Correo',
+      website: 'Sitio web',
+      address: 'Dirección',
+      city: 'Ciudad',
+      province: 'Provincia',
+      phone: 'Teléfono',
+      sector: 'Sector',
+      employeesCount: 'Número de empleados',
+      description: 'Descripción'
+    };
+    const issues: string[] = [];
+    Object.keys(this.empresaForm.controls).forEach(key => {
+      const control = this.empresaForm.get(key);
+      if (!control || control.valid || !control.errors) return;
+      const label = labels[key] || key;
+      const errors = control.errors;
+      if (errors['required']) issues.push(`${label} es obligatorio.`);
+      if (errors['maxlength']) {
+        const max = errors['maxlength'].requiredLength;
+        const actual = errors['maxlength'].actualLength;
+        issues.push(`${label} tiene ${actual} caracteres y el máximo es ${max}.`);
+      }
+      if (errors['pattern'] && key === 'ruc') issues.push('El RUC debe tener exactamente 13 dígitos, sin letras ni guiones.');
+      if (errors['email']) issues.push('El correo no tiene un formato válido.');
+      if (errors['website']) issues.push('El sitio web no es válido. Déjelo vacío o escríbalo como https://empresa.com.');
+      if (errors['min'] || errors['max']) issues.push(`${label} está fuera del rango permitido.`);
+    });
+    return issues;
+  }
+
+  private optionalWebsite(control: { value: string | null }): { website: true } | null {
+    const value = (control?.value || '').trim();
+    if (!value) return null;
+    const withProtocol = /^https?:\/\//i.test(value) ? value : `https://${value}`;
+    try {
+      const url = new URL(withProtocol);
+      if (!url.hostname.includes('.')) return { website: true };
+      return null;
+    } catch {
+      return { website: true };
+    }
   }
 
   onFileSelected(event: any): void {

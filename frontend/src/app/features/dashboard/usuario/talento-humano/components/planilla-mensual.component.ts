@@ -4,6 +4,7 @@ import {
   AttendanceService,
   EmployeeSheetRow,
   MonthlyKpis,
+  RosterMonthBar,
   DayType,
   DAY_TYPES,
   WorkDayEntry,
@@ -361,9 +362,96 @@ export class PlanillaMensualComponent implements OnInit, OnDestroy {
     );
   }
 
+  rosterPanel: 'personal' | 'salidas' | null = null;
+  rosterLoading = false;
+  rosterError = '';
+  rosterPersonal: RosterMonthBar[] = [];
+  rosterSalidas: RosterMonthBar[] = [];
+  private rosterLoadedYear: number | null = null;
+
   onMonthChange(): void {
     this.buildCalendar();
+    if (this.rosterLoadedYear !== this.year) {
+      this.rosterPersonal = [];
+      this.rosterSalidas = [];
+      this.rosterLoadedYear = null;
+      if (this.rosterPanel) this.loadRoster(true);
+    }
     this.loadData();
+  }
+
+  openRoster(panel: 'personal' | 'salidas'): void {
+    this.rosterPanel = panel;
+    this.loadRoster(false);
+  }
+
+  closeRoster(): void {
+    this.rosterPanel = null;
+  }
+
+  rosterBars(): RosterMonthBar[] {
+    return this.rosterPanel === 'salidas' ? this.rosterSalidas : this.rosterPersonal;
+  }
+
+  rosterPeak(): number {
+    return this.rosterBars().reduce((top, bar) => Math.max(top, Number(bar.total) || 0), 0);
+  }
+
+  rosterScaleTop(): number {
+    const peak = this.rosterPeak();
+    if (peak <= 0) return 4;
+    return Math.max(4, Math.ceil(peak / 4) * 4);
+  }
+
+  rosterScaleMarks(): number[] {
+    const top = this.rosterScaleTop();
+    return [top, Math.round(top * 0.75), Math.round(top * 0.5), Math.round(top * 0.25), 0];
+  }
+
+  rosterBarHeight(total: number): number {
+    const top = this.rosterScaleTop();
+    if (!top || !total) return 0;
+    return Math.max(6, Math.round((total / top) * 100));
+  }
+
+  rosterAverage(): string {
+    const bars = this.rosterBars();
+    if (!bars.length) return '0';
+    const sum = bars.reduce((acc, bar) => acc + (Number(bar.total) || 0), 0);
+    return (sum / bars.length).toFixed(1);
+  }
+
+  rosterPeakLabel(): string {
+    const bars = this.rosterBars();
+    let best: RosterMonthBar | null = null;
+    for (const bar of bars) {
+      if (!best || bar.total > best.total) best = bar;
+    }
+    return best ? best.label : '—';
+  }
+
+  rosterSum(): number {
+    return this.rosterBars().reduce((acc, bar) => acc + (Number(bar.total) || 0), 0);
+  }
+
+  private loadRoster(force: boolean): void {
+    if (!this.businessId) return;
+    if (!force && this.rosterLoadedYear === this.year) return;
+    this.rosterLoading = true;
+    this.rosterError = '';
+    const year = this.year;
+    this.attendanceService.getYearRoster(this.businessId, Number(year)).subscribe({
+      next: data => {
+        this.rosterPersonal = data.personal || [];
+        this.rosterSalidas = data.salidas || [];
+        this.rosterLoadedYear = year;
+        this.rosterLoading = false;
+      },
+      error: () => {
+        this.rosterLoading = false;
+        this.rosterError = 'No se pudo leer el personal en la base. Reinicia el backend y vuelve a abrir la gráfica.';
+      }
+    });
   }
 
   loadData(): void {

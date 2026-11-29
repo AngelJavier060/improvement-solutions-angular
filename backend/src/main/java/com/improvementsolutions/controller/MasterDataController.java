@@ -601,12 +601,22 @@ public class MasterDataController {
     
     @PostMapping("/obligation-matrices")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
-    public ResponseEntity<ObligationMatrix> createObligationMatrix(@RequestBody ObligationMatrix obligationMatrix) {
-        // Validar que el departamento no sea nulo
-        if (obligationMatrix.getDepartmentId() == null) {
-            return ResponseEntity.badRequest().build();
+    public ResponseEntity<?> createObligationMatrix(@RequestBody ObligationMatrix obligationMatrix) {
+        String compliance = text(obligationMatrix.getLegalCompliance());
+        String regulation = text(obligationMatrix.getLegalRegulation());
+        String description = text(obligationMatrix.getDescription());
+        if (compliance.isBlank() || regulation.isBlank() || description.isBlank() || obligationMatrix.getDepartmentId() == null) {
+            return ResponseEntity.badRequest().body(java.util.Map.of(
+                    "message", "Cumplimiento legal, regulación, descripción y departamento son obligatorios."));
         }
-        
+        if (!departmentRepository.existsById(obligationMatrix.getDepartmentId())) {
+            return ResponseEntity.badRequest().body(java.util.Map.of(
+                    "message", "El departamento seleccionado no existe. Vuelva a cargar la lista e intente de nuevo."));
+        }
+        obligationMatrix.setLegalCompliance(compliance);
+        obligationMatrix.setLegalRegulation(regulation);
+        obligationMatrix.setDescription(description);
+        obligationMatrix.setName(compliance);
         obligationMatrix.setCreatedAt(LocalDateTime.now());
         return ResponseEntity.status(HttpStatus.CREATED).body(obligationMatrixRepository.save(obligationMatrix));
     }
@@ -620,11 +630,11 @@ public class MasterDataController {
         }
 
         ObligationMatrix existingObligationMatrix = existingObligationMatrixOpt.get();
-        existingObligationMatrix.setName(obligationMatrix.getName());
-        existingObligationMatrix.setLegalCompliance(obligationMatrix.getLegalCompliance());
-        existingObligationMatrix.setLegalRegulation(obligationMatrix.getLegalRegulation());
-        existingObligationMatrix.setDescription(obligationMatrix.getDescription());
+        existingObligationMatrix.setLegalCompliance(text(obligationMatrix.getLegalCompliance()));
+        existingObligationMatrix.setLegalRegulation(text(obligationMatrix.getLegalRegulation()));
+        existingObligationMatrix.setDescription(text(obligationMatrix.getDescription()));
         existingObligationMatrix.setDepartmentId(obligationMatrix.getDepartmentId());
+        existingObligationMatrix.setName(text(obligationMatrix.getLegalCompliance()));
         existingObligationMatrix.setUpdatedAt(LocalDateTime.now());
         return ResponseEntity.ok(obligationMatrixRepository.save(existingObligationMatrix));
     }
@@ -637,5 +647,9 @@ public class MasterDataController {
         }
         obligationMatrixRepository.deleteById(id);
         return ResponseEntity.ok().build();
+    }
+
+    private static String text(String value) {
+        return value == null ? "" : value.trim();
     }
 }

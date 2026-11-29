@@ -35,8 +35,25 @@ public class BusinessObligationMatrixService {
         return obligationMatrixRepository.findById(id);
     }
 
+    @Transactional
     public List<BusinessObligationMatrix> findByBusinessId(Long businessId) {
-        return obligationMatrixRepository.findByBusinessId(businessId);
+        List<BusinessObligationMatrix> list = obligationMatrixRepository.findByBusinessId(businessId);
+        boolean changed = false;
+        for (BusinessObligationMatrix matrix : list) {
+            Integer beforePercent = matrix.getProgressPercent();
+            String beforeStatus = matrix.getStatus();
+            Boolean beforeCompleted = matrix.isCompleted();
+            applyProgressStatus(matrix);
+            if (!java.util.Objects.equals(beforePercent, matrix.getProgressPercent())
+                    || !java.util.Objects.equals(beforeStatus, matrix.getStatus())
+                    || !java.util.Objects.equals(beforeCompleted, matrix.isCompleted())) {
+                changed = true;
+            }
+        }
+        if (changed) {
+            obligationMatrixRepository.saveAll(list);
+        }
+        return list;
     }
 
     public List<BusinessObligationMatrix> findByBusinessIdAndStatus(Long businessId, String status) {
@@ -115,14 +132,57 @@ public class BusinessObligationMatrixService {
         if (obligationMatrixDetails.getResponsiblePerson() != null) {
             obligationMatrix.setResponsiblePerson(obligationMatrixDetails.getResponsiblePerson());
         }
-        if (obligationMatrixDetails.getStatus() != null) {
-            obligationMatrix.setStatus(obligationMatrixDetails.getStatus());
+        if (obligationMatrixDetails.getProgressPercent() != null) {
+            int percent = Math.max(0, Math.min(100, obligationMatrixDetails.getProgressPercent()));
+            obligationMatrix.setProgressPercent(percent);
         }
-
-        // 'completed' y 'completionDate' se gestionan exclusivamente en markCompletion()
+        applyProgressStatus(obligationMatrix);
 
         obligationMatrix.setUpdatedAt(LocalDateTime.now());
         return obligationMatrixRepository.save(obligationMatrix);
+    }
+
+    /**
+     * 0 pendiente, 1 a 99 en proceso, 100 cumplido.
+     * Si la fecha de vencimiento ya pasó y el avance no es 100, queda vencido.
+     */
+    private void applyProgressStatus(BusinessObligationMatrix matrix) {
+        Integer stored = matrix.getProgressPercent();
+        int percent;
+        if (stored == null) {
+            String current = matrix.getStatus() == null ? "" : matrix.getStatus().trim().toUpperCase();
+            if ("CUMPLIDO".equals(current) || "CUMPLIDA".equals(current)) {
+                percent = 100;
+            } else if ("EN_PROCESO".equals(current) || "EN PROCESO".equals(current)) {
+                percent = 50;
+            } else {
+                percent = 0;
+            }
+        } else {
+            percent = stored;
+        }
+        percent = Math.max(0, Math.min(100, percent));
+        if (matrix.getDueDate() != null && !matrix.getDueDate().isAfter(LocalDate.now())) {
+            matrix.setProgressPercent(0);
+            matrix.setStatus("PENDIENTE");
+            matrix.setCompleted(false);
+            return;
+        }
+        matrix.setProgressPercent(percent);
+
+        String status;
+        if (percent >= 100) {
+            status = "CUMPLIDO";
+        } else if (percent <= 0) {
+            status = "PENDIENTE";
+        } else {
+            status = "EN_PROCESO";
+        }
+        matrix.setStatus(status);
+        matrix.setCompleted("CUMPLIDO".equals(status));
+        if ("CUMPLIDO".equals(status) && matrix.getCompletionDate() == null) {
+            matrix.setCompletionDate(LocalDateTime.now());
+        }
     }
 
     @Transactional

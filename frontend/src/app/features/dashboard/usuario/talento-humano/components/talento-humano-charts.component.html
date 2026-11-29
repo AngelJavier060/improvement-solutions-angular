@@ -237,6 +237,38 @@
         </div>
       </div>
     </div>
+
+    <div class="th-tile">
+      <div class="tile-header">
+        <div class="tile-title">PERSONAL AL MES</div>
+        <div class="tile-total">{{ rosterYear }}</div>
+      </div>
+      <div class="tile-body">
+        <div *ngIf="rosterLoading" class="text-center py-5">
+          <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+        </div>
+        <div *ngIf="!rosterLoading && personalBars.length" echarts [options]="barPersonalOptions" [autoResize]="true" class="tile-chart"></div>
+        <div *ngIf="!rosterLoading && personalBars.length === 0" class="text-center py-5">
+          <p class="text-muted small mb-0">No hay trabajadores registrados por mes en {{ rosterYear }}.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="th-tile">
+      <div class="tile-header">
+        <div class="tile-title">PERSONAL SALIENTE</div>
+        <div class="tile-total">{{ rosterYear }}</div>
+      </div>
+      <div class="tile-body">
+        <div *ngIf="rosterLoading" class="text-center py-5">
+          <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+        </div>
+        <div *ngIf="!rosterLoading && salidaBars.length" echarts [options]="barSalidasOptions" [autoResize]="true" class="tile-chart"></div>
+        <div *ngIf="!rosterLoading && salidaBars.length === 0" class="text-center py-5">
+          <p class="text-muted small mb-0">No hay salidas registradas en {{ rosterYear }}.</p>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- No data state -->

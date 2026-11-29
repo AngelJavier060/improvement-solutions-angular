@@ -74,7 +74,9 @@ public class GlobalExceptionHandler {
         String userMessage = "La operación viola una restricción de integridad en la base de datos.";
         if (root != null && root.getMessage() != null) {
             String rootMsg = root.getMessage().toLowerCase();
-            if (rootMsg.contains("unique") || rootMsg.contains("duplicate")) {
+            if (rootMsg.contains("demasiado largo") || rootMsg.contains("value too long") || rootMsg.contains("character varying")) {
+                userMessage = "La descripción o el nombre de la matriz es más largo de lo que acepta la asignación (255 caracteres). Reinicia el backend para ampliar esas columnas y vuelve a asignarla.";
+            } else if (rootMsg.contains("unique") || rootMsg.contains("duplicate")) {
                 userMessage = "Ya existe un registro con los mismos datos únicos. Verifique que no haya duplicados.";
             } else if (rootMsg.contains("not-null") || rootMsg.contains("null value") || rootMsg.contains("not null")) {
                 userMessage = "Uno o más campos obligatorios están vacíos. Verifique los datos enviados.";

@@ -1,202 +1,156 @@
-<div class="modal-dialog modal-dialog-centered" cdkDrag cdkDragRootElement=".cdk-overlay-pane">
-  <div class="modal-content">
-    <!-- Encabezado del modal -->
-    <div class="modal-header bg-light" cdkDragHandle>
-      <h4 class="modal-title">
-        <i class="fas fa-building text-primary me-2"></i>
-        Nueva Empresa
-      </h4>
-      <button type="button" class="btn-close" (click)="cancelar()"></button>
+<div class="ne-modal" cdkDrag cdkDragRootElement=".cdk-overlay-pane">
+  <header class="ne-header" cdkDragHandle>
+    <div class="ne-header-main">
+      <div class="ne-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+      </div>
+      <div>
+        <div class="ne-title-row">
+          <h1>Nueva Empresa</h1>
+          <span class="ne-badge">Formulario activo</span>
+        </div>
+        <p>Ingresa los datos corporativos, tributarios y de contacto para el registro.</p>
+      </div>
+    </div>
+    <button type="button" class="ne-close" (click)="cancelar()" aria-label="Cerrar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M6 18L18 6M6 6l12 12" stroke-linecap="round" stroke-linejoin="round"></path>
+      </svg>
+    </button>
+  </header>
+
+  <form class="ne-body" [formGroup]="empresaForm" (ngSubmit)="onSubmit()">
+    <div class="ne-alert" *ngIf="pendingIssues.length">
+      <strong>Guardar sigue deshabilitado.</strong>
+      <ul>
+        <li *ngFor="let issue of pendingIssues">{{ issue }}</li>
+      </ul>
     </div>
 
-    <!-- Cuerpo del modal -->
-    <div class="modal-body p-4">
-      <form [formGroup]="empresaForm" (ngSubmit)="onSubmit()" class="empresa-form">
-        <!-- Sección de logo -->
-        <div class="logo-section text-center mb-4">
-          <div class="logo-preview rounded-3 mb-3 mx-auto" 
-               [style.background-image]="logoPreviewUrl ? 'url(' + logoPreviewUrl + ')' : 'none'">
-            <div *ngIf="!logoPreviewUrl" class="placeholder-logo">
-              <i class="fas fa-building fa-2x text-muted"></i>
-            </div>
-            <img *ngIf="logoPreviewUrl" [src]="logoPreviewUrl" alt="Logo preview" class="img-fluid">
-          </div>
-          <div class="logo-upload">
-            <label class="btn btn-outline-primary btn-sm">
-              <i class="fas fa-upload me-2"></i>Subir Logo
-              <input type="file" (change)="onFileSelected($event)" accept="image/*" class="d-none">
-            </label>
-            <small class="d-block text-muted mt-1">Formatos: JPG, PNG. Máx: 2MB</small>
-            <div *ngIf="logoError" class="text-danger mt-1">
-              <small>{{ logoError }}</small>
-            </div>
-          </div>
-        </div>
+    <div class="ne-alert ne-alert-error" *ngIf="error">{{ error }}</div>
 
-        <!-- Información básica -->
-        <h6 class="section-title mb-3">Información básica</h6>
-        <div class="row g-3">
-          <div class="col-md-6">
-            <div class="form-floating">
-              <input type="text" class="form-control" id="ruc" formControlName="ruc" placeholder="RUC"
-                     [class.is-invalid]="f['ruc'].invalid && (f['ruc'].dirty || f['ruc'].touched)">
-              <label for="ruc">RUC <span class="text-danger">*</span></label>
-              <div class="invalid-feedback" *ngIf="f['ruc'].errors">
-                <span *ngIf="f['ruc'].errors['required']">El RUC es requerido</span>
-                <span *ngIf="f['ruc'].errors['pattern']">El RUC debe tener 13 dígitos</span>
-              </div>
-            </div>
-          </div>
-          <div class="col-md-6">
-            <div class="form-floating">
-              <input type="text" class="form-control" id="taxId" formControlName="taxId" placeholder="Tax ID">
-              <label for="taxId">Tax ID</label>
-            </div>
-          </div>
-          <div class="col-12">
-            <div class="form-floating">
-              <input type="text" class="form-control" id="name" formControlName="name" placeholder="Nombre"
-                     [class.is-invalid]="f['name'].invalid && (f['name'].dirty || f['name'].touched)">
-              <label for="name">Nombre de la empresa <span class="text-danger">*</span></label>
-              <div class="invalid-feedback" *ngIf="f['name'].errors">
-                <span *ngIf="f['name'].errors['required']">El nombre es requerido</span>
-                <span *ngIf="f['name'].errors['maxlength']">El nombre no debe exceder 100 caracteres</span>
-              </div>
-            </div>
-          </div>
-          <div class="col-12">
-            <div class="form-floating">
-              <input type="text" class="form-control" id="nameShort" formControlName="nameShort" placeholder="Nombre corto">
-              <label for="nameShort">Nombre corto</label>
-              <div class="invalid-feedback" *ngIf="f['nameShort'].errors?.['maxlength']">
-                El nombre corto no debe exceder 50 caracteres
-              </div>
-            </div>
-          </div>
-        </div>
+    <section class="ne-logo">
+      <div class="ne-logo-preview" [class.has-image]="!!logoPreviewUrl">
+        <img *ngIf="logoPreviewUrl" [src]="logoPreviewUrl" alt="Vista previa del logo">
+        <svg *ngIf="!logoPreviewUrl" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5">
+          <path d="M6 24L24 10L42 24" stroke-linecap="round" stroke-linejoin="round"></path>
+          <path d="M12 20V38H36V20" stroke-linecap="round" stroke-linejoin="round"></path>
+          <path d="M20 26H28V38H20z" stroke-linecap="round" stroke-linejoin="round"></path>
+        </svg>
+      </div>
+      <div class="ne-logo-copy">
+        <label class="ne-upload">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" stroke-linecap="round" stroke-linejoin="round"></path>
+          </svg>
+          Subir logo corporativo
+          <input type="file" (change)="onFileSelected($event)" accept="image/png,image/jpeg">
+        </label>
+        <span>JPG o PNG. Máximo 2 MB.</span>
+        <p>El logotipo se usa en presupuestos, reportes y documentos de la empresa. Recomendado: 400×400 px.</p>
+        <p class="ne-field-error" *ngIf="logoError">{{ logoError }}</p>
+      </div>
+    </section>
 
-        <!-- Información de contacto -->
-        <h6 class="section-title mt-4 mb-3">Información de contacto</h6>
-        <div class="row g-3">
-          <div class="col-md-6">
-            <div class="form-floating">
-              <input type="text" class="form-control" id="legalRepresentative" formControlName="legalRepresentative" 
-                     placeholder="Representante Legal"
-                     [class.is-invalid]="f['legalRepresentative'].invalid && (f['legalRepresentative'].dirty || f['legalRepresentative'].touched)">
-              <label for="legalRepresentative">Representante Legal <span class="text-danger">*</span></label>
-              <div class="invalid-feedback" *ngIf="f['legalRepresentative'].errors">
-                <span *ngIf="f['legalRepresentative'].errors['required']">El representante legal es requerido</span>
-                <span *ngIf="f['legalRepresentative'].errors['maxlength']">No debe exceder 100 caracteres</span>
-              </div>
-            </div>
-          </div>
-          <div class="col-md-6">
-            <div class="form-floating">
-              <input type="email" class="form-control" id="email" formControlName="email" placeholder="Email"
-                     [class.is-invalid]="f['email'].invalid && (f['email'].dirty || f['email'].touched)">
-              <label for="email">Email <span class="text-danger">*</span></label>
-              <div class="invalid-feedback" *ngIf="f['email'].errors">
-                <span *ngIf="f['email'].errors['required']">El email es requerido</span>
-                <span *ngIf="f['email'].errors['email']">Ingrese un email válido</span>
-              </div>
-            </div>
-          </div>
-          <div class="col-md-6">
-            <div class="form-floating">
-              <input type="text" class="form-control" id="phone" formControlName="phone" placeholder="Teléfono"
-                     [class.is-invalid]="f['phone'].invalid && (f['phone'].dirty || f['phone'].touched)">
-              <label for="phone">Teléfono <span class="text-danger">*</span></label>
-              <div class="invalid-feedback" *ngIf="f['phone'].errors">
-                <span *ngIf="f['phone'].errors['required']">El teléfono es requerido</span>
-                <span *ngIf="f['phone'].errors['maxlength']">No debe exceder 20 caracteres</span>
-              </div>
-            </div>
-          </div>
-          <div class="col-md-6">
-            <div class="form-floating">
-              <input type="url" class="form-control" id="website" formControlName="website" placeholder="Sitio web"
-                     [class.is-invalid]="f['website'].invalid && (f['website'].dirty || f['website'].touched)">
-              <label for="website">Sitio web</label>
-              <div class="invalid-feedback" *ngIf="f['website'].errors?.['pattern']">
-                Ingrese una URL válida
-              </div>
-            </div>
-          </div>
-        </div>
+    <section>
+      <h2>Información básica</h2>
+      <div class="ne-grid">
+        <label class="ne-field ne-span-8" [class.invalid]="f.ruc.invalid && f.ruc.value">
+          <span>RUC <em>*</em></span>
+          <input id="ruc" formControlName="ruc" type="text" inputmode="numeric" maxlength="13" autocomplete="off">
+          <small>13 dígitos, sin letras ni guiones.</small>
+        </label>
+        <label class="ne-field ne-span-4">
+          <span>Tax ID / alias</span>
+          <input id="taxId" formControlName="taxId" type="text" maxlength="20">
+          <small>Acrónimo interno, opcional.</small>
+        </label>
+        <label class="ne-field ne-span-8" [class.invalid]="f.name.invalid && f.name.value">
+          <span>Razón social <em>*</em></span>
+          <input id="name" formControlName="name" type="text" maxlength="255">
+          <small>{{ (f.name.value || '').length }}/255</small>
+        </label>
+        <label class="ne-field ne-span-4">
+          <span>Nombre corto</span>
+          <input id="nameShort" formControlName="nameShort" type="text" maxlength="50">
+          <small>{{ (f.nameShort.value || '').length }}/50</small>
+        </label>
+      </div>
+    </section>
 
-        <!-- Dirección -->
-        <h6 class="section-title mt-4 mb-3">Dirección</h6>
-        <div class="row g-3">
-          <div class="col-12">
-            <div class="form-floating">
-              <input type="text" class="form-control" id="address" formControlName="address" placeholder="Dirección"
-                     [class.is-invalid]="f['address'].invalid && (f['address'].dirty || f['address'].touched)">
-              <label for="address">Dirección <span class="text-danger">*</span></label>
-              <div class="invalid-feedback" *ngIf="f['address'].errors">
-                <span *ngIf="f['address'].errors['required']">La dirección es requerida</span>
-                <span *ngIf="f['address'].errors['maxlength']">No debe exceder 200 caracteres</span>
-              </div>
-            </div>
-          </div>
-          <div class="col-md-6">
-            <div class="form-floating">
-              <input type="text" class="form-control" id="city" formControlName="city" placeholder="Ciudad">
-              <label for="city">Ciudad</label>
-            </div>
-          </div>
-          <div class="col-md-6">
-            <div class="form-floating">
-              <input type="text" class="form-control" id="province" formControlName="province" placeholder="Provincia">
-              <label for="province">Provincia</label>
-            </div>
-          </div>
-        </div>
+    <section>
+      <h2>Información de contacto</h2>
+      <div class="ne-grid ne-grid-2">
+        <label class="ne-field" [class.invalid]="f.legalRepresentative.invalid && f.legalRepresentative.value">
+          <span>Representante legal <em>*</em></span>
+          <input id="legalRepresentative" formControlName="legalRepresentative" type="text" maxlength="255">
+          <small>{{ (f.legalRepresentative.value || '').length }}/255</small>
+        </label>
+        <label class="ne-field" [class.invalid]="f.email.invalid && f.email.value">
+          <span>Correo electrónico <em>*</em></span>
+          <input id="email" formControlName="email" type="email" maxlength="255">
+        </label>
+        <label class="ne-field" [class.invalid]="f.phone.invalid && f.phone.value">
+          <span>Teléfono <em>*</em></span>
+          <input id="phone" formControlName="phone" type="tel" maxlength="40">
+          <small>{{ (f.phone.value || '').length }}/40</small>
+        </label>
+        <label class="ne-field" [class.invalid]="f.website.invalid">
+          <span>Sitio web</span>
+          <input id="website" formControlName="website" type="text" placeholder="https://www.empresa.com" maxlength="500">
+          <small>Opcional. Si lo llena, use un dominio válido.</small>
+        </label>
+      </div>
+    </section>
 
-        <!-- Información adicional -->
-        <h6 class="section-title mt-4 mb-3">Información adicional</h6>
-        <div class="row g-3">
-          <div class="col-md-6">
-            <div class="form-floating">
-              <input type="text" class="form-control" id="sector" formControlName="sector" placeholder="Sector">
-              <label for="sector">Sector</label>
-            </div>
-          </div>
-          <div class="col-md-6">
-            <div class="form-floating">
-              <input type="number" class="form-control" id="employeesCount" formControlName="employeesCount" 
-                     placeholder="Número de empleados">
-              <label for="employeesCount">Número de empleados</label>
-            </div>
-          </div>
-          <div class="col-12">
-            <div class="form-floating">
-              <textarea class="form-control" id="description" formControlName="description" 
-                        placeholder="Descripción" style="height: 100px"></textarea>
-              <label for="description">Descripción</label>
-              <div class="invalid-feedback" *ngIf="f['description'].errors?.['maxlength']">
-                La descripción no debe exceder 500 caracteres
-              </div>
-            </div>
-          </div>
-        </div>
+    <section>
+      <h2>Ubicación y domicilio</h2>
+      <div class="ne-grid">
+        <label class="ne-field ne-span-12" [class.invalid]="f.address.invalid && f.address.value">
+          <span>Dirección principal <em>*</em></span>
+          <textarea id="address" formControlName="address" rows="2" maxlength="2000"></textarea>
+          <small>{{ (f.address.value || '').length }}/2000</small>
+        </label>
+        <label class="ne-field ne-span-6">
+          <span>Ciudad / cantón</span>
+          <input id="city" formControlName="city" type="text" maxlength="100">
+        </label>
+        <label class="ne-field ne-span-6">
+          <span>Provincia</span>
+          <input id="province" formControlName="province" type="text" maxlength="100">
+        </label>
+      </div>
+    </section>
 
-        <!-- Mensaje de error general -->
-        <div *ngIf="error" class="alert alert-danger mt-3">
-          {{ error }}
-        </div>
-      </form>
-    </div>
+    <section>
+      <h2>Información adicional</h2>
+      <div class="ne-grid">
+        <label class="ne-field ne-span-8">
+          <span>Sector / actividad</span>
+          <input id="sector" formControlName="sector" type="text" maxlength="255">
+        </label>
+        <label class="ne-field ne-span-4">
+          <span>Número de empleados</span>
+          <input id="employeesCount" formControlName="employeesCount" type="number" min="0">
+        </label>
+        <label class="ne-field ne-span-12" [class.invalid]="f.description.invalid">
+          <span>Descripción / objeto social</span>
+          <textarea id="description" formControlName="description" rows="3" maxlength="8000"></textarea>
+          <small>{{ (f.description.value || '').length }}/8000</small>
+        </label>
+      </div>
+    </section>
+  </form>
 
-    <!-- Pie del modal -->
-    <div class="modal-footer bg-light">
-      <button type="button" class="btn btn-outline-secondary" (click)="cancelar()">
-        <i class="fas fa-times me-2"></i>Cancelar
-      </button>
-      <button type="button" class="btn btn-primary" (click)="onSubmit()" [disabled]="empresaForm.invalid || loading">
-        <i class="fas fa-save me-2"></i>
-        <span *ngIf="!loading">Guardar</span>
-        <span *ngIf="loading">Guardando...</span>
+  <footer class="ne-footer">
+    <p>Los campos con <em>*</em> son obligatorios. Si Guardar no se activa, el aviso de arriba indica qué falta o qué texto se pasó de largo.</p>
+    <div class="ne-actions">
+      <button type="button" class="ne-btn ne-btn-ghost" (click)="cancelar()">Cancelar</button>
+      <button type="button" class="ne-btn ne-btn-primary" (click)="onSubmit()" [disabled]="empresaForm.invalid || loading">
+        {{ loading ? 'Guardando...' : 'Guardar empresa' }}
       </button>
     </div>
-  </div>
+  </footer>
 </div>

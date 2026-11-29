@@ -1346,6 +1346,67 @@ public class AttendanceService {
     }
 
     /**
+     * Trabajadores vigentes en cada mes según fecha de ingreso y de salida,
+     * y salidas cuya fecha cae en ese mes. Un mes sin personas no se devuelve.
+     */
+    @Transactional(readOnly = true)
+    public Map<String, Object> getYearRoster(Long businessId, int year) {
+        requireBusiness(businessId);
+        List<BusinessEmployee> roster = employeeRepository.findByBusinessId(businessId);
+        List<Long> needMovementExit = roster.stream()
+                .filter(e -> Boolean.FALSE.equals(e.getActive()) && e.getFechaSalida() == null)
+                .map(BusinessEmployee::getId)
+                .distinct()
+                .collect(Collectors.toList());
+        Map<Long, LocalDate> movementExitByEmployeeId = loadMovementExitDates(needMovementExit);
+
+        String[] labels = {"Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"};
+        List<Map<String, Object>> personal = new ArrayList<>();
+        for (int month = 1; month <= 12; month++) {
+            YearMonth ym = YearMonth.of(year, month);
+            int total = 0;
+            for (BusinessEmployee employee : roster) {
+                if (shouldIncludeEmployeeInMonthlySheet(employee, ym.atDay(1), ym.atEndOfMonth(), movementExitByEmployeeId)) {
+                    total++;
+                }
+            }
+            if (total == 0) {
+                continue;
+            }
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("month", month);
+            row.put("label", labels[month - 1]);
+            row.put("total", total);
+            personal.add(row);
+        }
+
+        int[] exits = new int[13];
+        for (BusinessEmployee employee : roster) {
+            LocalDate exit = resolveEmploymentEndDate(employee, movementExitByEmployeeId);
+            if (exit != null && exit.getYear() == year) {
+                exits[exit.getMonthValue()]++;
+            }
+        }
+        List<Map<String, Object>> salidas = new ArrayList<>();
+        for (int month = 1; month <= 12; month++) {
+            if (exits[month] == 0) {
+                continue;
+            }
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("month", month);
+            row.put("label", labels[month - 1]);
+            row.put("total", exits[month]);
+            salidas.add(row);
+        }
+
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("year", year);
+        body.put("personal", personal);
+        body.put("salidas", salidas);
+        return body;
+    }
+
+    /**
      * Consolidado anual de horas hombre para dashboard HSSE (Indicadores reactivos).
      * Usa la misma lógica que {@link #getMonthlySheet}: días T/EX por empleado y mes,
      * más horas de la tabla {@code employee_overtime} (inicio–fin).

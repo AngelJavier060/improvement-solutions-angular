@@ -346,6 +346,20 @@ export class MatrizLegalUsuarioComponent implements OnInit {
   }
 
   // Estado automático según la vigencia de cada documento de la empresa
+  porcentajeVisible(item: any): number {
+    const days = this.calculateDaysRemaining(item);
+    if (!isNaN(days) && days <= 0) return 0;
+    const raw = item?.progressPercent;
+    if (raw !== null && raw !== undefined && raw !== '') {
+      const n = Number(raw);
+      if (!isNaN(n)) return Math.max(0, Math.min(100, Math.round(n)));
+    }
+    const status = String(item?.status || '').toUpperCase();
+    if (status.includes('CUMPLID') || item?.completed) return 100;
+    if (status === 'EN_PROCESO' || status === 'EN PROCESO') return 50;
+    return 0;
+  }
+
   displayStatus(item: any): string {
     const days = this.calculateDaysRemaining(item);
     if (!isNaN(days) && days <= 0) return 'PENDIENTE';

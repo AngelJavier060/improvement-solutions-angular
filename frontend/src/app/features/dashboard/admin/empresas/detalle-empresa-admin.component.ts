@@ -499,6 +499,7 @@ export class DetalleEmpresaAdminComponent implements OnInit {
     dueDate: string | null,
     priority: string | null,
     status: string | null,
+    progressPercent: number,
     observations: string
   } = {
     id: null,
@@ -507,6 +508,7 @@ export class DetalleEmpresaAdminComponent implements OnInit {
     dueDate: null,
     priority: null,
     status: null,
+    progressPercent: 0,
     observations: ''
   };
 
@@ -2383,7 +2385,9 @@ export class DetalleEmpresaAdminComponent implements OnInit {
     const priority = obligation?.priority || null;
     const status = obligation?.status || null;
     const observations = obligation?.observations || obligation?.description || '';
-    this.editObligation = { id: relId || null, legalRegulation, entryDate, dueDate, priority, status, observations };
+    const progressPercent = this.porcentajeGuardado(obligation);
+    this.editObligation = { id: relId || null, legalRegulation, entryDate, dueDate, priority, status, progressPercent, observations };
+    this.aplicarEstadoPorAvance();
     this.showEditObligationModal = true;
   }
 
@@ -2459,6 +2463,83 @@ export class DetalleEmpresaAdminComponent implements OnInit {
     });
   }
 
+  vigenciaEnCero(obligation: any): boolean {
+    const raw = obligation?.dueDate;
+    if (!raw) return false;
+    const due = String(raw).slice(0, 10);
+    const today = new Date();
+    const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    return due <= iso;
+  }
+
+  avanceEditado(obligation: any): number | null {
+    const raw = obligation?.progressPercent;
+    if (raw === null || raw === undefined || raw === '') return null;
+    const n = Number(raw);
+    if (isNaN(n)) return null;
+    return Math.max(0, Math.min(100, Math.round(n)));
+  }
+
+  claseAvance(percent: number | null): string {
+    if (percent === null || percent === undefined) return '';
+    if (percent >= 100) return 'text-success';
+    if (percent <= 0) return 'text-danger';
+    return 'text-warning';
+  }
+
+  estadoVisible(obligation: any): string {
+    if (this.vigenciaEnCero(obligation)) return 'PENDIENTE';
+    return obligation?.status || (obligation?.completed ? 'CUMPLIDO' : 'PENDIENTE');
+  }
+
+  claseEstado(status: string | null): string {
+    const value = String(status || '').toUpperCase();
+    if (value === 'CUMPLIDO' || value === 'CUMPLIDA') return 'bg-success';
+    if (value === 'EN_PROCESO' || value === 'EN PROCESO') return 'bg-warning text-dark';
+    return 'bg-danger';
+  }
+
+  porcentajeGuardado(obligation: any): number {
+    const edited = this.avanceEditado(obligation);
+    if (edited !== null) return edited;
+    const raw = obligation?.progressPercent;
+    if (raw !== null && raw !== undefined && raw !== '') {
+      const n = Number(raw);
+      if (!isNaN(n)) return Math.max(0, Math.min(100, Math.round(n)));
+    }
+    const status = String(obligation?.status || '').toUpperCase();
+    if (status === 'CUMPLIDO' || status === 'CUMPLIDA' || obligation?.completed) return 100;
+    if (status === 'EN_PROCESO' || status === 'EN PROCESO') return 50;
+    return 0;
+  }
+
+  aplicarEstadoPorAvance(): void {
+    let percent = Number(this.editObligation.progressPercent);
+    if (isNaN(percent)) percent = 0;
+    percent = Math.max(0, Math.min(100, Math.round(percent)));
+    this.editObligation.progressPercent = percent;
+    const due = this.editObligation.dueDate;
+    const today = new Date();
+    const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+    const vencida = !!due && due <= iso;
+    if (vencida) {
+      this.editObligation.progressPercent = 0;
+      this.editObligation.status = 'PENDIENTE';
+      return;
+    }
+    if (percent >= 100) this.editObligation.status = 'CUMPLIDO';
+    else if (percent <= 0) this.editObligation.status = 'PENDIENTE';
+    else this.editObligation.status = 'EN_PROCESO';
+  }
+
+  etiquetaEstado(status: string | null): string {
+    if (status === 'EN_PROCESO') return 'En proceso';
+    if (status === 'CUMPLIDO') return 'Cumplido';
+    if (status === 'VENCIDO') return 'Vencido';
+    if (status === 'PENDIENTE') return 'Pendiente';
+    return status || 'Pendiente';
+  }
+
   saveObligationEdit(): void {
     if (!this.editObligation.id || !this.obligationToEdit) return;
     const relationId = Number(this.editObligation.id);
@@ -2469,6 +2550,7 @@ export class DetalleEmpresaAdminComponent implements OnInit {
       createdAt: this.editObligation.entryDate ? `${this.editObligation.entryDate}T00:00:00` : undefined,
       dueDate: this.editObligation.dueDate,
       priority: this.editObligation.priority,
+      progressPercent: this.editObligation.progressPercent,
       status: this.editObligation.status,
       observations: this.editObligation.observations,
       description: this.editObligation.observations  // compatibilidad backend
@@ -4068,7 +4150,8 @@ export class DetalleEmpresaAdminComponent implements OnInit {
       alert('Matrices de obligación asignadas/actualizadas exitosamente');
     }).catch(error => {
       console.error('Error al asignar/actualizar matrices de obligación:', error);
-      alert('Error al asignar/actualizar matrices de obligación. Por favor, inténtelo de nuevo.');
+      const detail = error?.error?.userMessage || error?.error?.message || error?.error?.rootMessage;
+      alert(detail || 'Error al asignar/actualizar matrices de obligación. Por favor, inténtelo de nuevo.');
     });
   }
 

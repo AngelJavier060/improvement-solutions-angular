@@ -102,6 +102,7 @@
               <th class="th-compliance">Cumplimiento Legal</th>
               <th class="th-regulation">Regulación Legal</th>
               <th class="th-validity">Vigencia</th>
+              <th class="th-avance">% Avance</th>
               <th class="th-status">Estado</th>
               <th class="th-priority">Prioridad</th>
               <th class="th-actions">Acciones</th>
@@ -147,16 +148,21 @@
                 </div>
               </td>
 
+              <td class="td-avance" [class.avance-rojo]="calculateDaysRemaining(item) <= 0">
+                <strong>{{ porcentajeVisible(item) }}%</strong>
+              </td>
+
               <!-- Estado -->
               <td class="td-status">
                 <span class="status-badge"
                       [ngClass]="{
                         'status-pending': (displayStatus(item) || '').toUpperCase() === 'PENDIENTE',
+                        'status-cero': calculateDaysRemaining(item) <= 0,
                         'status-completed': ['CUMPLIDO','CUMPLIDA'].includes((displayStatus(item) || '').toUpperCase()),
                         'status-expired': (displayStatus(item) || '').toUpperCase() === 'VENCIDA',
                         'status-inprogress': (displayStatus(item) || '').toUpperCase() === 'EN PROCESO'
                       }">
-                  {{ displayStatus(item) }}
+                  {{ calculateDaysRemaining(item) <= 0 ? 'Pendiente' : displayStatus(item) }}
                 </span>
               </td>
 

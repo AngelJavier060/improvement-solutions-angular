@@ -25,63 +25,69 @@
 
     <!-- Formulario -->
     <form [formGroup]="matrizLegalForm" (ngSubmit)="onSubmit()">
-      <div class="form-group">
+      <div class="form-group" [class.falta]="faltaLlenar('legalCompliance')">
         <label for="legalCompliance">Cumplimiento Legal <span class="required">*</span></label>
         <input
           type="text"
           id="legalCompliance"
           formControlName="legalCompliance"
-          [class.is-invalid]="matrizLegalForm.get('legalCompliance')?.invalid && (matrizLegalForm.get('legalCompliance')?.touched)"
+          [attr.maxlength]="limites.legalCompliance"
+          [class.is-invalid]="faltaLlenar('legalCompliance')"
         >
-        <div class="error-message" *ngIf="matrizLegalForm.get('legalCompliance')?.invalid && (matrizLegalForm.get('legalCompliance')?.touched)">
-          <span *ngIf="matrizLegalForm.get('legalCompliance')?.errors?.['required']">El cumplimiento legal es requerido</span>
+        <div class="field-meta">
+          <span class="falta-hint" *ngIf="faltaLlenar('legalCompliance')">Falta llenarlo. Por eso no se puede guardar.</span>
+          <span class="char-count">{{ caracteres('legalCompliance') }} / {{ limites.legalCompliance }}</span>
         </div>
       </div>
 
-      <div class="form-group">
+      <div class="form-group" [class.falta]="faltaLlenar('legalRegulation')">
         <label for="legalRegulation">Regulación Legal <span class="required">*</span></label>
         <input
           type="text"
           id="legalRegulation"
           formControlName="legalRegulation"
-          [class.is-invalid]="matrizLegalForm.get('legalRegulation')?.invalid && (matrizLegalForm.get('legalRegulation')?.touched)"
+          [attr.maxlength]="limites.legalRegulation"
+          [class.is-invalid]="faltaLlenar('legalRegulation')"
         >
-        <div class="error-message" *ngIf="matrizLegalForm.get('legalRegulation')?.invalid && (matrizLegalForm.get('legalRegulation')?.touched)">
-          <span *ngIf="matrizLegalForm.get('legalRegulation')?.errors?.['required']">La regulación legal es requerida</span>
+        <div class="field-meta">
+          <span class="falta-hint" *ngIf="faltaLlenar('legalRegulation')">Falta llenarlo. Por eso no se puede guardar.</span>
+          <span class="char-count">{{ caracteres('legalRegulation') }} / {{ limites.legalRegulation }}</span>
         </div>
       </div>
 
-      <div class="form-group">
+      <div class="form-group" [class.falta]="faltaLlenar('description')">
         <label for="description">Descripción <span class="required">*</span></label>
         <textarea
           id="description"
           formControlName="description"
           rows="4"
-          [class.is-invalid]="matrizLegalForm.get('description')?.invalid && (matrizLegalForm.get('description')?.touched)"
+          [attr.maxlength]="limites.description"
+          [class.is-invalid]="faltaLlenar('description')"
         ></textarea>
-        <div class="error-message" *ngIf="matrizLegalForm.get('description')?.invalid && (matrizLegalForm.get('description')?.touched)">
-          <span *ngIf="matrizLegalForm.get('description')?.errors?.['required']">La descripción es requerida</span>
+        <div class="field-meta">
+          <span class="falta-hint" *ngIf="faltaLlenar('description')">Falta llenarlo. Por eso no se puede guardar.</span>
+          <span class="char-count">{{ caracteres('description') }} / {{ limites.description }}</span>
         </div>
       </div>
 
-      <div class="form-group">
+      <div class="form-group" [class.falta]="faltaLlenar('departmentId')">
         <label for="departmentId">Departamento <span class="required">*</span></label>
         <select
           id="departmentId"
           formControlName="departmentId"
-          [class.is-invalid]="matrizLegalForm.get('departmentId')?.invalid && (matrizLegalForm.get('departmentId')?.touched)"
+          [class.is-invalid]="faltaLlenar('departmentId')"
         >
           <option value="">Seleccione un departamento</option>
           <option *ngFor="let dept of departments" [value]="dept.id">{{ dept.name }}</option>
         </select>
-        <div class="error-message" *ngIf="matrizLegalForm.get('departmentId')?.invalid && (matrizLegalForm.get('departmentId')?.touched)">
-          <span *ngIf="matrizLegalForm.get('departmentId')?.errors?.['required']">El departamento es requerido</span>
+        <div class="field-meta">
+          <span class="falta-hint" *ngIf="faltaLlenar('departmentId')">Falta seleccionarlo</span>
         </div>
       </div>
 
       <div class="form-actions">
         <button type="button" class="btn-secondary" (click)="volverALista()">Cancelar</button>
-        <button type="submit" class="btn-primary" [disabled]="matrizLegalForm.invalid || submitting">
+        <button type="submit" class="btn-primary" [disabled]="submitting">
           <i *ngIf="submitting" class="fas fa-spinner fa-spin"></i>
           <span>{{ submitting ? 'Guardando...' : 'Guardar' }}</span>
         </button>

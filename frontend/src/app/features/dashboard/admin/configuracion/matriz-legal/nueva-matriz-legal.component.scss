@@ -110,8 +110,27 @@ form {
       }
       
       &.is-invalid {
-        border-color: #ef4444;
+        border-color: #ff6347;
+        background: #fff5f2;
       }
+    }
+
+    .field-meta {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      margin-top: 4px;
+      font-size: 12px;
+    }
+
+    .falta-hint {
+      color: #ff6347;
+      font-weight: 600;
+    }
+
+    .char-count {
+      margin-left: auto;
+      color: #64748b;
     }
     
     textarea {

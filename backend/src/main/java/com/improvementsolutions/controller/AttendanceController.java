@@ -47,6 +47,17 @@ public class AttendanceController {
         }
     }
 
+    @GetMapping("/roster-year")
+    public ResponseEntity<?> getYearRoster(
+            @PathVariable Long businessId,
+            @RequestParam int year) {
+        try {
+            return ResponseEntity.ok(attendanceService.getYearRoster(businessId, year));
+        } catch (NoSuchElementException e) {
+            return ResponseEntity.notFound().build();
+        }
+    }
+
     /** Diagnóstico: qué registros cuenta el consolidado de HHTT (solo para debug, sin auth en esta ruta no aplica) */
     @GetMapping("/consolidado-hhtt/debug")
     public ResponseEntity<?> debugConsolidadoHhtt(

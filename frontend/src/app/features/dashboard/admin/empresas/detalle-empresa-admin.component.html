@@ -2253,6 +2253,7 @@
             <th class="px-3 py-2"><i class="fas fa-calendar me-1"></i>Fecha Ingreso</th>
             <th class="px-3 py-2"><i class="fas fa-calendar-times me-1"></i>Fecha Vencimiento</th>
             <th class="px-3 py-2"><i class="fas fa-clock me-1"></i>Prioridad</th>
+            <th class="px-3 py-2"><i class="fas fa-percent me-1"></i>% Avance</th>
             <th class="px-3 py-2"><i class="fas fa-comment me-1"></i>Observación</th>
             <th class="px-3 py-2"><i class="fas fa-paperclip me-1"></i>Archivos</th>
             <th class="px-3 py-2 text-center"><i class="fas fa-info-circle me-1"></i>Estado</th>
@@ -2279,6 +2280,12 @@
                   {{ obligation.priority || 'MEDIA' }}
                 </span>
               </td>
+              <td class="px-3 py-2">
+                <span *ngIf="avanceEditado(obligation) === null" class="text-muted">—</span>
+                <span *ngIf="avanceEditado(obligation) !== null" class="fw-bold" style="font-size:14px;" [ngClass]="claseAvance(avanceEditado(obligation))">
+                  {{ avanceEditado(obligation) }}%
+                </span>
+              </td>
               <td class="px-3 py-2 text-muted" style="font-size:13px;">{{ obligation.observations || obligation.description || '—' }}</td>
               <td class="px-3 py-2">
                 <button class="btn btn-link btn-sm p-0" (click)="toggleMatrixFiles(obligation)" style="font-size:13px;">
@@ -2296,22 +2303,9 @@
               </td>
               <td class="px-3 py-2 text-center">
                 <div class="d-flex flex-column align-items-center" style="gap:3px;">
-                  <ng-container *ngIf="obligation.status; else statusFromCompleted">
-                    <i class="fas fa-lg"
-                       [ngClass]="obligation.status === 'CUMPLIDO' ? 'fa-check-circle text-success' : obligation.status === 'EN_PROCESO' ? 'fa-spinner text-info' : obligation.status === 'VENCIDO' ? 'fa-exclamation-circle text-danger' : 'fa-pause-circle text-secondary'"></i>
-                    <span class="badge" style="font-size:11px;"
-                          [ngClass]="obligation.status === 'CUMPLIDO' ? 'bg-success' : obligation.status === 'EN_PROCESO' ? 'bg-info' : obligation.status === 'VENCIDO' ? 'bg-danger' : 'bg-secondary'">
-                      {{ obligation.status === 'EN_PROCESO' ? 'EN PROCESO' : obligation.status }}
-                    </span>
-                  </ng-container>
-                  <ng-template #statusFromCompleted>
-                    <i class="fas fa-lg"
-                       [ngClass]="obligation.completed ? 'fa-check-circle text-success' : 'fa-pause-circle text-secondary'"></i>
-                    <span class="badge" style="font-size:11px;"
-                          [ngClass]="obligation.completed ? 'bg-success' : 'bg-secondary'">
-                      {{ obligation.completed ? 'CUMPLIDO' : 'PENDIENTE' }}
-                    </span>
-                  </ng-template>
+                  <span class="badge" style="font-size:11px;" [ngClass]="claseEstado(estadoVisible(obligation))">
+                    {{ etiquetaEstado(estadoVisible(obligation)) }}
+                  </span>
                 </div>
               </td>
               <td class="px-3 py-2">
@@ -2330,7 +2324,7 @@
             </tr>
             <!-- Files panel (expandible) -->
             <tr *ngIf="matrixFilesVisible[getMatrixRelationId(obligation)]">
-              <td colspan="10" class="p-0">
+              <td colspan="11" class="p-0">
                 <div class="px-4 py-3 bg-light border-top">
                   <div class="d-flex align-items-center justify-content-between mb-2">
                     <span class="small fw-bold">Archivos de matriz legal</span>
@@ -2983,32 +2977,37 @@
           <label class="form-label fw-semibold">
             <i class="fas fa-calendar-times me-1 text-danger"></i>Fecha de Vencimiento
           </label>
-          <input type="date" class="form-control" [(ngModel)]="editObligation.dueDate" [ngModelOptions]="{updateOn: 'blur'}" />
+          <input type="date" class="form-control" [(ngModel)]="editObligation.dueDate" (ngModelChange)="aplicarEstadoPorAvance()" />
         </div>
-        <!-- Prioridad (editable) -->
-        <div class="mb-3">
-          <label class="form-label fw-semibold">
-            <i class="fas fa-flag me-1 text-warning"></i>Prioridad
-          </label>
-          <select class="form-select" [(ngModel)]="editObligation.priority" [ngModelOptions]="{updateOn: 'blur'}">
-            <option [ngValue]="null">— Sin prioridad —</option>
-            <option value="BAJA">BAJA</option>
-            <option value="MEDIA">MEDIA</option>
-            <option value="ALTA">ALTA</option>
-          </select>
+        <div class="row g-3 mb-3">
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">
+              <i class="fas fa-flag me-1 text-warning"></i>Prioridad
+            </label>
+            <select class="form-select" [(ngModel)]="editObligation.priority">
+              <option [ngValue]="null">— Sin prioridad —</option>
+              <option value="BAJA">BAJA</option>
+              <option value="MEDIA">MEDIA</option>
+              <option value="ALTA">ALTA</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label class="form-label fw-semibold">
+              <i class="fas fa-percent me-1 text-primary"></i>% Avance
+            </label>
+            <input type="number" class="form-control" min="0" max="100" step="1"
+                   [(ngModel)]="editObligation.progressPercent"
+                   (ngModelChange)="aplicarEstadoPorAvance()">
+          </div>
         </div>
-        <!-- Estado (editable) -->
         <div class="mb-3">
           <label class="form-label fw-semibold">
             <i class="fas fa-tasks me-1 text-info"></i>Estado
           </label>
-          <select class="form-select" [(ngModel)]="editObligation.status" [ngModelOptions]="{updateOn: 'blur'}">
-            <option [ngValue]="null">— Sin estado —</option>
-            <option value="PENDIENTE">Pendiente</option>
-            <option value="EN_PROCESO">En proceso</option>
-            <option value="CUMPLIDO">Cumplido</option>
-            <option value="VENCIDO">Vencido</option>
-          </select>
+          <div class="form-control bg-light" [ngClass]="claseAvance(editObligation.progressPercent)">
+            {{ editObligation.progressPercent }}% · {{ etiquetaEstado(editObligation.status) }}
+          </div>
+          <small class="text-muted d-block mt-1">0% y Pendiente en rojo · 50% y En proceso en amarillo · 100% y Cumplido en verde.</small>
         </div>
         <!-- Observación (editable) -->
         <div class="mb-3">

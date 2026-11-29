@@ -14,8 +14,14 @@ export class NuevaMatrizLegalComponent implements OnInit {
   matrizLegalForm: FormGroup;
   departments: Department[] = [];
   submitting = false;
+  intentoGuardar = false;
   error: string | null = null;
   successMessage: string | null = null;
+  readonly limites = {
+    legalCompliance: 500,
+    legalRegulation: 2000,
+    description: 4000
+  };
 
   constructor(
     private fb: FormBuilder,
@@ -24,9 +30,9 @@ export class NuevaMatrizLegalComponent implements OnInit {
     private router: Router
   ) {
     this.matrizLegalForm = this.fb.group({
-      legalCompliance: ['', [Validators.required]],
-      legalRegulation: ['', [Validators.required]],
-      description: ['', [Validators.required]],
+      legalCompliance: ['', [Validators.required, Validators.maxLength(500)]],
+      legalRegulation: ['', [Validators.required, Validators.maxLength(2000)]],
+      description: ['', [Validators.required, Validators.maxLength(4000)]],
       departmentId: ['', [Validators.required]]
     });
   }
@@ -48,6 +54,7 @@ export class NuevaMatrizLegalComponent implements OnInit {
   }
 
   onSubmit(): void {
+    this.intentoGuardar = true;
     if (this.matrizLegalForm.invalid) {
       return;
     }
@@ -66,7 +73,8 @@ export class NuevaMatrizLegalComponent implements OnInit {
       },
       error: (error) => {
         console.error('Error al crear matriz legal:', error);
-        this.error = 'Error al crear la matriz legal. Por favor, intente nuevamente.';
+        const serverMessage = error?.error?.message;
+        this.error = serverMessage || 'Error al crear la matriz legal. Por favor, intente nuevamente.';
         this.submitting = false;
       }
     });
@@ -74,5 +82,15 @@ export class NuevaMatrizLegalComponent implements OnInit {
 
   volverALista(): void {
     this.router.navigate(['/dashboard/admin/configuracion/matriz-legal']);
+  }
+
+  caracteres(control: string): number {
+    return String(this.matrizLegalForm.get(control)?.value || '').length;
+  }
+
+  faltaLlenar(control: string): boolean {
+    if (!this.intentoGuardar) return false;
+    const value = this.matrizLegalForm.get(control)?.value;
+    return value === null || value === undefined || String(value).trim() === '';
   }
 }

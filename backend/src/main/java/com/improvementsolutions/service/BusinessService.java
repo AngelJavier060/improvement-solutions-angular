@@ -200,26 +200,58 @@ public class BusinessService {
 
     @Transactional
     public Business create(Business business) {
+        business.setRuc(trimToNull(business.getRuc()));
+        business.setName(trimToNull(business.getName()));
+        business.setNameShort(trimToNull(business.getNameShort()));
+        business.setLegalRepresentative(trimToNull(business.getLegalRepresentative()));
+        business.setEmail(trimToNull(business.getEmail()));
+        business.setPhone(trimToNull(business.getPhone()));
+        business.setAddress(trimToNull(business.getAddress()));
+        business.setWebsite(emptyToNull(business.getWebsite()));
+        business.setDescription(trimToNull(business.getDescription()));
+        business.setCity(trimToNull(business.getCity()));
+        business.setProvince(trimToNull(business.getProvince()));
+        business.setCountry(trimToNull(business.getCountry()));
+        business.setPostalCode(trimToNull(business.getPostalCode()));
+        business.setSector(trimToNull(business.getSector()));
+        business.setTaxId(trimToNull(business.getTaxId()));
+
         // Validaciones
+        if (business.getRuc() == null || business.getRuc().isEmpty()) {
+            throw new RuntimeException("El RUC es requerido");
+        }
+        if (!business.getRuc().matches("^[0-9]{13}$")) {
+            throw new RuntimeException("El RUC debe tener exactamente 13 dígitos");
+        }
         if (businessRepository.existsByRuc(business.getRuc())) {
             throw new RuntimeException("RUC ya está registrado");
         }
-        
-        // Validar campos requeridos
-        if (business.getRuc() == null || business.getRuc().trim().isEmpty()) {
-            throw new RuntimeException("El RUC es requerido");
-        }
-        if (business.getName() == null || business.getName().trim().isEmpty()) {
+        if (business.getName() == null || business.getName().isEmpty()) {
             throw new RuntimeException("El nombre de la empresa es requerido");
         }
-        if (business.getLegalRepresentative() == null || business.getLegalRepresentative().trim().isEmpty()) {
+        if (business.getName().length() > 255) {
+            throw new RuntimeException("La razón social tiene " + business.getName().length() + " caracteres y el máximo es 255");
+        }
+        if (business.getLegalRepresentative() == null || business.getLegalRepresentative().isEmpty()) {
             throw new RuntimeException("El representante legal es requerido");
         }
-        if (business.getEmail() == null || business.getEmail().trim().isEmpty()) {
+        if (business.getLegalRepresentative().length() > 255) {
+            throw new RuntimeException("El representante legal tiene " + business.getLegalRepresentative().length() + " caracteres y el máximo es 255");
+        }
+        if (business.getEmail() == null || business.getEmail().isEmpty()) {
             throw new RuntimeException("El email es requerido");
         }
-        if (business.getPhone() == null || business.getPhone().trim().isEmpty()) {
+        if (business.getPhone() == null || business.getPhone().isEmpty()) {
             throw new RuntimeException("El teléfono es requerido");
+        }
+        if (business.getPhone().length() > 40) {
+            throw new RuntimeException("El teléfono tiene " + business.getPhone().length() + " caracteres y el máximo es 40");
+        }
+        if (business.getAddress() != null && business.getAddress().length() > 2000) {
+            throw new RuntimeException("La dirección tiene " + business.getAddress().length() + " caracteres y el máximo es 2000");
+        }
+        if (business.getDescription() != null && business.getDescription().length() > 8000) {
+            throw new RuntimeException("La descripción tiene " + business.getDescription().length() + " caracteres y el máximo es 8000");
         }
         
         // Establecer valores por defecto
@@ -234,6 +266,16 @@ public class BusinessService {
         }
         
         return businessRepository.save(business);
+    }
+
+    private static String trimToNull(String value) {
+        if (value == null) return null;
+        String trimmed = value.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
+
+    private static String emptyToNull(String value) {
+        return trimToNull(value);
     }
 
     @Transactional
@@ -279,6 +321,13 @@ public class BusinessService {
         business.setDescription(businessDetails.getDescription());
         business.setTradeName(businessDetails.getTradeName());
         business.setCommercialActivity(businessDetails.getCommercialActivity());
+        business.setCity(trimToNull(businessDetails.getCity()));
+        business.setProvince(trimToNull(businessDetails.getProvince()));
+        business.setCountry(trimToNull(businessDetails.getCountry()));
+        business.setPostalCode(trimToNull(businessDetails.getPostalCode()));
+        business.setSector(trimToNull(businessDetails.getSector()));
+        business.setTaxId(trimToNull(businessDetails.getTaxId()));
+        business.setEmployeesCount(businessDetails.getEmployeesCount());
         
         // Solo actualiza el logo si se proporciona uno nuevo
         if (businessDetails.getLogo() != null && !businessDetails.getLogo().isEmpty()) {

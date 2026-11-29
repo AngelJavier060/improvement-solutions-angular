@@ -5,6 +5,7 @@ import { takeUntil } from 'rxjs/operators';
 import { TalentoHumanoStatsService, StatsAggregationDto, AgeGenderRangeDto, JobRoleDto, EducationLevelDto } from '../services/talento-humano-stats.service';
 import { AuthService } from '../../../../../core/services/auth.service';
 import { TalentoHumanoThemeService } from '../services/talento-humano-theme.service';
+import { AttendanceService, RosterMonthBar } from '../services/attendance.service';
 
 @Component({
   selector: 'app-talento-humano-charts',
@@ -34,12 +35,19 @@ export class TalentoHumanoChartsComponent implements OnInit, OnDestroy {
   jobRolesLoading = false;
   educationLevels: EducationLevelDto[] = [];
   educationLoading = false;
+  rosterYear = new Date().getFullYear();
+  personalBars: RosterMonthBar[] = [];
+  salidaBars: RosterMonthBar[] = [];
+  rosterLoading = false;
+  barPersonalOptions: any = {};
+  barSalidasOptions: any = {};
 
   constructor(
     private route: ActivatedRoute,
     private statsService: TalentoHumanoStatsService,
     private authService: AuthService,
-    private themeService: TalentoHumanoThemeService
+    private themeService: TalentoHumanoThemeService,
+    private attendanceService: AttendanceService
   ) {}
 
   private get chartDark(): boolean {
@@ -264,6 +272,7 @@ export class TalentoHumanoChartsComponent implements OnInit, OnDestroy {
             this.loadAgeGenderPyramid();
             this.loadJobRoleComposition();
             this.loadEducationLevels();
+            this.loadRosterCharts();
           },
           error: (error) => {
             console.error('Error cargando estadísticas por RUC:', error);
@@ -365,7 +374,60 @@ export class TalentoHumanoChartsComponent implements OnInit, OnDestroy {
     return ((business.stats.discapacidad / business.stats.total) * 100).toFixed(1);
   }
 
+  private loadRosterCharts(): void {
+    if (!this.currentBusinessId) return;
+    this.rosterLoading = true;
+    this.attendanceService.getYearRoster(this.currentBusinessId, this.rosterYear)
+      .pipe(takeUntil(this.destroy$))
+      .subscribe({
+        next: data => {
+          this.personalBars = data.personal || [];
+          this.salidaBars = data.salidas || [];
+          this.rosterLoading = false;
+          this.updateRosterCharts();
+        },
+        error: () => {
+          this.personalBars = [];
+          this.salidaBars = [];
+          this.rosterLoading = false;
+          this.updateRosterCharts();
+        }
+      });
+  }
+
+  private updateRosterCharts(): void {
+    this.barPersonalOptions = this.buildRosterBar(this.personalBars, '#2563eb');
+    this.barSalidasOptions = this.buildRosterBar(this.salidaBars, '#ea580c');
+  }
+
+  private buildRosterBar(bars: RosterMonthBar[], color: string): any {
+    return {
+      tooltip: { trigger: 'axis' },
+      grid: { left: 36, right: 8, top: 28, bottom: 28 },
+      xAxis: {
+        type: 'category',
+        data: bars.map(bar => bar.label),
+        axisLabel: { color: this.muted },
+        axisLine: { lineStyle: { color: this.line } }
+      },
+      yAxis: {
+        type: 'value',
+        minInterval: 1,
+        axisLabel: { color: this.muted },
+        splitLine: { lineStyle: { color: this.line, type: 'dashed' } }
+      },
+      series: [{
+        type: 'bar',
+        data: bars.map(bar => bar.total),
+        barMaxWidth: 36,
+        itemStyle: { color, borderRadius: [6, 6, 0, 0] },
+        label: { show: true, position: 'top', color: this.ink, fontWeight: 700 }
+      }]
+    };
+  }
+
   private updateChartOptions(): void {
+    this.updateRosterCharts();
     const chartData = this.getChartData();
     if (!chartData) {
       this.barOptions = {};

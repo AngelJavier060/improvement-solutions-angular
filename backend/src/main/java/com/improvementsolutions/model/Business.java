@@ -25,7 +25,7 @@ public class Business {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     
-    @Column(nullable = false)
+    @Column(nullable = false, length = 255)
     private String name;
     
     @Column(name = "name_short")
@@ -43,8 +43,11 @@ public class Business {
     @Column(name = "secondary_phone")
     private String secondaryPhone;
     
+    @Column(length = 2000)
     private String address;
+    @Column(length = 500)
     private String website;
+    @Column(columnDefinition = "TEXT")
     private String description;
     
     @Column(name = "commercial_activity")
@@ -53,8 +56,29 @@ public class Business {
     @Column(name = "trade_name")
     private String tradeName;
     
-    @Column(name = "legal_representative", nullable = false)
+    @Column(name = "legal_representative", nullable = false, length = 255)
     private String legalRepresentative;
+
+    @Column(length = 100)
+    private String city;
+
+    @Column(length = 100)
+    private String province;
+
+    @Column(length = 100)
+    private String country;
+
+    @Column(name = "postal_code", length = 20)
+    private String postalCode;
+
+    @Column(length = 255)
+    private String sector;
+
+    @Column(name = "employees_count")
+    private Integer employeesCount;
+
+    @Column(name = "tax_id", length = 20)
+    private String taxId;
     
     private String logo;
 

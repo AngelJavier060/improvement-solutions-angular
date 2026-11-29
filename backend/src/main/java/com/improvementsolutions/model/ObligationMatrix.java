@@ -18,14 +18,18 @@ public class ObligationMatrix {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "legal_compliance", nullable = false)
+    @Column(name = "legal_compliance", nullable = false, columnDefinition = "TEXT")
     private String legalCompliance;
 
-    @Column(name = "legal_regulation", nullable = false)
+    @Column(name = "legal_regulation", nullable = false, columnDefinition = "TEXT")
     private String legalRegulation;
 
-    @Column(name = "description", nullable = false)
+    @Column(name = "description", nullable = false, columnDefinition = "TEXT")
     private String description;
+
+    /** Nombre visible. En registros antiguos coincide con el cumplimiento legal. */
+    @Column(name = "name", columnDefinition = "TEXT")
+    private String name;
 
     @Column(name = "department_id", nullable = false)
     private Long departmentId;
@@ -36,13 +40,38 @@ public class ObligationMatrix {
     @Column(name = "updated_at")
     private LocalDateTime updatedAt;
     
-    // Getter virtual para name que usa legalCompliance
     public String getName() {
+        if (this.name != null && !this.name.isBlank()) {
+            return this.name;
+        }
         return this.legalCompliance;
     }
-    
-    // Setter virtual para name que actualiza legalCompliance
+
     public void setName(String name) {
-        this.legalCompliance = name;
+        this.name = name == null ? null : name.trim();
+    }
+
+    @PrePersist
+    @PreUpdate
+    void completeRequiredFields() {
+        if (legalCompliance != null) {
+            legalCompliance = legalCompliance.trim();
+        }
+        if (legalRegulation != null) {
+            legalRegulation = legalRegulation.trim();
+        }
+        if (description != null) {
+            description = description.trim();
+        }
+        if (name == null || name.isBlank()) {
+            name = legalCompliance;
+        }
+        if ((legalCompliance == null || legalCompliance.isBlank()) && name != null && !name.isBlank()) {
+            legalCompliance = name;
+        }
+        if (createdAt == null) {
+            createdAt = LocalDateTime.now();
+        }
+        updatedAt = LocalDateTime.now();
     }
 }

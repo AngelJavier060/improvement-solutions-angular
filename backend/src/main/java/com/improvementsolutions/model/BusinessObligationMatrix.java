@@ -50,13 +50,20 @@ public class BusinessObligationMatrix {
     @JoinColumn(name = "obligation_matrix_id")
     private ObligationMatrix obligationMatrix;
 
+    @Column(columnDefinition = "TEXT")
     private String name;
     private String obligationType;
+    @Column(columnDefinition = "TEXT")
     private String description;
+    @Column(columnDefinition = "TEXT")
     private String observations;
     private LocalDate dueDate;
     private String status;
     private String priority;
+
+    /** 0 pendiente, 1 a 99 en proceso, 100 cumplido. Si la fecha ya venció y no está en 100, el estado pasa a vencido. */
+    @Column(name = "progress_percent")
+    private Integer progressPercent;
     private String responsiblePerson;
     private boolean completed;
     private LocalDateTime completionDate;

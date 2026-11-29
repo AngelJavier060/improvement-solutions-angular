@@ -159,6 +159,99 @@
           <div class="pm-kpi-lbl">ACCIDENTES</div>
         </div>
       </div>
+      <button type="button" class="pm-kpi pm-roster-card" (click)="openRoster('personal')">
+        <div class="pm-kpi-icon" style="background:#1e3a5f;">
+          <span class="material-symbols-outlined">groups</span>
+        </div>
+        <div class="pm-kpi-data">
+          <div class="pm-kpi-val">Personal</div>
+          <div class="pm-kpi-lbl">AL MES</div>
+        </div>
+      </button>
+      <button type="button" class="pm-kpi pm-roster-card" (click)="openRoster('salidas')">
+        <div class="pm-kpi-icon" style="background:#ea580c;">
+          <span class="material-symbols-outlined">logout</span>
+        </div>
+        <div class="pm-kpi-data">
+          <div class="pm-kpi-val">Salidas</div>
+          <div class="pm-kpi-lbl">AL MES</div>
+        </div>
+      </button>
+    </div>
+
+    <div class="pm-roster-overlay" *ngIf="rosterPanel" (click)="closeRoster()">
+      <div class="pm-roster-modal" (click)="$event.stopPropagation()">
+        <header class="pm-roster-head">
+          <div class="pm-roster-title">
+            <div class="pm-roster-badge">
+              <span class="material-symbols-outlined">{{ rosterPanel === 'personal' ? 'groups' : 'logout' }}</span>
+            </div>
+            <div>
+              <div class="pm-roster-title-row">
+                <h2>{{ rosterPanel === 'personal' ? 'Personal al mes' : 'Salidas al mes' }}</h2>
+                <span class="pm-roster-year">{{ year }}</span>
+              </div>
+              <p>{{ rosterPanel === 'personal'
+                ? 'Trabajadores vigentes en cada mes, según ingreso y salida en la base.'
+                : 'Personas cuya salida quedó registrada en cada mes.' }}</p>
+            </div>
+          </div>
+          <button type="button" class="pm-roster-x" (click)="closeRoster()" aria-label="Cerrar">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </header>
+
+        <div class="pm-roster-body">
+          <div class="pm-roster-loading" *ngIf="rosterLoading">Cargando el conteo de la base…</div>
+          <p class="pm-roster-empty" *ngIf="!rosterLoading && rosterError">{{ rosterError }}</p>
+          <p class="pm-roster-empty" *ngIf="!rosterLoading && !rosterError && rosterBars().length === 0">
+            {{ rosterPanel === 'personal'
+              ? 'En este año no hay trabajadores con fecha de ingreso que entren en algún mes.'
+              : 'En este año no hay salidas registradas.' }}
+          </p>
+
+          <ng-container *ngIf="!rosterLoading && !rosterError && rosterBars().length">
+            <div class="pm-roster-kpis">
+              <div class="pm-roster-mini">
+                <span>{{ rosterPanel === 'salidas' ? 'Total de salidas' : 'Mes con más personal' }}</span>
+                <strong *ngIf="rosterPanel === 'salidas'">{{ rosterSum() }}</strong>
+                <strong *ngIf="rosterPanel === 'personal'">{{ rosterPeakLabel() }} <em>({{ rosterPeak() }})</em></strong>
+              </div>
+              <div class="pm-roster-mini">
+                <span>Promedio mensual</span>
+                <strong>{{ rosterAverage() }}</strong>
+              </div>
+              <div class="pm-roster-mini">
+                <span>Meses con registro</span>
+                <strong>{{ rosterBars().length }}</strong>
+              </div>
+            </div>
+
+            <div class="pm-roster-chart-card" [class.pm-roster-chart--out]="rosterPanel === 'salidas'">
+              <h3>{{ rosterPanel === 'personal' ? 'Trabajadores por mes' : 'Salidas por mes' }}</h3>
+              <div class="pm-roster-plot">
+                <div class="pm-roster-grid">
+                  <span *ngFor="let mark of rosterScaleMarks()">{{ mark }}</span>
+                </div>
+                <div class="pm-roster-chart">
+                  <div class="pm-roster-col" *ngFor="let bar of rosterBars()" [class.pm-roster-col--top]="bar.total === rosterPeak()">
+                    <span class="pm-roster-total">{{ bar.total }}</span>
+                    <div class="pm-roster-track">
+                      <div class="pm-roster-bar" [style.height.%]="rosterBarHeight(bar.total)"></div>
+                    </div>
+                    <span class="pm-roster-month">{{ bar.label }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </ng-container>
+        </div>
+
+        <footer class="pm-roster-foot">
+          <span>Fuente: trabajadores de la empresa en la base de datos</span>
+          <button type="button" (click)="closeRoster()">Cerrar</button>
+        </footer>
+      </div>
     </div>
 
     <!-- ── FILTROS + LEYENDA ── -->

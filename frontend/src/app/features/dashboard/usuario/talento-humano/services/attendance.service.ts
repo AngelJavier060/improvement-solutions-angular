@@ -99,6 +99,18 @@ export interface ConsolidadoHhttSummary {
   projectOptions: { value: string; label: string }[];
 }
 
+export interface RosterMonthBar {
+  month: number;
+  label: string;
+  total: number;
+}
+
+export interface YearRosterSummary {
+  year: number;
+  personal: RosterMonthBar[];
+  salidas: RosterMonthBar[];
+}
+
 export interface MonthlyKpis {
   T: number; D: number; EX: number; V: number; P: number; E: number; A: number;
   overtimeRecords: number;
@@ -252,6 +264,11 @@ export class AttendanceService {
   constructor(private http: HttpClient) {}
 
   // KPIs
+  getYearRoster(businessId: number, year: number): Observable<YearRosterSummary> {
+    const params = new HttpParams().set('year', year);
+    return this.http.get<YearRosterSummary>(`${this.apiUrl(businessId)}/roster-year`, { params });
+  }
+
   getKpis(businessId: number, year: number, month: number): Observable<MonthlyKpis> {
     const params = new HttpParams().set('year', year).set('month', month);
     return this.http.get<MonthlyKpis>(`${this.apiUrl(businessId)}/kpis`, { params });
