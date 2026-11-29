@@ -75,7 +75,7 @@ public class GlobalExceptionHandler {
         if (root != null && root.getMessage() != null) {
             String rootMsg = root.getMessage().toLowerCase();
             if (rootMsg.contains("demasiado largo") || rootMsg.contains("value too long") || rootMsg.contains("character varying")) {
-                userMessage = "La descripción o el nombre de la matriz es más largo de lo que acepta la asignación (255 caracteres). Reinicia el backend para ampliar esas columnas y vuelve a asignarla.";
+                userMessage = "El texto supera el límite de 255 caracteres que todavía tiene esa columna en la base. Vuelve a desplegar el backend: al arrancar amplía esas columnas y podrás guardar de nuevo.";
             } else if (rootMsg.contains("unique") || rootMsg.contains("duplicate")) {
                 userMessage = "Ya existe un registro con los mismos datos únicos. Verifique que no haya duplicados.";
             } else if (rootMsg.contains("not-null") || rootMsg.contains("null value") || rootMsg.contains("not null")) {
