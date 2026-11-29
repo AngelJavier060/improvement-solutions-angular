@@ -1,5 +1,5 @@
 import { Component, OnInit } from '@angular/core';
-import { Title } from '@angular/platform-browser';
+import { DomSanitizer, SafeResourceUrl, Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
 import { BusinessService } from '../../../../services/business.service';
@@ -208,6 +208,14 @@ export class DetalleEmpresaAdminComponent implements OnInit {
 
   // Estado de edición de obligación (relación por empresa)
   showEditObligationModal = false;
+  obligationDocFiles: File[] = [];
+  pdfPreviewUrl: SafeResourceUrl | null = null;
+  private pdfPreviewRaw: string | null = null;
+  pdfPreviewName = '';
+  pdfPreviewLoading = false;
+  obligationReemplazos: { id: number; file: File }[] = [];
+  obligationVersions: any[] = [];
+  obligationVersionsLoading = false;
   savingObligation = false;
   obligationToEdit: any = null;
 
@@ -499,7 +507,7 @@ export class DetalleEmpresaAdminComponent implements OnInit {
     dueDate: string | null,
     priority: string | null,
     status: string | null,
-    progressPercent: number,
+    progressPercent: number | null,
     observations: string
   } = {
     id: null,
@@ -508,7 +516,7 @@ export class DetalleEmpresaAdminComponent implements OnInit {
     dueDate: null,
     priority: null,
     status: null,
-    progressPercent: 0,
+    progressPercent: null,
     observations: ''
   };
 
@@ -545,7 +553,8 @@ export class DetalleEmpresaAdminComponent implements OnInit {
     private metodologiaRiesgoService: MetodologiaRiesgoService,
     private iso9001CatalogService: Iso9001CatalogService,
     private eppCatalogService: EppCatalogService,
-    private configurationService: ConfigurationService
+    private configurationService: ConfigurationService,
+    private sanitizer: DomSanitizer
   ) {}
 
   ngOnInit(): void {
@@ -940,7 +949,7 @@ export class DetalleEmpresaAdminComponent implements OnInit {
     return (Array.isArray(list) ? list : []).filter(f => this.isPdf(f) && this.isPublicFile(f)).length;
   }
 
-  togglePublic(file: any, matrixId: number): void {
+  togglePublic(file: any, matrixId: number | null): void {
     if (!file?.id || !matrixId) return;
     if (!this.isPdf(file)) { alert('Solo se pueden marcar como visibles los archivos PDF.'); return; }
     const currentlyPublic = this.isPublicFile(file);
@@ -2241,6 +2250,38 @@ export class DetalleEmpresaAdminComponent implements OnInit {
     return `${environment.apiUrl}/api/obligation-matrices/files/${id}/download`;
   }
 
+  abrirDocumentoMatriz(file: any): void {
+    const id = Number(file?.id);
+    if (!id) return;
+    this.cerrarVistaDocumento();
+    this.pdfPreviewName = file?.name || 'Documento';
+    this.pdfPreviewLoading = true;
+    this.bomService.downloadFile(id).subscribe({
+      next: (blob) => {
+        const tipo = this.isPdf(file) ? 'application/pdf' : (blob?.type || 'application/octet-stream');
+        const archivo = new Blob([blob], { type: tipo });
+        this.pdfPreviewRaw = URL.createObjectURL(archivo);
+        this.pdfPreviewUrl = this.sanitizer.bypassSecurityTrustResourceUrl(this.pdfPreviewRaw);
+        this.pdfPreviewLoading = false;
+      },
+      error: () => {
+        this.pdfPreviewLoading = false;
+        this.pdfPreviewName = '';
+        alert('No se pudo abrir el documento. Vuelve a entrar si la sesión venció.');
+      }
+    });
+  }
+
+  cerrarVistaDocumento(): void {
+    if (this.pdfPreviewRaw) {
+      URL.revokeObjectURL(this.pdfPreviewRaw);
+    }
+    this.pdfPreviewRaw = null;
+    this.pdfPreviewUrl = null;
+    this.pdfPreviewName = '';
+    this.pdfPreviewLoading = false;
+  }
+
   getMatrixRelationId(obligation: any): number {
     // La relación BusinessObligationMatrix tiene su propio ID (relación por empresa)
     const relId = Number(obligation?.id ?? obligation?.relationId ?? obligation?.relation_id);
@@ -2269,9 +2310,12 @@ export class DetalleEmpresaAdminComponent implements OnInit {
   toDateInputString(date: any): string | null {
     if (!date) return null;
     try {
+      if (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}/.test(date)) {
+        return date.slice(0, 10);
+      }
       let d: Date;
       if (Array.isArray(date)) {
-        d = new Date(date[0], date[1] - 1, date[2]);
+        d = new Date(date[0], (date[1] || 1) - 1, date[2] || 1);
       } else {
         d = new Date(date);
       }
@@ -2382,18 +2426,112 @@ export class DetalleEmpresaAdminComponent implements OnInit {
     const legalRegulation = obligation?.obligationMatrix?.legalRegulation || obligation?.legalRegulation || '—';
     const entryDate = this.toDateInputString(obligation?.createdAt);
     const dueDate = this.toDateInputString(obligation?.dueDate);
-    const priority = obligation?.priority || null;
+    const priorityRaw = String(obligation?.priority || '').trim().toUpperCase();
+    const priority = priorityRaw === 'BAJA' || priorityRaw === 'MEDIA' || priorityRaw === 'ALTA' ? priorityRaw : null;
     const status = obligation?.status || null;
-    const observations = obligation?.observations || obligation?.description || '';
-    const progressPercent = this.porcentajeGuardado(obligation);
+    const observations = this.observacionPropia(obligation);
+    const progressPercent = this.avanceEditado(obligation);
     this.editObligation = { id: relId || null, legalRegulation, entryDate, dueDate, priority, status, progressPercent, observations };
-    this.aplicarEstadoPorAvance();
+    this.obligationDocFiles = [];
+    this.obligationReemplazos = [];
+    this.obligationVersions = [];
     this.showEditObligationModal = true;
+    if (relId) {
+      this.refreshMatrixFiles(relId);
+      this.cargarHistorialObligacion(relId);
+    }
   }
 
   closeEditObligationModal(): void {
     this.showEditObligationModal = false;
     this.obligationToEdit = null;
+    this.obligationDocFiles = [];
+    this.obligationReemplazos = [];
+    this.cerrarVistaDocumento();
+  }
+
+  cargarHistorialObligacion(matrixId: number): void {
+    this.obligationVersionsLoading = true;
+    this.bomService.listVersions(matrixId).subscribe({
+      next: (rows) => {
+        const list = Array.isArray(rows) ? rows.slice() : [];
+        list.sort((a: any, b: any) => this.fileTime(b) - this.fileTime(a));
+        this.obligationVersions = list;
+        this.obligationVersionsLoading = false;
+      },
+      error: () => {
+        this.obligationVersions = [];
+        this.obligationVersionsLoading = false;
+      }
+    });
+  }
+
+  private archivosDeEdicion(): any[] {
+    const id = Number(this.editObligation?.id);
+    return this.matrixFiles[id] || [];
+  }
+
+  esDocumentoHistorial(file: any): boolean {
+    return String(file?.description || '').includes('[HISTORIAL]');
+  }
+
+  documentosActuales(): any[] {
+    return this.archivosDeEdicion().filter(f => !this.esDocumentoHistorial(f));
+  }
+
+  historialDocumentos(): any[] {
+    return this.archivosDeEdicion().filter(f => this.esDocumentoHistorial(f));
+  }
+
+  archivoValidoMatriz(file: File): boolean {
+    const maxSize = 20 * 1024 * 1024;
+    const fileName = file.name.toLowerCase();
+    const allowed = fileName.endsWith('.pdf') || fileName.endsWith('.doc') || fileName.endsWith('.docx')
+      || fileName.endsWith('.xls') || fileName.endsWith('.xlsx');
+    if (file.size > maxSize) {
+      alert(`"${file.name}" supera 20 MB.`);
+      return false;
+    }
+    if (!allowed) {
+      alert(`"${file.name}" no es PDF, Word ni Excel.`);
+      return false;
+    }
+    return true;
+  }
+
+  agregarDocumentacion(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const files = Array.from(input?.files || []);
+    input.value = '';
+    const validos = files.filter(file => this.archivoValidoMatriz(file));
+    if (!validos.length) return;
+    this.obligationDocFiles = [...this.obligationDocFiles, ...validos];
+  }
+
+  quitarDocumentacionPendiente(index: number): void {
+    this.obligationDocFiles = this.obligationDocFiles.filter((_, i) => i !== index);
+  }
+
+  elegirActualizacion(fileId: number, event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input?.files?.[0];
+    input.value = '';
+    if (!file || !this.archivoValidoMatriz(file)) return;
+    this.obligationReemplazos = [
+      ...this.obligationReemplazos.filter(item => item.id !== fileId),
+      { id: fileId, file }
+    ];
+  }
+
+  nombreReemplazo(fileId: number): string {
+    return this.obligationReemplazos.find(item => item.id === fileId)?.file.name || '';
+  }
+
+  fileTime(file: any): number {
+    const raw = file?.createdAt || file?.updatedAt;
+    if (!raw) return Number(file?.id) || 0;
+    const time = new Date(raw).getTime();
+    return isNaN(time) ? Number(file?.id) || 0 : time;
   }
 
   // === MODAL PARA EDITAR EMPRESA ===
@@ -2532,6 +2670,14 @@ export class DetalleEmpresaAdminComponent implements OnInit {
     else this.editObligation.status = 'EN_PROCESO';
   }
 
+  observacionPropia(obligation: any): string {
+    const obs = String(obligation?.observations || '').trim();
+    if (!obs) return '';
+    const desc = String(obligation?.description || obligation?.obligationMatrix?.description || '').trim();
+    if (desc && obs === desc) return '';
+    return obs;
+  }
+
   etiquetaEstado(status: string | null): string {
     if (status === 'EN_PROCESO') return 'En proceso';
     if (status === 'CUMPLIDO') return 'Cumplido';
@@ -2552,23 +2698,74 @@ export class DetalleEmpresaAdminComponent implements OnInit {
       priority: this.editObligation.priority,
       progressPercent: this.editObligation.progressPercent,
       status: this.editObligation.status,
-      observations: this.editObligation.observations,
-      description: this.editObligation.observations  // compatibilidad backend
+      observations: this.editObligation.observations
     };
     this.savingObligation = true;
     this.bomService.update(relationId, payload).subscribe({
       next: () => {
-        this.savingObligation = false;
-        this.showEditObligationModal = false;
-        this.loadObligationMatrices();
-        alert('Matriz legal actualizada exitosamente');
+        const nuevos = this.obligationDocFiles.slice();
+        const reemplazos = this.obligationReemplazos.slice();
+        this.subirDocumentosEdicion(relationId, nuevos, reemplazos, () => {
+          this.finishObligationSave(nuevos.length > 0 || reemplazos.length > 0);
+        });
       },
       error: (e) => {
         console.error('Error al actualizar matriz legal (relación):', e);
         this.savingObligation = false;
-        alert('No se pudo actualizar la matriz legal. Intente nuevamente.');
+        alert(e?.error?.message || 'No se pudo actualizar la matriz legal. Intente nuevamente.');
       }
     });
+  }
+
+  private subirDocumentosEdicion(
+    matrixId: number,
+    nuevos: File[],
+    reemplazos: { id: number; file: File }[],
+    done: () => void
+  ): void {
+    const siguiente = nuevos.shift();
+    if (siguiente) {
+      this.bomService.uploadFile(matrixId, siguiente).subscribe({
+        next: () => this.subirDocumentosEdicion(matrixId, nuevos, reemplazos, done),
+        error: (err) => this.falloDocumentoEdicion(matrixId, err)
+      });
+      return;
+    }
+    const reemplazo = reemplazos.shift();
+    if (!reemplazo) {
+      done();
+      return;
+    }
+    const actual = (this.matrixFiles[matrixId] || []).find((f: any) => Number(f?.id) === reemplazo.id);
+    const base = String(actual?.description || '').replace('[PUBLIC]', '').replace('[HISTORIAL]', '').trim();
+    const marca = (`[HISTORIAL] ${base}`).trim();
+    this.bomService.updateFile(reemplazo.id, marca).subscribe({
+      next: () => {
+        this.bomService.uploadFile(matrixId, reemplazo.file).subscribe({
+          next: () => this.subirDocumentosEdicion(matrixId, nuevos, reemplazos, done),
+          error: (err) => this.falloDocumentoEdicion(matrixId, err)
+        });
+      },
+      error: (err) => this.falloDocumentoEdicion(matrixId, err)
+    });
+  }
+
+  private falloDocumentoEdicion(matrixId: number, err: any): void {
+    console.error('Error al guardar documentos de la matriz', err);
+    this.savingObligation = false;
+    this.refreshMatrixFiles(matrixId);
+    alert(err?.error?.message || 'Los datos se guardaron, pero algún documento no se pudo subir.');
+  }
+
+  private finishObligationSave(documentoNuevo: boolean): void {
+    this.savingObligation = false;
+    this.obligationDocFiles = [];
+    this.obligationReemplazos = [];
+    this.showEditObligationModal = false;
+    this.loadObligationMatrices();
+    alert(documentoNuevo
+      ? 'Matriz legal actualizada. El documento reemplazado queda en el historial.'
+      : 'Matriz legal actualizada.');
   }
 
   // Enriquecer arrays de la empresa con nombres desde catálogos globales si faltan

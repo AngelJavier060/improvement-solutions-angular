@@ -1,4 +1,5 @@
 import { Component, OnInit, ViewChild } from '@angular/core';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { InformeCumplimientoLegalComponent } from './informe-cumplimiento-legal/informe-cumplimiento-legal.component';
 import { ActivatedRoute } from '@angular/router';
 import { BusinessService } from '../../../../../services/business.service';
@@ -50,6 +51,11 @@ export class MatrizLegalUsuarioComponent implements OnInit {
   Math = Math; // Exponer Math al template
   // Tag definido por admin en descripción del archivo para mostrar al usuario
   private PUBLIC_TAG = '[PUBLIC]';
+  pdfPreviewUrl: SafeResourceUrl | null = null;
+  pdfPreviewName = '';
+  pdfPreviewLoading = false;
+  private pdfPreviewRaw: string | null = null;
+  private pdfPreviewOwned = false;
 
   constructor(
     private route: ActivatedRoute,
@@ -57,7 +63,8 @@ export class MatrizLegalUsuarioComponent implements OnInit {
     private obligationCatalogService: ObligationMatrixService,
     private bomService: BusinessObligationMatrixService,
     private approvalService: ApprovalService,
-    private notify: NotificationService
+    private notify: NotificationService,
+    private sanitizer: DomSanitizer
   ) {}
 
   ngOnInit(): void {
@@ -141,7 +148,7 @@ export class MatrizLegalUsuarioComponent implements OnInit {
           const publicPdfs = arr.filter((f: any) => {
             const nameLower = (f?.name ?? f?.path ?? '').toString().toLowerCase();
             const fdesc = (f?.description ?? '').toString();
-            return nameLower.endsWith('.pdf') && fdesc.includes(this.PUBLIC_TAG);
+            return nameLower.endsWith('.pdf') && fdesc.includes(this.PUBLIC_TAG) && !fdesc.includes('[HISTORIAL]');
           });
 
           if (publicPdfs.length === 0) {
@@ -462,7 +469,7 @@ export class MatrizLegalUsuarioComponent implements OnInit {
     const pdfs = arr.filter((f: any) => {
       const name = (f?.name ?? f?.path ?? '').toString().toLowerCase();
       const desc = (f?.description ?? '').toString();
-      return name.endsWith('.pdf') && desc.includes(this.PUBLIC_TAG);
+      return name.endsWith('.pdf') && desc.includes(this.PUBLIC_TAG) && !desc.includes('[HISTORIAL]');
     });
     // La lista ya está ordenada ascendente por fecha/id; tomar los últimos 3
     return pdfs.slice(-3);
@@ -752,22 +759,42 @@ export class MatrizLegalUsuarioComponent implements OnInit {
     });
   }
 
-  // Vista previa en nueva pestaña
   previewFile(file: any): void {
     if (!file?.id) return;
+    this.cerrarVistaDocumento();
+    this.pdfPreviewName = file?.name || 'Documento';
+    this.pdfPreviewLoading = true;
     this.bomService.downloadFile(Number(file.id)).subscribe({
       next: (blob) => {
-        const mimeType = (blob && (blob as any).type) ? (blob as any).type : 'application/octet-stream';
+        const nombre = String(file?.name || '').toLowerCase();
+        const mimeType = nombre.endsWith('.pdf')
+          ? 'application/pdf'
+          : ((blob && (blob as any).type) ? (blob as any).type : 'application/octet-stream');
         const typed = new Blob([blob], { type: mimeType });
         const url = window.URL.createObjectURL(typed);
-        window.open(url, '_blank');
-        // No revocar inmediatamente para permitir la vista. Se puede limpiar al cerrar la pestaña, pero aquí lo dejamos.
+        this.pdfPreviewOwned = true;
+        this.pdfPreviewRaw = url;
+        this.pdfPreviewUrl = this.sanitizer.bypassSecurityTrustResourceUrl(url);
+        this.pdfPreviewLoading = false;
       },
       error: (err) => {
         console.error('Error al previsualizar archivo:', err);
+        this.pdfPreviewLoading = false;
+        this.pdfPreviewName = '';
         this.notify.error('No se pudo abrir la vista previa.');
       }
     });
+  }
+
+  cerrarVistaDocumento(): void {
+    if (this.pdfPreviewOwned && this.pdfPreviewRaw) {
+      window.URL.revokeObjectURL(this.pdfPreviewRaw);
+    }
+    this.pdfPreviewRaw = null;
+    this.pdfPreviewOwned = false;
+    this.pdfPreviewUrl = null;
+    this.pdfPreviewName = '';
+    this.pdfPreviewLoading = false;
   }
 
   previewMostRecent(matrixId?: number): void {
@@ -832,7 +859,10 @@ export class MatrizLegalUsuarioComponent implements OnInit {
     }
     const local = this.localPreviewUrl[matrixId];
     if (local) {
-      window.open(local, '_blank');
+      this.cerrarVistaDocumento();
+      this.pdfPreviewName = 'Documento';
+      this.pdfPreviewOwned = false;
+      this.pdfPreviewUrl = this.sanitizer.bypassSecurityTrustResourceUrl(local);
     }
   }
 

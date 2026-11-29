@@ -5,11 +5,14 @@ import com.improvementsolutions.dto.ComplianceSummaryDTO;
 import com.improvementsolutions.model.BusinessObligationMatrix;
 import com.improvementsolutions.model.BusinessObligationMatrixVersion;
 import com.improvementsolutions.model.ObligationMatrix;
+import com.improvementsolutions.model.BusinessObligationMatrixFile;
+import com.improvementsolutions.repository.BusinessObligationMatrixFileRepository;
 import com.improvementsolutions.repository.BusinessObligationMatrixRepository;
 import com.improvementsolutions.repository.BusinessObligationMatrixVersionRepository;
 import com.improvementsolutions.repository.BusinessRepository;
 import com.improvementsolutions.repository.ObligationMatrixRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +29,7 @@ public class BusinessObligationMatrixService {
     private final BusinessRepository businessRepository;
     private final ObligationMatrixRepository obligationMatrixCatalogRepository;
     private final BusinessObligationMatrixVersionRepository versionRepository;
+    private final BusinessObligationMatrixFileRepository fileRepository;
 
     public List<BusinessObligationMatrix> findAll() {
         return obligationMatrixRepository.findAll();
@@ -43,10 +47,17 @@ public class BusinessObligationMatrixService {
             Integer beforePercent = matrix.getProgressPercent();
             String beforeStatus = matrix.getStatus();
             Boolean beforeCompleted = matrix.isCompleted();
+            LocalDateTime beforeEntry = matrix.getCreatedAt();
+            String beforePriority = matrix.getPriority();
+            if (resetIfExpired(matrix)) {
+                changed = true;
+            }
             applyProgressStatus(matrix);
             if (!java.util.Objects.equals(beforePercent, matrix.getProgressPercent())
                     || !java.util.Objects.equals(beforeStatus, matrix.getStatus())
-                    || !java.util.Objects.equals(beforeCompleted, matrix.isCompleted())) {
+                    || !java.util.Objects.equals(beforeCompleted, matrix.isCompleted())
+                    || !java.util.Objects.equals(beforeEntry, matrix.getCreatedAt())
+                    || !java.util.Objects.equals(beforePriority, matrix.getPriority())) {
                 changed = true;
             }
         }
@@ -103,6 +114,17 @@ public class BusinessObligationMatrixService {
         BusinessObligationMatrix obligationMatrix = obligationMatrixRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Matriz de obligaciones no encontrada"));
 
+        LocalDate incomingDue = obligationMatrixDetails.getDueDate() != null
+                ? obligationMatrixDetails.getDueDate()
+                : obligationMatrix.getDueDate();
+        boolean nuevaVigencia = incomingDue != null && incomingDue.isAfter(LocalDate.now());
+        boolean reinicio = false;
+        if (!nuevaVigencia) {
+            reinicio = resetIfExpired(obligationMatrix);
+        }
+
+        archivePreviousState(obligationMatrix, obligationMatrixDetails);
+
         // NO cambiar: obligationMatrix (catálogo)
         // Permitir que ADMIN (a través del controlador) actualice nombre y descripción si vienen presentes
         if (obligationMatrixDetails.getName() != null) {
@@ -114,7 +136,7 @@ public class BusinessObligationMatrixService {
 
         // Actualizar solo campos permitidos si vienen en el payload
         // Permitir actualizar la fecha de ingreso desde la UI de admin
-        if (obligationMatrixDetails.getCreatedAt() != null) {
+        if (!reinicio && obligationMatrixDetails.getCreatedAt() != null) {
             obligationMatrix.setCreatedAt(obligationMatrixDetails.getCreatedAt());
         }
         if (obligationMatrixDetails.getObservations() != null) {
@@ -126,20 +148,131 @@ public class BusinessObligationMatrixService {
         if (obligationMatrixDetails.getDueDate() != null) {
             obligationMatrix.setDueDate(obligationMatrixDetails.getDueDate());
         }
-        if (obligationMatrixDetails.getPriority() != null) {
+        if (!reinicio && obligationMatrixDetails.getPriority() != null) {
             obligationMatrix.setPriority(obligationMatrixDetails.getPriority());
         }
         if (obligationMatrixDetails.getResponsiblePerson() != null) {
             obligationMatrix.setResponsiblePerson(obligationMatrixDetails.getResponsiblePerson());
         }
-        if (obligationMatrixDetails.getProgressPercent() != null) {
+        if (!reinicio && obligationMatrixDetails.getProgressPercent() != null) {
             int percent = Math.max(0, Math.min(100, obligationMatrixDetails.getProgressPercent()));
             obligationMatrix.setProgressPercent(percent);
         }
-        applyProgressStatus(obligationMatrix);
+        if (!reinicio) {
+            applyProgressStatus(obligationMatrix);
+        }
 
         obligationMatrix.setUpdatedAt(LocalDateTime.now());
         return obligationMatrixRepository.save(obligationMatrix);
+    }
+
+    private void archivePreviousState(BusinessObligationMatrix current, BusinessObligationMatrix incoming) {
+        if (incoming == null || !obligationChanged(current, incoming)) {
+            return;
+        }
+        BusinessObligationMatrixVersion snapshot = new BusinessObligationMatrixVersion();
+        snapshot.setBusinessObligationMatrix(current);
+        snapshot.setVersion(current.getCurrentVersion() != null ? current.getCurrentVersion() : 1);
+        snapshot.setName(current.getName());
+        snapshot.setDescription(current.getDescription());
+        snapshot.setObservations(current.getObservations());
+        snapshot.setDueDate(current.getDueDate());
+        snapshot.setStatus(current.getStatus());
+        snapshot.setPriority(current.getPriority());
+        snapshot.setProgressPercent(current.getProgressPercent());
+        snapshot.setResponsiblePerson(current.getResponsiblePerson());
+        snapshot.setCompleted(current.isCompleted());
+        snapshot.setCompletionDate(current.getCompletionDate());
+        snapshot.setEntryDate(current.getCreatedAt());
+        snapshot.setCreatedAt(LocalDateTime.now());
+        versionRepository.save(snapshot);
+    }
+
+    private boolean obligationChanged(BusinessObligationMatrix current, BusinessObligationMatrix incoming) {
+        if (incoming.getDueDate() != null && !incoming.getDueDate().equals(current.getDueDate())) return true;
+        if (incoming.getPriority() != null && !incoming.getPriority().equals(current.getPriority())) return true;
+        if (incoming.getObservations() != null && !incoming.getObservations().equals(nullToEmpty(current.getObservations()))) return true;
+        if (incoming.getCreatedAt() != null) {
+            LocalDate incomingDay = incoming.getCreatedAt().toLocalDate();
+            LocalDate currentDay = current.getCreatedAt() != null ? current.getCreatedAt().toLocalDate() : null;
+            if (!incomingDay.equals(currentDay)) return true;
+        }
+        if (incoming.getProgressPercent() != null && !incoming.getProgressPercent().equals(current.getProgressPercent())) return true;
+        return false;
+    }
+
+    private static String nullToEmpty(String value) {
+        return value == null ? "" : value;
+    }
+
+    /**
+     * Al llegar a 0 días: fecha de ingreso vacía, 0 %, prioridad alta, pendiente
+     * y los documentos pasan al historial. Ocurre una sola vez por fecha de vencimiento.
+     */
+    @Scheduled(cron = "0 5 0 * * *", zone = "America/Guayaquil")
+    @Transactional
+    public void resetExpiredObligations() {
+        for (BusinessObligationMatrix matrix : obligationMatrixRepository.findAll()) {
+            if (resetIfExpired(matrix)) {
+                obligationMatrixRepository.save(matrix);
+            }
+        }
+    }
+
+    private boolean resetIfExpired(BusinessObligationMatrix matrix) {
+        LocalDate due = matrix.getDueDate();
+        if (due == null || due.isAfter(LocalDate.now())) {
+            return false;
+        }
+        if (due.equals(matrix.getLastAutoResetDue())) {
+            return false;
+        }
+        snapshotCurrent(matrix);
+        matrix.setCreatedAt(null);
+        matrix.setProgressPercent(0);
+        matrix.setPriority("ALTA");
+        matrix.setStatus("PENDIENTE");
+        matrix.setCompleted(false);
+        matrix.setCompletionDate(null);
+        matrix.setLastAutoResetDue(due);
+        matrix.setUpdatedAt(LocalDateTime.now());
+        moveCurrentFilesToHistory(matrix.getId());
+        return true;
+    }
+
+    private void snapshotCurrent(BusinessObligationMatrix current) {
+        BusinessObligationMatrixVersion snapshot = new BusinessObligationMatrixVersion();
+        snapshot.setBusinessObligationMatrix(current);
+        snapshot.setVersion(current.getCurrentVersion() != null ? current.getCurrentVersion() : 1);
+        snapshot.setName(current.getName());
+        snapshot.setDescription(current.getDescription());
+        snapshot.setObservations(current.getObservations());
+        snapshot.setDueDate(current.getDueDate());
+        snapshot.setStatus(current.getStatus());
+        snapshot.setPriority(current.getPriority());
+        snapshot.setProgressPercent(current.getProgressPercent());
+        snapshot.setResponsiblePerson(current.getResponsiblePerson());
+        snapshot.setCompleted(current.isCompleted());
+        snapshot.setCompletionDate(current.getCompletionDate());
+        snapshot.setEntryDate(current.getCreatedAt());
+        snapshot.setCreatedAt(LocalDateTime.now());
+        versionRepository.save(snapshot);
+    }
+
+    private void moveCurrentFilesToHistory(Long matrixId) {
+        if (matrixId == null) {
+            return;
+        }
+        for (BusinessObligationMatrixFile file : fileRepository.findByBusinessObligationMatrixId(matrixId)) {
+            String desc = file.getDescription() == null ? "" : file.getDescription();
+            if (desc.contains("[HISTORIAL]")) {
+                continue;
+            }
+            String base = desc.replace("[PUBLIC]", "").replace("[HISTORIAL]", "").trim();
+            file.setDescription(("[HISTORIAL] " + base).trim());
+            file.setUpdatedAt(LocalDateTime.now());
+            fileRepository.save(file);
+        }
     }
 
     /**
@@ -162,12 +295,6 @@ public class BusinessObligationMatrixService {
             percent = stored;
         }
         percent = Math.max(0, Math.min(100, percent));
-        if (matrix.getDueDate() != null && !matrix.getDueDate().isAfter(LocalDate.now())) {
-            matrix.setProgressPercent(0);
-            matrix.setStatus("PENDIENTE");
-            matrix.setCompleted(false);
-            return;
-        }
         matrix.setProgressPercent(percent);
 
         String status;

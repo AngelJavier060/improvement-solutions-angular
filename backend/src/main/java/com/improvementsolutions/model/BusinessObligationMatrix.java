@@ -71,6 +71,10 @@ public class BusinessObligationMatrix {
     
     @Column(name = "current_version")
     private Integer currentVersion = 1;
+
+    /** Vencimiento que ya disparó el reinicio automático. Evita repetirlo el mismo día. */
+    @Column(name = "last_auto_reset_due")
+    private LocalDate lastAutoResetDue;
     
     @Column(name = "created_at")
     private LocalDateTime createdAt;

@@ -1,5 +1,6 @@
 package com.improvementsolutions.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
@@ -21,17 +22,23 @@ public class BusinessObligationMatrixVersion {
 
     @ManyToOne
     @JoinColumn(name = "business_obligation_matrix_id", nullable = false)
+    @JsonIgnore
     private BusinessObligationMatrix businessObligationMatrix;
 
     @Column(nullable = false)
     private Integer version;
 
+    @Column(columnDefinition = "TEXT")
     private String name;
+    @Column(columnDefinition = "TEXT")
     private String description;
+    @Column(columnDefinition = "TEXT")
     private String observations;
     private LocalDate dueDate;
     private String status;
     private String priority;
+    @Column(name = "progress_percent")
+    private Integer progressPercent;
     private String responsiblePerson;
     private boolean completed;
     private LocalDateTime completionDate;
