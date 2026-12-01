@@ -20,6 +20,9 @@ public interface UserRepository extends JpaRepository<User, Long> {
      * Buscar un usuario por su nombre de usuario
      */
     Optional<User> findByUsername(String username);
+
+    @Query("SELECT DISTINCT u FROM User u LEFT JOIN FETCH u.businesses WHERE u.username = :username")
+    Optional<User> findByUsernameWithBusinesses(@Param("username") String username);
     
     /**
      * Buscar un usuario por su correo electrónico

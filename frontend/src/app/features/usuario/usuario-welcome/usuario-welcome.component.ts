@@ -5,16 +5,18 @@ import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { AuthService } from '../../../core/services/auth.service';
 import { FileService } from '../../../services/file.service';
 import { BusinessModuleService, BusinessModuleDto } from '../../../services/business-module.service';
+import { ExpiryAlertsBoxComponent } from '../../../shared/expiry-alerts-box/expiry-alerts-box.component';
 
 @Component({
   selector: 'app-usuario-welcome',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterModule],
+  imports: [CommonModule, FormsModule, RouterModule, ExpiryAlertsBoxComponent],
   templateUrl: './usuario-welcome.component.html',
   styleUrls: ['./usuario-welcome.component.scss']
 })
 export class UsuarioWelcomeComponent implements OnInit {
   empresaRuc: string = '';
+  empresaId: number | null = null;
   empresaNombre: string = '';
   usuario: any = null;
   fechaAcceso: string = '';
@@ -80,6 +82,7 @@ export class UsuarioWelcomeComponent implements OnInit {
       
       if (empresaEncontrada) {
         this.empresaNombre = empresaEncontrada.name || empresaEncontrada.businessName || 'Su Empresa';
+        this.empresaId = Number(empresaEncontrada.id) || null;
         console.log('Nombre de empresa asignado:', this.empresaNombre);
         // Resolver URL del logo si existe
         try {

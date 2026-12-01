@@ -50,6 +50,7 @@ public class BusinessController {
     private final com.improvementsolutions.service.ExpiryNotificationService expiryNotificationService;
     private final com.improvementsolutions.service.BirthdayGreetingNotificationService birthdayGreetingNotificationService;
     private final UserAdminAuthorizationService userAdminAuthorizationService;
+    private final com.improvementsolutions.repository.UserRepository userRepository;
 
     // Endpoints para el administrador
     @GetMapping("/admin/dashboard")
@@ -1456,6 +1457,15 @@ public class BusinessController {
         return ResponseEntity.ok(expiryNotificationService.preview(businessId));
     }
 
+    @GetMapping("/{businessId}/expiry-alerts/inbox")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<com.improvementsolutions.dto.expiry.ExpiryAlertPreviewDto> inboxExpiryAlerts(
+            @PathVariable Long businessId,
+            Authentication authentication) {
+        assertExpiryReader(authentication, businessId);
+        return ResponseEntity.ok(expiryNotificationService.inbox(businessId));
+    }
+
     @PostMapping("/{businessId}/expiry-alerts/test")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
     public ResponseEntity<com.improvementsolutions.dto.expiry.ExpiryAlertPreviewDto> testExpiryAlerts(
@@ -1468,6 +1478,22 @@ public class BusinessController {
     public ResponseEntity<com.improvementsolutions.dto.expiry.ExpiryAlertPreviewDto> runExpiryAlerts(
             @PathVariable Long businessId) {
         return ResponseEntity.ok(expiryNotificationService.runForBusiness(businessId));
+    }
+
+    private void assertExpiryReader(Authentication authentication, Long businessId) {
+        if (authentication == null || authentication.getName() == null) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Sesión requerida");
+        }
+        boolean superAdmin = authentication.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_SUPER_ADMIN".equals(a.getAuthority()));
+        if (superAdmin) return;
+        com.improvementsolutions.model.User user = userRepository.findByUsernameWithBusinesses(authentication.getName())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Sin acceso a esta empresa"));
+        boolean member = user.getBusinesses() != null && user.getBusinesses().stream()
+                .anyMatch(b -> b.getId() != null && b.getId().equals(businessId));
+        if (!member) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Sin acceso a esta empresa");
+        }
     }
 
     @GetMapping("/{businessId}/birthday-greeting")

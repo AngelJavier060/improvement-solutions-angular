@@ -1,0 +1,13 @@
+<div class="expiry-toast" *ngIf="toast.visible" role="status" aria-live="polite">
+  <img class="expiry-toast__hero" src="assets/img/aviso-caducidad.jpg" alt="Aviso de caducidad">
+  <div class="expiry-toast__body">
+    <div class="expiry-toast__kicker">Improvement Solutions</div>
+    <h3>Aviso de caducidad</h3>
+    <div class="expiry-toast__item" *ngFor="let it of toast.items">
+      <div class="expiry-toast__doc">{{ it.document }}</div>
+      <div class="expiry-toast__meta">{{ it.module }} · {{ it.subject }}</div>
+      <div class="expiry-toast__days" [class.is-out]="it.daysLeft <= 0">{{ toast.daysLabel(it.daysLeft) }}</div>
+    </div>
+  </div>
+  <div class="expiry-toast__bar"></div>
+</div>

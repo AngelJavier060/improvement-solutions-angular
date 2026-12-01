@@ -35,6 +35,7 @@ import { InventoryCategoryService, InventoryCategory } from '../../../../service
 import { InventorySupplierService, InventorySupplier } from '../../../../services/inventory-supplier.service';
 import { BusinessContextService } from '../../../../core/services/business-context.service';
 import { AuthService } from '../../../../core/services/auth.service';
+import { ExpiryToastService } from '../../../../shared/expiry-toast/expiry-toast.service';
 import { UserAdminService } from '../usuarios/user-admin.service';
 import { MetodologiaRiesgo } from '../../../../models/metodologia-riesgo.model';
 import { MetodologiaRiesgoService } from '../../../../services/metodologia-riesgo.service';
@@ -548,6 +549,7 @@ export class DetalleEmpresaAdminComponent implements OnInit {
     private businessCtx: BusinessContextService,
     private qrLegalDocsService: QrLegalDocsService,
     private authService: AuthService,
+    public expiryToast: ExpiryToastService,
     private userAdminService: UserAdminService,
     private http: HttpClient,
     private metodologiaRiesgoService: MetodologiaRiesgoService,
@@ -688,13 +690,30 @@ export class DetalleEmpresaAdminComponent implements OnInit {
       enabled: true,
       emails: [] as string[],
       userIds: [] as number[],
-      thresholds: [30, 15, 7],
+      thresholds: [10, 5, 0],
+      notifyTimes: 1,
+      notifyHours: ['08:00'],
       fleet: true,
       personnelDocuments: true,
       personnelCourses: true,
       personnelCards: true,
       personnelContracts: true
     };
+  }
+
+  readonly expiryHourChoices: string[] = Array.from({ length: 24 }, (_, h) =>
+    `${String(h).padStart(2, '0')}:00`);
+
+  ensureNotifyHours(): void {
+    const n = Math.min(3, Math.max(1, Number(this.expiryAlertConfig?.notifyTimes) || 1));
+    this.expiryAlertConfig.notifyTimes = n;
+    const cur: string[] = Array.isArray(this.expiryAlertConfig.notifyHours) ? [...this.expiryAlertConfig.notifyHours] : [];
+    const defaults = ['08:00', '12:00', '16:00'];
+    while (cur.length < n) {
+      const fill = defaults[cur.length] || '18:00';
+      cur.push(cur.includes(fill) ? '18:00' : fill);
+    }
+    this.expiryAlertConfig.notifyHours = cur.slice(0, n);
   }
 
   expiryAlertPeople(): any[] {
@@ -713,9 +732,13 @@ export class DetalleEmpresaAdminComponent implements OnInit {
         this.expiryAlertConfig = { ...def, ...(cfg || {}) };
         this.expiryAlertConfig.emails = Array.isArray(this.expiryAlertConfig.emails) ? this.expiryAlertConfig.emails : [];
         this.expiryAlertConfig.userIds = Array.isArray(this.expiryAlertConfig.userIds) ? this.expiryAlertConfig.userIds : [];
-        this.expiryAlertConfig.thresholds = Array.isArray(this.expiryAlertConfig.thresholds) && this.expiryAlertConfig.thresholds.length
-          ? this.expiryAlertConfig.thresholds
-          : def.thresholds;
+        const savedThresholds = Array.isArray(this.expiryAlertConfig.thresholds) ? this.expiryAlertConfig.thresholds : [];
+        const legacy = savedThresholds.length === 3 && savedThresholds.includes(30) && savedThresholds.includes(15) && savedThresholds.includes(7);
+        this.expiryAlertConfig.thresholds = savedThresholds.length && !legacy ? savedThresholds : def.thresholds;
+        const hours = Array.isArray(this.expiryAlertConfig.notifyHours) ? this.expiryAlertConfig.notifyHours : [];
+        this.expiryAlertConfig.notifyHours = hours.length ? hours : ['08:00'];
+        this.expiryAlertConfig.notifyTimes = this.expiryAlertConfig.notifyTimes || this.expiryAlertConfig.notifyHours.length || 1;
+        this.ensureNotifyHours();
       },
       error: () => {
         this.expiryAlertConfig = this.defaultExpiryAlertConfig();
@@ -766,6 +789,8 @@ export class DetalleEmpresaAdminComponent implements OnInit {
   saveExpiryAlertConfig(): void {
     if (!this.empresaId) return;
     this.addExpiryAlertEmail();
+    this.ensureNotifyHours();
+    this.expiryAlertConfig.userIds = [];
     this.savingExpiryAlerts = true;
     this.expiryAlertError = '';
     this.expiryAlertMsg = '';
@@ -902,6 +927,8 @@ export class DetalleEmpresaAdminComponent implements OnInit {
   sendExpiryAlertTest(): void {
     if (!this.empresaId) return;
     this.addExpiryAlertEmail();
+    this.ensureNotifyHours();
+    this.expiryAlertConfig.userIds = [];
     this.sendingExpiryTest = true;
     this.expiryAlertError = '';
     this.expiryAlertMsg = '';
@@ -913,7 +940,7 @@ export class DetalleEmpresaAdminComponent implements OnInit {
             this.sendingExpiryTest = false;
             this.expiryAlertMsg = res?.message || '';
             if (!res?.mailConfigured) {
-              this.expiryAlertError = 'SMTP no está configurado en el servidor; el listado sí se generó.';
+              this.expiryAlertError = 'En este equipo falta el usuario de correo SMTP_USERNAME. La lista sí se armó. El correo no sale hasta configurar ese usuario en el servidor; no es porque la pantalla no esté publicada.';
             }
           },
           error: () => {

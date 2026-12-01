@@ -634,8 +634,10 @@ public class BusinessEmployeeService {
                 .orElseThrow(() -> new IllegalArgumentException("Empleado no encontrado con ID: " + id));
         
         // Validar cédula única si ha cambiado
-        if (!existingEmployee.getCedula().equals(updateDto.getCedula()) &&
-            businessEmployeeRepository.existsByBusinessIdAndCedula(existingEmployee.getBusiness().getId(), updateDto.getCedula())) {
+        String cedulaActual = existingEmployee.getCedula() == null ? "" : existingEmployee.getCedula().trim();
+        String cedulaNueva = updateDto.getCedula() == null ? "" : updateDto.getCedula().trim();
+        if (!cedulaActual.equals(cedulaNueva) &&
+            businessEmployeeRepository.existsByBusinessIdAndCedula(existingEmployee.getBusiness().getId(), cedulaNueva)) {
             throw new IllegalArgumentException("Ya existe un empleado con la cédula " + updateDto.getCedula() + " en esta empresa");
         }
         

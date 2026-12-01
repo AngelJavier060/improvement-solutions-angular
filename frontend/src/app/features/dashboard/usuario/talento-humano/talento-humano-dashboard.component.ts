@@ -18,6 +18,7 @@ export class TalentoHumanoDashboardComponent implements OnInit {
   businessName: string | null = null;
   businessEmail: string | null = null;
   businessId: number | null = null;
+  canConfigureExpiry = false;
   userPhotoUrl: string | null = null;
   initials: string | null = null;
 
@@ -53,6 +54,8 @@ export class TalentoHumanoDashboardComponent implements OnInit {
       const email = (u.email || '').toString().trim();
       this.currentUserName = name || username || email || null;
       this.currentUserEmail = email || null;
+      const roles = this.authService.getUserRoles();
+      this.canConfigureExpiry = roles.includes('ROLE_ADMIN') || roles.includes('ROLE_SUPER_ADMIN');
       this.userPhotoUrl = this.buildUserPhotoUrl((u.profilePicture || u.photo || '').toString());
       this.initials = this.buildInitials(this.currentUserName);
     }

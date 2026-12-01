@@ -80,7 +80,9 @@
                 formControlName="cedula"
                 [class.error]="isFieldInvalid('cedula')"
                 placeholder="Ingrese la cédula"
+                maxlength="10"
               />
+              <span *ngIf="puedeEditarCedula()" class="text-muted" style="font-size:12px;">El administrador puede actualizar estos 10 dígitos.</span>
               <span *ngIf="isFieldInvalid('cedula')" class="error-message">
                 {{ getFieldError('cedula') }}
               </span>

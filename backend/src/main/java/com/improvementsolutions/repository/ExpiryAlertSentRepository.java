@@ -7,6 +7,6 @@ import org.springframework.stereotype.Repository;
 @Repository
 public interface ExpiryAlertSentRepository extends JpaRepository<ExpiryAlertSent, Long> {
 
-    boolean existsByBusiness_IdAndSourceTypeAndSourceIdAndThresholdDays(
-            Long businessId, String sourceType, Long sourceId, Integer thresholdDays);
+    boolean existsByBusiness_IdAndSourceTypeAndSourceIdAndThresholdDaysAndSlotHour(
+            Long businessId, String sourceType, Long sourceId, Integer thresholdDays, Integer slotHour);
 }

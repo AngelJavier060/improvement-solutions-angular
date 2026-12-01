@@ -11,6 +11,7 @@ import { IdleTimeoutService } from './core/services/idle-timeout.service';
     <app-notification></app-notification>
     <router-outlet></router-outlet>
     <app-birthday-greeting-overlay></app-birthday-greeting-overlay>
+    <app-expiry-toast-overlay></app-expiry-toast-overlay>
 
     <!-- Cierre por inactividad (todas las rutas con sesión iniciada) -->
     <div *ngIf="idleTimeout.showWarning"

@@ -10,7 +10,11 @@ public class ExpiryAlertConfigDto {
     private boolean enabled = true;
     private List<String> emails = new ArrayList<>();
     private List<Long> userIds = new ArrayList<>();
-    private List<Integer> thresholds = new ArrayList<>(List.of(30, 15, 7));
+    private List<Integer> thresholds = new ArrayList<>(List.of(10, 5, 0));
+    /** Cuántas veces al día se envía el mismo aviso (1 a 3). */
+    private int notifyTimes = 1;
+    /** Horas del día, formato HH:mm. Una por cada vez. */
+    private List<String> notifyHours = new ArrayList<>(List.of("08:00"));
     private boolean fleet = true;
     private boolean personnelDocuments = true;
     private boolean personnelCourses = true;

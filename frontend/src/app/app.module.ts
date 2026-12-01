@@ -13,6 +13,7 @@ import { DashboardAdminComponent } from './features/dashboard/admin/dashboard-ad
 import { DashboardEmpleadoComponent } from './features/dashboard/empleado/dashboard-empleado.component';
 import { SharedModule } from './shared/shared.module';
 import { BirthdayGreetingOverlayComponent } from './shared/birthday-greeting/birthday-greeting-overlay.component';
+import { ExpiryToastOverlayComponent } from './shared/expiry-toast/expiry-toast-overlay.component';
 // import { ApiUrlInterceptor } from './core/interceptors/api-url.interceptor'; // Temporalmente deshabilitado
 import { AuthInterceptor } from './core/interceptors/auth.interceptor';
 import { GatewayRetryInterceptor } from './core/interceptors/gateway-retry.interceptor';
@@ -41,6 +42,7 @@ import { FileService } from './services/file.service';
     NgbModalModule,
     SharedModule,
     BirthdayGreetingOverlayComponent,
+    ExpiryToastOverlayComponent,
     RouterModule.forRoot([
       { path: '', component: HomeComponent },
 

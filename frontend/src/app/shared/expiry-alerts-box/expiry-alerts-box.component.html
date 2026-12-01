@@ -1,0 +1,59 @@
+<div class="expiry-box" *ngIf="businessId">
+  <div class="expiry-box__head">
+    <div>
+      <div class="expiry-box__title"><i class="fas fa-bell me-2"></i>Avisos de caducidad</div>
+      <div class="expiry-box__sub">Documentos, cursos, tarjetas y unidades de esta empresa</div>
+    </div>
+    <div class="expiry-box__count">{{ count }}</div>
+  </div>
+
+  <div class="expiry-box__meta">
+    Se revisa {{ notifyTimes }} {{ notifyTimes === 1 ? 'vez' : 'veces' }} al día
+    <span *ngIf="notifyHours?.length"> · {{ notifyHours.join(' · ') }}</span>
+  </div>
+
+  <div class="expiry-box__error" *ngIf="error">{{ error }}</div>
+  <div class="expiry-box__ok" *ngIf="savedMsg">{{ savedMsg }}</div>
+  <div class="expiry-box__empty" *ngIf="loading">Cargando avisos…</div>
+
+  <div class="expiry-box__empty" *ngIf="!loading && !items.length && !error">
+    No hay documentos a 10 días, a 5 días ni caducados hoy.
+  </div>
+
+  <div class="expiry-box__list" *ngIf="!loading && items.length">
+    <div class="expiry-box__row" *ngFor="let it of items">
+      <div>
+        <div class="expiry-box__doc">{{ it.document }}</div>
+        <div class="expiry-box__who">{{ it.module }} · {{ it.subject }}</div>
+      </div>
+      <div class="expiry-box__days" [class.expiry-box__days--out]="it.daysLeft <= 0">
+        {{ daysLabel(it.daysLeft) }}
+      </div>
+    </div>
+  </div>
+
+  <button type="button" class="expiry-box__preview" (click)="expiryToast.preview()">Ver aviso en pantalla</button>
+
+  <div class="expiry-box__config" *ngIf="canConfigure">
+    <div class="expiry-box__config-title">Horario de esta empresa</div>
+    <div class="expiry-box__fields">
+      <label>
+        Veces al día
+        <select [(ngModel)]="notifyTimes" (ngModelChange)="onTimesChange()">
+          <option [ngValue]="1">1</option>
+          <option [ngValue]="2">2</option>
+          <option [ngValue]="3">3</option>
+        </select>
+      </label>
+      <label *ngFor="let h of notifyHours; let i = index">
+        Hora {{ i + 1 }}
+        <select [(ngModel)]="notifyHours[i]">
+          <option *ngFor="let opt of hourChoices" [value]="opt">{{ opt }}</option>
+        </select>
+      </label>
+      <button type="button" (click)="saveSchedule()" [disabled]="saving">
+        {{ saving ? 'Guardando…' : 'Guardar horario' }}
+      </button>
+    </div>
+  </div>
+</div>

@@ -1,0 +1,120 @@
+.expiry-box {
+  background: #ffffff;
+  border: 1px solid #e6ebf2;
+  border-radius: 16px;
+  padding: 16px 18px;
+  margin-bottom: 20px;
+}
+
+.expiry-box__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.expiry-box__title {
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.expiry-box__sub,
+.expiry-box__meta,
+.expiry-box__who,
+.expiry-box__empty {
+  color: #64748b;
+  font-size: 13px;
+}
+
+.expiry-box__count {
+  min-width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  background: #1e3a5f;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+}
+
+.expiry-box__meta { margin: 8px 0 12px; }
+
+.expiry-box__error {
+  background: #fef2f2;
+  color: #b91c1c;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+
+.expiry-box__ok {
+  background: #ecfdf5;
+  color: #047857;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+
+.expiry-box__list { display: flex; flex-direction: column; gap: 8px; }
+
+.expiry-box__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid #e6ebf2;
+}
+
+.expiry-box__doc { color: #0f172a; font-weight: 600; font-size: 14px; }
+
+.expiry-box__days { color: #b45309; font-weight: 700; white-space: nowrap; }
+.expiry-box__days--out { color: #dc2626; }
+
+.expiry-box__preview {
+  margin-top: 12px;
+  border: 1px solid #1e3a5f;
+  background: #fff;
+  color: #1e3a5f;
+  border-radius: 8px;
+  padding: 7px 12px;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.expiry-box__config { margin-top: 14px; padding-top: 12px; border-top: 1px solid #e6ebf2; }
+.expiry-box__config-title { font-weight: 700; color: #0f172a; font-size: 14px; margin-bottom: 8px; }
+
+.expiry-box__fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: flex-end;
+}
+
+.expiry-box__fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.expiry-box__fields select {
+  border: 1px solid #c5c6cf;
+  border-radius: 8px;
+  padding: 6px 8px;
+  color: #1b1b1e;
+  background: #fff;
+}
+
+.expiry-box__fields button {
+  border: 0;
+  border-radius: 8px;
+  background: #1e3a5f;
+  color: #fff;
+  padding: 8px 12px;
+  font-weight: 600;
+}

@@ -340,6 +340,10 @@ export class BusinessService {
     return this.http.get<any>(`${this.apiUrl}/${businessId}/expiry-alerts/preview`);
   }
 
+  inboxExpiryAlerts(businessId: number): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}/${businessId}/expiry-alerts/inbox`);
+  }
+
   testExpiryAlerts(businessId: number): Observable<any> {
     return this.http.post<any>(`${this.apiUrl}/${businessId}/expiry-alerts/test`, {});
   }

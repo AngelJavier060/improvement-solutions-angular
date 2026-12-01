@@ -55,6 +55,15 @@ public class ExpiryNotificationSchemaGuard implements CommandLineRunner {
                 );
                 log.info("[ExpiryNotificationGuard] Tabla expiry_alert_sent creada.");
             }
+            jdbc.execute("ALTER TABLE expiry_alert_sent ADD COLUMN IF NOT EXISTS slot_hour INTEGER NOT NULL DEFAULT 0");
+            jdbc.execute("ALTER TABLE expiry_alert_sent DROP CONSTRAINT IF EXISTS uk_expiry_alert_sent");
+            jdbc.execute(
+                    "DO $$ BEGIN " +
+                            "IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'uk_expiry_alert_sent_slot') THEN " +
+                            "ALTER TABLE expiry_alert_sent ADD CONSTRAINT uk_expiry_alert_sent_slot " +
+                            "UNIQUE (business_id, source_type, source_id, threshold_days, slot_hour); " +
+                            "END IF; END $$;"
+            );
         } catch (Exception e) {
             log.warn("[ExpiryNotificationGuard] No se pudo asegurar el esquema: {}", e.getMessage());
         }

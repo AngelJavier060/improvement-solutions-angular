@@ -8,6 +8,7 @@ import { BusinessService } from '../../../../../services/business.service';
 import { ContractorCompany, ContractorBlock } from '../../../../../models/contractor-company.model';
 import { ConfigurationService, Position, Degree, Gender, CivilStatus, Ethnicity, Department, TypeContract, IessCode, WorkSchedule, WorkShift } from '../services/configuration.service';
 import { forkJoin } from 'rxjs';
+import { AuthService } from '../../../../../core/services/auth.service';
 
 @Component({
   selector: 'app-edit-employee-modal',
@@ -58,9 +59,17 @@ export class EditEmployeeModalComponent implements OnInit, OnChanges {
     private configurationService: ConfigurationService,
     private contractorCompanyService: ContractorCompanyService,
     private contractorBlockService: ContractorBlockService,
-    private businessService: BusinessService
+    private businessService: BusinessService,
+    private authService: AuthService
   ) {
     this.employeeForm = this.createForm();
+    if (this.puedeEditarCedula()) {
+      this.employeeForm.get('cedula')?.enable();
+    }
+  }
+
+  puedeEditarCedula(): boolean {
+    return this.authService.hasRole('ROLE_SUPER_ADMIN') || this.authService.hasRole('ROLE_ADMIN');
   }
 
   private tryReapplySelections(): void {

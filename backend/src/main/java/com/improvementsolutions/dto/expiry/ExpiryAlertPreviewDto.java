@@ -22,4 +22,7 @@ public class ExpiryAlertPreviewDto {
     private String message;
     private int sentCount;
     private int skippedAlreadySent;
+    private int notifyTimes;
+    @Builder.Default
+    private List<String> notifyHours = new ArrayList<>();
 }

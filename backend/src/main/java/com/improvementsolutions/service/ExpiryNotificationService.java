@@ -14,6 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -31,7 +33,10 @@ public class ExpiryNotificationService {
 
     private static final Pattern EMAIL = Pattern.compile("^[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}$", Pattern.CASE_INSENSITIVE);
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-    private static final List<Integer> DEFAULT_THRESHOLDS = List.of(30, 15, 7);
+    private static final List<Integer> DEFAULT_THRESHOLDS = List.of(10, 5, 0);
+    private static final List<Integer> LEGACY_THRESHOLDS = List.of(30, 15, 7);
+    private static final List<String> DEFAULT_HOURS = List.of("08:00", "12:00", "16:00");
+    private static final ZoneId ZONE = ZoneId.of("America/Guayaquil");
 
     private final BusinessRepository businessRepository;
     private final UserRepository userRepository;
@@ -54,9 +59,8 @@ public class ExpiryNotificationService {
         }
         try {
             ExpiryAlertConfigDto dto = objectMapper.readValue(json, ExpiryAlertConfigDto.class);
-            if (dto.getThresholds() == null || dto.getThresholds().isEmpty()) {
-                dto.setThresholds(new ArrayList<>(DEFAULT_THRESHOLDS));
-            }
+            dto.setThresholds(normalizeThresholds(dto.getThresholds()));
+            applySchedule(dto);
             if (dto.getEmails() == null) dto.setEmails(new ArrayList<>());
             if (dto.getUserIds() == null) dto.setUserIds(new ArrayList<>());
             return dto;
@@ -71,15 +75,8 @@ public class ExpiryNotificationService {
             ExpiryAlertConfigDto clean = dto == null ? defaultConfig() : dto;
             clean.setEmails(normalizeEmails(clean.getEmails()));
             if (clean.getUserIds() == null) clean.setUserIds(new ArrayList<>());
-            if (clean.getThresholds() == null || clean.getThresholds().isEmpty()) {
-                clean.setThresholds(new ArrayList<>(DEFAULT_THRESHOLDS));
-            } else {
-                clean.setThresholds(clean.getThresholds().stream()
-                        .filter(n -> n != null && n > 0 && n <= 365)
-                        .distinct()
-                        .sorted(Comparator.reverseOrder())
-                        .collect(Collectors.toList()));
-            }
+            clean.setThresholds(normalizeThresholds(clean.getThresholds()));
+            applySchedule(clean);
             return objectMapper.writeValueAsString(clean);
         } catch (Exception e) {
             throw new IllegalArgumentException("Configuración de avisos inválida");
@@ -116,7 +113,17 @@ public class ExpiryNotificationService {
                 .message(items.isEmpty()
                         ? "No hay documentos por vencer en la ventana configurada."
                         : "Se encontraron " + items.size() + " caducidad(es) en los próximos " + maxThreshold(cfg) + " días.")
+                .notifyTimes(cfg.getNotifyTimes())
+                .notifyHours(cfg.getNotifyHours())
                 .build();
+    }
+
+    /** Listado para las pantallas de la empresa. No incluye los correos destinatarios. */
+    @Transactional(readOnly = true)
+    public ExpiryAlertPreviewDto inbox(Long businessId) {
+        ExpiryAlertPreviewDto dto = preview(businessId);
+        dto.setRecipients(new ArrayList<>());
+        return dto;
     }
 
     /**
@@ -145,7 +152,7 @@ public class ExpiryNotificationService {
                     .recipients(recipients)
                     .items(items)
                     .sentCount(0)
-                    .message("El servidor no tiene SMTP configurado (spring.mail.host). La lista sí existe; el correo no se puede enviar.")
+                    .message("Falta el usuario de correo SMTP_USERNAME en este servidor. No es porque la pantalla no esté publicada: sin ese usuario el programa arma la lista y no puede enviar.")
                     .build();
         }
         String subject = "Prueba · avisos de caducidad · " + businessName(business);
@@ -168,7 +175,7 @@ public class ExpiryNotificationService {
     }
 
     /**
-     * Job real: un aviso por umbral exacto (30, 15, 7) si aún no se envió.
+     * Job real: un aviso por umbral exacto (10, 5 y 0 días) si aún no se envió.
      */
     @Transactional
     public ExpiryAlertPreviewDto runForBusiness(Long businessId) {
@@ -176,21 +183,28 @@ public class ExpiryNotificationService {
         return runForBusiness(business, false);
     }
 
-    @Scheduled(cron = "0 0 8 * * *", zone = "America/Guayaquil")
-    public void dailyJob() {
-        log.info("[ExpiryAlerts] Inicio de job diario");
+    @Scheduled(cron = "0 0 * * * *", zone = "America/Guayaquil")
+    @Transactional
+    public void hourlyJob() {
+        int hour = ZonedDateTime.now(ZONE).getHour();
+        log.info("[ExpiryAlerts] Revisión de las {}", String.format("%02d:00", hour));
         List<Business> businesses = businessRepository.findAll();
         for (Business business : businesses) {
             try {
-                runForBusiness(business, true);
+                ExpiryAlertConfigDto cfg = parseConfig(business.getExpiryNotificationConfig());
+                if (!cfg.isEnabled() || !hourMatches(cfg, hour)) continue;
+                runForBusiness(business, true, hour);
             } catch (Exception e) {
                 log.error("[ExpiryAlerts] Error en empresa {}: {}", business.getId(), e.getMessage());
             }
         }
-        log.info("[ExpiryAlerts] Job diario finalizado");
     }
 
     private ExpiryAlertPreviewDto runForBusiness(Business business, boolean skipIfDisabled) {
+        return runForBusiness(business, skipIfDisabled, ZonedDateTime.now(ZONE).getHour());
+    }
+
+    private ExpiryAlertPreviewDto runForBusiness(Business business, boolean skipIfDisabled, int slotHour) {
         ExpiryAlertConfigDto cfg = parseConfig(business.getExpiryNotificationConfig());
         if (skipIfDisabled && !cfg.isEnabled()) {
             return ExpiryAlertPreviewDto.builder()
@@ -204,8 +218,9 @@ public class ExpiryNotificationService {
         int skipped = 0;
         List<ExpiryAlertItemDto> toSend = new ArrayList<>();
         for (ExpiryAlertItemDto item : due) {
-            boolean already = expiryAlertSentRepository.existsByBusiness_IdAndSourceTypeAndSourceIdAndThresholdDays(
-                    business.getId(), item.getSourceType(), item.getSourceId(), item.getThreshold());
+            boolean already = expiryAlertSentRepository
+                    .existsByBusiness_IdAndSourceTypeAndSourceIdAndThresholdDaysAndSlotHour(
+                    business.getId(), item.getSourceType(), item.getSourceId(), item.getThreshold(), slotHour);
             if (already) {
                 skipped++;
             } else {
@@ -221,7 +236,7 @@ public class ExpiryNotificationService {
                     .skippedAlreadySent(skipped)
                     .sentCount(0)
                     .message(due.isEmpty()
-                            ? "Hoy no hay avisos en los umbrales 30 / 15 / 7 días."
+                            ? "Hoy no hay avisos en los umbrales 10, 5 o 0 días."
                             : "Los avisos de hoy ya fueron enviados anteriormente.")
                     .build();
         }
@@ -239,7 +254,7 @@ public class ExpiryNotificationService {
                     .build();
         }
         String subject = "Avisos de caducidad · " + businessName(business);
-        String html = buildHtml(business, toSend, "Documentos que vencen en los umbrales configurados (30, 15 o 7 días).");
+        String html = buildHtml(business, toSend, "Documentos, cursos, tarjetas y unidades que vencen en 10 días, en 5 días o que caducan hoy.");
         int sentMails = 0;
         for (String to : recipients) {
             if (emailService.sendHtml(to, subject, html)) sentMails++;
@@ -252,6 +267,7 @@ public class ExpiryNotificationService {
                         .sourceType(item.getSourceType())
                         .sourceId(item.getSourceId())
                         .thresholdDays(item.getThreshold())
+                        .slotHour(slotHour)
                         .expiryDate(item.getExpiryDate())
                         .sentAt(now)
                         .build());
@@ -308,7 +324,7 @@ public class ExpiryNotificationService {
                 String label = d.getEntidadRemitenteName() != null && !d.getEntidadRemitenteName().isBlank()
                         ? d.getEntidadRemitenteName()
                         : (d.getTypeLabel() != null ? d.getTypeLabel() : d.getTypeCode());
-                items.add(item("FLEET", d.getId(), "Flota",
+                items.add(item("FLEET", d.getId(), "Vehículos y maquinaria",
                         "Unidad " + placa + (codigo.isBlank() ? "" : " (" + codigo + ")"),
                         label, d.getExpiryDate(), from));
             }
@@ -316,21 +332,21 @@ public class ExpiryNotificationService {
         if (cfg.isPersonnelDocuments()) {
             for (BusinessEmployeeDocument d : employeeDocumentRepository.findActiveExpiringBetween(businessId, from, to)) {
                 String docName = d.getTypeDocument() != null ? d.getTypeDocument().getName() : "Documento";
-                items.add(item("EMP_DOC", d.getId(), "Personal · documentos",
+                items.add(item("EMP_DOC", d.getId(), "Documentos personales",
                         employeeLabel(d.getBusinessEmployee()), docName, d.getEndDate(), from));
             }
         }
         if (cfg.isPersonnelCourses()) {
             for (BusinessEmployeeCourse d : employeeCourseRepository.findActiveExpiringBetween(businessId, from, to)) {
                 String name = d.getCourseCertification() != null ? d.getCourseCertification().getName() : "Curso";
-                items.add(item("EMP_COURSE", d.getId(), "Personal · cursos",
+                items.add(item("EMP_COURSE", d.getId(), "Cursos y certificaciones",
                         employeeLabel(d.getBusinessEmployee()), name, d.getExpiryDate(), from));
             }
         }
         if (cfg.isPersonnelCards()) {
             for (BusinessEmployeeCard d : employeeCardRepository.findActiveExpiringBetween(businessId, from, to)) {
                 String name = d.getCard() != null ? d.getCard().getName() : "Tarjeta";
-                items.add(item("EMP_CARD", d.getId(), "Personal · tarjetas",
+                items.add(item("EMP_CARD", d.getId(), "Tarjetas",
                         employeeLabel(d.getBusinessEmployee()), name, d.getExpiryDate(), from));
             }
         }
@@ -363,12 +379,64 @@ public class ExpiryNotificationService {
         return th.stream()
                 .filter(n -> n != null && daysLeft <= n)
                 .min(Integer::compareTo)
-                .orElse(th.stream().max(Integer::compareTo).orElse(30));
+                .orElse(th.stream().max(Integer::compareTo).orElse(10));
+    }
+
+    private void applySchedule(ExpiryAlertConfigDto dto) {
+        int times = dto.getNotifyTimes();
+        if (times < 1) times = 1;
+        if (times > 3) times = 3;
+        dto.setNotifyTimes(times);
+        List<String> raw = dto.getNotifyHours() == null ? List.of() : dto.getNotifyHours();
+        List<String> hours = new ArrayList<>();
+        for (int i = 0; i < times; i++) {
+            String h = i < raw.size() ? normalizeHour(raw.get(i)) : null;
+            if (h == null) h = DEFAULT_HOURS.get(i);
+            if (!hours.contains(h)) hours.add(h);
+        }
+        while (hours.size() < times) {
+            String fill = DEFAULT_HOURS.get(Math.min(hours.size(), DEFAULT_HOURS.size() - 1));
+            if (hours.contains(fill)) fill = String.format("%02d:00", (8 + hours.size() * 4) % 24);
+            hours.add(fill);
+        }
+        dto.setNotifyHours(hours);
+    }
+
+    private String normalizeHour(String raw) {
+        if (raw == null) return null;
+        String s = raw.trim();
+        if (!s.matches("\\d{1,2}:\\d{2}")) return null;
+        String[] p = s.split(":");
+        int h = Integer.parseInt(p[0]);
+        int m = Integer.parseInt(p[1]);
+        if (h < 0 || h > 23 || m != 0) return null;
+        return String.format("%02d:00", h);
+    }
+
+    private boolean hourMatches(ExpiryAlertConfigDto cfg, int hour) {
+        if (cfg.getNotifyHours() == null) return hour == 8;
+        String key = String.format("%02d:00", hour);
+        return cfg.getNotifyHours().contains(key);
+    }
+
+    private List<Integer> normalizeThresholds(List<Integer> raw) {
+        if (raw == null || raw.isEmpty()) {
+            return new ArrayList<>(DEFAULT_THRESHOLDS);
+        }
+        List<Integer> cleaned = raw.stream()
+                .filter(n -> n != null && n >= 0 && n <= 365)
+                .distinct()
+                .sorted(Comparator.reverseOrder())
+                .collect(Collectors.toList());
+        if (cleaned.isEmpty() || cleaned.equals(LEGACY_THRESHOLDS)) {
+            return new ArrayList<>(DEFAULT_THRESHOLDS);
+        }
+        return cleaned;
     }
 
     private int maxThreshold(ExpiryAlertConfigDto cfg) {
-        if (cfg.getThresholds() == null || cfg.getThresholds().isEmpty()) return 30;
-        return cfg.getThresholds().stream().filter(n -> n != null && n > 0).max(Integer::compareTo).orElse(30);
+        if (cfg.getThresholds() == null || cfg.getThresholds().isEmpty()) return 10;
+        return cfg.getThresholds().stream().filter(n -> n != null && n >= 0).max(Integer::compareTo).orElse(10);
     }
 
     private List<String> resolveRecipients(Long businessId, ExpiryAlertConfigDto cfg) {
@@ -424,7 +492,7 @@ public class ExpiryNotificationService {
             rows.append("<tr><td colspan='5' style='padding:10px;'>No hay documentos por vencer en este momento.</td></tr>");
         } else {
             for (ExpiryAlertItemDto it : items) {
-                String days = it.getDaysLeft() == 0 ? "Hoy" : it.getDaysLeft() + " día(s)";
+                String days = it.getDaysLeft() == 0 ? "Caducado" : it.getDaysLeft() + " día(s)";
                 rows.append("<tr>")
                         .append("<td style='padding:8px;border-bottom:1px solid #e5e7eb;'>").append(esc(it.getModule())).append("</td>")
                         .append("<td style='padding:8px;border-bottom:1px solid #e5e7eb;'>").append(esc(it.getSubject())).append("</td>")

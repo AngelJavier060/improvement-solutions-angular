@@ -13,8 +13,8 @@ import java.time.LocalDateTime;
 @Table(
         name = "expiry_alert_sent",
         uniqueConstraints = @UniqueConstraint(
-                name = "uk_expiry_alert_sent",
-                columnNames = {"business_id", "source_type", "source_id", "threshold_days"}
+                name = "uk_expiry_alert_sent_slot",
+                columnNames = {"business_id", "source_type", "source_id", "threshold_days", "slot_hour"}
         )
 )
 @Data
@@ -39,6 +39,10 @@ public class ExpiryAlertSent {
 
     @Column(name = "threshold_days", nullable = false)
     private Integer thresholdDays;
+
+    /** Hora (0-23) en la que se envió esta vez. Permite repetir el mismo aviso en otra hora del día. */
+    @Column(name = "slot_hour", nullable = false)
+    private Integer slotHour;
 
     @Column(name = "expiry_date")
     private LocalDate expiryDate;

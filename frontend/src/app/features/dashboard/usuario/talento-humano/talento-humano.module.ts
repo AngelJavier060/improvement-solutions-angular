@@ -31,6 +31,7 @@ import { VacacionesComponent } from './components/vacaciones.component';
 import { VacacionSolicitudModalComponent } from './components/vacacion-solicitud-modal.component';
 import { PermisosComponent } from './components/permisos.component';
 import { AccidentesComponent } from './components/accidentes.component';
+import { ExpiryAlertsBoxComponent } from '../../../../shared/expiry-alerts-box/expiry-alerts-box.component';
 
 @NgModule({
   declarations: [
@@ -66,6 +67,7 @@ import { AccidentesComponent } from './components/accidentes.component';
     OverlayModule,
     TalentoHumanoRoutingModule,
     SharedModule,
+    ExpiryAlertsBoxComponent,
     NgxEchartsModule
   ],
   exports: [CompanySelectorComponent],
