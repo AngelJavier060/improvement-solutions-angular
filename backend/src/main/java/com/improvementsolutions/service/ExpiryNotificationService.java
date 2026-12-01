@@ -170,7 +170,7 @@ public class ExpiryNotificationService {
                 .sentCount(sent)
                 .message(sent > 0
                         ? "Correo de prueba enviado a " + sent + " destinatario(s)."
-                        : "No se pudo enviar el correo. Revise las credenciales SMTP.")
+                        : emailService.lastFailure())
                 .build();
     }
 

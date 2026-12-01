@@ -1,26 +1,39 @@
 package com.improvementsolutions.service;
 
+import jakarta.mail.Authenticator;
+import jakarta.mail.Message;
+import jakarta.mail.PasswordAuthentication;
+import jakarta.mail.Session;
+import jakarta.mail.Transport;
+import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.javamail.JavaMailSender;
-import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+
+import java.util.Properties;
 
 @Service
 public class EmailService {
     private static final Logger logger = LoggerFactory.getLogger(EmailService.class);
 
-    @Autowired(required = false)
-    private JavaMailSender mailSender;
+    @Value("${spring.mail.host:smtp.gmail.com}")
+    private String host;
+
+    @Value("${spring.mail.port:587}")
+    private int port;
 
     @Value("${spring.mail.username:}")
     private String from;
 
+    @Value("${spring.mail.password:}")
+    private String password;
+
     @Value("${spring.mail.name:Improvement Solutions}")
     private String fromName;
+
+    private volatile String lastFailure = "";
 
     /**
      * Envía un correo electrónico para restablecer la contraseña
@@ -29,57 +42,101 @@ public class EmailService {
      * @param baseUrl URL base de la aplicación frontend
      */
     public void sendPasswordResetEmail(String to, String token, String baseUrl) {
-        if (mailSender == null) {
-            logger.warn("JavaMailSender no configurado. Omitiendo envío de correo.");
-            return;
-        }
-
-        try {
-            MimeMessage message = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-            
-            helper.setFrom(from, fromName);
-            helper.setTo(to);
-            helper.setSubject("Restablecimiento de contraseña - Improvement Solutions");
-            
-            // Construir el cuerpo del correo
-            String resetLink = baseUrl + "/auth/reset-password?token=" + token;
-            String htmlContent = createPasswordResetEmailContent(resetLink);
-            
-            helper.setText(htmlContent, true);
-            
-            mailSender.send(message);
-            logger.info("Correo de restablecimiento enviado a: {}", to);
-        } catch (Exception e) {
-            logger.error("Error al enviar el correo electrónico", e);
-            // En un entorno de producción, aquí deberías registrar el error
-            throw new RuntimeException("Error al enviar el correo electrónico: " + e.getMessage());
+        String resetLink = baseUrl + "/auth/reset-password?token=" + token;
+        if (!sendHtml(to, "Restablecimiento de contraseña - Improvement Solutions", createPasswordResetEmailContent(resetLink))) {
+            throw new RuntimeException(lastFailure());
         }
     }
 
     public boolean isConfigured() {
-        return mailSender != null && from != null && !from.isBlank();
+        return from != null && !from.isBlank() && password != null && !password.isBlank() && host != null && !host.isBlank();
+    }
+
+    public String lastFailure() {
+        return lastFailure == null ? "" : lastFailure;
     }
 
     public boolean sendHtml(String to, String subject, String htmlContent) {
+        lastFailure = "";
         if (!isConfigured()) {
-            logger.warn("JavaMailSender no configurado. Omitiendo envío a {}", to);
+            lastFailure = "Falta SMTP_USERNAME o SMTP_PASSWORD en el archivo .env del servidor.";
+            logger.warn(lastFailure);
             return false;
         }
         try {
-            MimeMessage message = mailSender.createMimeMessage();
-            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
-            helper.setFrom(from, fromName);
-            helper.setTo(to);
-            helper.setSubject(subject);
-            helper.setText(htmlContent, true);
-            mailSender.send(message);
-            logger.info("Correo enviado a: {} asunto={}", to, subject);
+            deliver(to, subject, htmlContent, port, port == 465);
+            logger.info("Correo enviado a {} vía {}:{}", to, host, port);
             return true;
-        } catch (Exception e) {
-            logger.error("Error al enviar correo a {}: {}", to, e.getMessage());
+        } catch (Exception first) {
+            boolean auth = isAuthFailure(first);
+            if (!auth && port != 465) {
+                try {
+                    deliver(to, subject, htmlContent, 465, true);
+                    logger.info("Correo enviado a {} vía {}:465", to, host);
+                    return true;
+                } catch (Exception second) {
+                    lastFailure = explain(second);
+                    logger.error("Error al enviar correo a {}: {}", to, lastFailure);
+                    return false;
+                }
+            }
+            lastFailure = explain(first);
+            logger.error("Error al enviar correo a {}: {}", to, lastFailure);
             return false;
         }
+    }
+
+    private void deliver(String to, String subject, String html, int usePort, boolean ssl) throws Exception {
+        Properties props = new Properties();
+        props.put("mail.smtp.host", host);
+        props.put("mail.smtp.port", String.valueOf(usePort));
+        props.put("mail.smtp.auth", "true");
+        props.put("mail.smtp.ssl.trust", host);
+        props.put("mail.smtp.connectiontimeout", "20000");
+        props.put("mail.smtp.timeout", "20000");
+        props.put("mail.smtp.writetimeout", "20000");
+        if (ssl) {
+            props.put("mail.smtp.ssl.enable", "true");
+            props.put("mail.smtp.socketFactory.port", String.valueOf(usePort));
+            props.put("mail.smtp.socketFactory.class", "javax.net.ssl.SSLSocketFactory");
+        } else {
+            props.put("mail.smtp.starttls.enable", "true");
+            props.put("mail.smtp.starttls.required", "true");
+        }
+        Session session = Session.getInstance(props, new Authenticator() {
+            @Override
+            protected PasswordAuthentication getPasswordAuthentication() {
+                return new PasswordAuthentication(from, password);
+            }
+        });
+        MimeMessage message = new MimeMessage(session);
+        message.setFrom(new InternetAddress(from, fromName, "UTF-8"));
+        message.setRecipients(Message.RecipientType.TO, InternetAddress.parse(to, false));
+        message.setSubject(subject, "UTF-8");
+        message.setContent(html, "text/html; charset=UTF-8");
+        Transport.send(message);
+    }
+
+    private boolean isAuthFailure(Exception e) {
+        String text = String.valueOf(e.getMessage()).toLowerCase();
+        return text.contains("authentication") || text.contains("535") || text.contains("username and password");
+    }
+
+    private String explain(Exception e) {
+        String raw = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+        if (password != null && !password.isBlank()) {
+            raw = raw.replace(password, "***");
+        }
+        String low = raw.toLowerCase();
+        if (low.contains("authentication") || low.contains("535") || low.contains("username and password")) {
+            return "Gmail rechazó la clave de " + from + ". La contraseña de entrar al correo no sirve para enviar. "
+                    + "Crea una contraseña de aplicación en la cuenta de Google y ponla en SMTP_PASSWORD del archivo .env del servidor.";
+        }
+        if (low.contains("timeout") || low.contains("connect") || low.contains("couldn't connect")) {
+            return "El servidor no pudo conectar con " + host + ". Se intentó el puerto " + port + " y el 465.";
+        }
+        if (raw.length() > 240) raw = raw.substring(0, 240);
+        return raw;
     }
     
     /**

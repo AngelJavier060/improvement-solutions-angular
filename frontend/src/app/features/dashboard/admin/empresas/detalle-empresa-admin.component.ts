@@ -938,9 +938,10 @@ export class DetalleEmpresaAdminComponent implements OnInit {
           next: (res) => {
             this.expiryAlertPreview = res;
             this.sendingExpiryTest = false;
-            this.expiryAlertMsg = res?.message || '';
-            if (!res?.mailConfigured) {
-              this.expiryAlertError = 'En este equipo falta el usuario de correo SMTP_USERNAME. La lista sí se armó. El correo no sale hasta configurar ese usuario en el servidor; no es porque la pantalla no esté publicada.';
+            if (res?.sentCount > 0) {
+              this.expiryAlertMsg = res?.message || 'Correo enviado.';
+            } else {
+              this.expiryAlertError = res?.message || 'No se pudo enviar el correo.';
             }
           },
           error: () => {

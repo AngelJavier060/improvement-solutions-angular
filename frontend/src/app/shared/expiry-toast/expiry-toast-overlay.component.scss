@@ -31,11 +31,13 @@
 }
 
 .expiry-toast__hero {
-  width: 148px;
-  object-fit: cover;
-  object-position: center top;
-  background: #f4f7fb;
-  flex: 0 0 148px;
+  width: 156px;
+  height: 100%;
+  min-height: 210px;
+  object-fit: contain;
+  object-position: center bottom;
+  background: #eceff3;
+  flex: 0 0 156px;
 }
 
 .expiry-toast__body {
@@ -111,5 +113,5 @@
 
 @media (max-width: 640px) {
   .expiry-toast { right: 12px; bottom: 12px; }
-  .expiry-toast__hero { width: 108px; flex-basis: 108px; }
+  .expiry-toast__hero { width: 112px; flex-basis: 112px; min-height: 180px; }
 }
