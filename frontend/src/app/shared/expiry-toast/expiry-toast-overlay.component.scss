@@ -3,7 +3,7 @@
   right: 22px;
   bottom: 22px;
   z-index: 120000;
-  width: min(440px, calc(100vw - 28px));
+  width: min(560px, calc(100vw - 28px));
   display: flex;
   gap: 0;
   background: #ffffff;
@@ -31,13 +31,15 @@
 }
 
 .expiry-toast__hero {
-  width: 156px;
-  height: 100%;
-  min-height: 210px;
+  width: 228px;
+  height: auto;
+  min-height: 240px;
   object-fit: contain;
-  object-position: center bottom;
+  object-position: left center;
   background: #eceff3;
-  flex: 0 0 156px;
+  flex: 0 0 228px;
+  padding: 8px 4px 8px 10px;
+  box-sizing: border-box;
 }
 
 .expiry-toast__body {
@@ -113,5 +115,5 @@
 
 @media (max-width: 640px) {
   .expiry-toast { right: 12px; bottom: 12px; }
-  .expiry-toast__hero { width: 112px; flex-basis: 112px; min-height: 180px; }
+  .expiry-toast__hero { width: 150px; flex-basis: 150px; min-height: 200px; padding-left: 8px; }
 }
