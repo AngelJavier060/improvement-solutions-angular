@@ -13,6 +13,14 @@ export class ExpiryToastService {
   items: ExpiryToastItem[] = [];
   private timer: ReturnType<typeof setTimeout> | null = null;
 
+  close(): void {
+    this.visible = false;
+    if (this.timer) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
+  }
+
   show(items: ExpiryToastItem[]): void {
     const list = (items || []).filter(it => it && (it.document || it.subject));
     if (!list.length) return;

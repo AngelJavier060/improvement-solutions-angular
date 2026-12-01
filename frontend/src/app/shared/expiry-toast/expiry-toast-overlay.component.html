@@ -1,4 +1,5 @@
 <div class="expiry-toast" *ngIf="toast.visible" role="status" aria-live="polite">
+  <button type="button" class="expiry-toast__close" (click)="toast.close()" aria-label="Cerrar">×</button>
   <img class="expiry-toast__hero" src="assets/img/aviso-caducidad.jpg" alt="Aviso de caducidad">
   <div class="expiry-toast__body">
     <div class="expiry-toast__kicker">Improvement Solutions</div>
