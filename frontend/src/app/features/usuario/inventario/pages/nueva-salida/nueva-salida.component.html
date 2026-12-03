@@ -840,7 +840,8 @@
         id="acta-preview-frame"
         [src]="actaPreviewUrl"
         title="Acta de entrega"
-        class="acta-print-frame"></iframe>
+        class="acta-print-frame"
+        [class.acta-visible-frame]="!actaCanvasReady"></iframe>
     </div>
   </div>
 </div>

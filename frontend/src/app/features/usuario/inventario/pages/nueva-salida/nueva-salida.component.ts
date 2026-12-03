@@ -128,6 +128,7 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
   pdfGenerated: boolean = false;
   documentUploaded: boolean = false;
   actaPreviewOpen = false;
+  actaCanvasReady = false;
   actaPreviewUrl: SafeResourceUrl | null = null;
   actaPreviewName = '';
   actaPreviewAllowDownload = false;
@@ -315,10 +316,10 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
       const companyLegal = companyName.toLowerCase().startsWith('la empresa')
         ? companyName
         : `la empresa ${companyName}`;
-      const actaPhoto = fromOutput
+      const actaPhoto = await this.pdfSafeImage(fromOutput
         ? await this.photoDataUrlFor(storedEmp)
-        : (await this.refreshEmployeePhotoDataUrl(), this.employeePhotoDataUrl);
-      const actaSign = fromOutput ? '' : this.signatureDataUrl;
+        : (await this.refreshEmployeePhotoDataUrl(), this.employeePhotoDataUrl));
+      const actaSign = fromOutput ? '' : await this.pdfSafeImage(this.signatureDataUrl);
       const actaNotes = String(v?.notes || '').replace(/\[[^\]]+\]/g, ' ').replace(/\s+/g, ' ').trim();
 
       const adminLabel = (t: string) => ({
@@ -338,7 +339,7 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
       // Precargar imágenes de productos para observaciones
       const detailImages: string[] = [];
       for (const d of actaLines) {
-        detailImages.push(await this.linePhotoDataUrl(d));
+        detailImages.push(await this.pdfSafeImage(await this.linePhotoDataUrl(d)));
       }
 
       const borderLayout = {
@@ -432,6 +433,7 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
         obsRows.push({ columns: obsCells.slice(i, i + OBS_PER_ROW), columnGap: 10, margin: [0, 2, 0, 2] });
       }
 
+      const actaLogo = await this.pdfSafeImage(this.businessLogoDataUrl);
       const docDefinition: any = {
         pageSize: 'A4',
         pageMargins: [28, 22, 28, 20],
@@ -443,8 +445,8 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
               widths: ['25%', '75%'],
               heights: [52],
               body: [[
-                this.businessLogoDataUrl
-                  ? { image: this.businessLogoDataUrl, fit: [96, 40], alignment: 'center', margin: [4, 6] }
+                actaLogo
+                  ? { image: actaLogo, fit: [96, 40], alignment: 'center', margin: [4, 6] }
                   : { text: (this.businessName || 'Sii').slice(0, 12), alignment: 'center', bold: true, fontSize: 16, margin: [4, 14] },
                 {
                   stack: [
@@ -693,6 +695,7 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
     this.actaPreviewName = fileName;
     this.actaPreviewAllowDownload = allowDownload;
     this.actaPreviewUrl = this.sanitizer.bypassSecurityTrustResourceUrl(url);
+    this.actaCanvasReady = false;
     this.actaPreviewOpen = true;
     setTimeout(() => this.paintActaSheet(url), 0);
   }
@@ -705,7 +708,7 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
     try {
       const pdfjsLib: any = await import('pdfjs-dist/build/pdf');
       const lib = pdfjsLib?.default || pdfjsLib;
-      lib.GlobalWorkerOptions.workerSrc = '/assets/pdf.worker.min.js';
+      lib.GlobalWorkerOptions.workerSrc = this.pdfWorkerUrl();
       const data = await (await fetch(url)).arrayBuffer();
       const pdf = await lib.getDocument({ data }).promise;
       const width = Math.max(host.clientWidth || 0, 860);
@@ -722,8 +725,46 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
         if (!ctx) continue;
         await page.render({ canvasContext: ctx, viewport }).promise;
       }
+      this.actaCanvasReady = pdf.numPages > 0;
     } catch {
+      this.actaCanvasReady = false;
       host.innerHTML = '';
+    }
+  }
+
+  private pdfWorkerUrl(): string {
+    const base = document.querySelector('base')?.getAttribute('href') || '/';
+    const prefix = base.endsWith('/') ? base : `${base}/`;
+    return `${prefix}assets/pdf.worker.min.js`;
+  }
+
+  private async pdfSafeImage(raw: string): Promise<string> {
+    const value = String(raw || '').trim();
+    if (!value.startsWith('data:image/')) return '';
+    if (/^data:image\/png;base64,/i.test(value) || /^data:image\/jpeg;base64,/i.test(value)) {
+      return value.length > 40 ? value : '';
+    }
+    if (/^data:image\/jpg;base64,/i.test(value)) {
+      const jpeg = value.replace(/^data:image\/jpg/i, 'data:image/jpeg');
+      return jpeg.length > 40 ? jpeg : '';
+    }
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error('image'));
+        el.src = value;
+      });
+      const canvas = document.createElement('canvas');
+      canvas.width = img.naturalWidth || 1;
+      canvas.height = img.naturalHeight || 1;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return '';
+      ctx.drawImage(img, 0, 0);
+      const jpeg = canvas.toDataURL('image/jpeg', 0.92);
+      return jpeg.startsWith('data:image/jpeg') && jpeg.length > 40 ? jpeg : '';
+    } catch {
+      return '';
     }
   }
 
