@@ -28,6 +28,7 @@ public class InventoryOutputService {
     private final InventoryLotRepository lotRepository;
     private final BusinessRepository businessRepository;
     private final InventoryAuthorizationService authService;
+    private final InventoryEntryRepository entryRepository;
     
     /**
      * Crear una nueva salida de inventario
@@ -374,6 +375,17 @@ public class InventoryOutputService {
         };
     }
 
+    /** Proveedor de la última entrada confirmada de la variante. Vacío si no hay. */
+    public String latestSupplierName(Long variantId) {
+        if (variantId == null) return null;
+        try {
+            String name = entryRepository.findLatestSupplierName(variantId);
+            return name == null ? null : name.trim();
+        } catch (Exception ex) {
+            return null;
+        }
+    }
+
     /** Carga detalles, variante y producto mientras la sesión sigue abierta. */
     private void hydrateForRead(List<InventoryOutput> list) {
         if (list == null) return;
@@ -383,6 +395,9 @@ public class InventoryOutputService {
                 if (detail == null || detail.getVariant() == null) continue;
                 detail.getVariant().getCode();
                 detail.getVariant().getImage();
+                detail.getVariant().getGeneralSpecs();
+                detail.getVariant().getDescription();
+                detail.getVariant().getTechSheetPdf();
                 if (detail.getVariant().getProduct() != null) {
                     detail.getVariant().getProduct().getName();
                     detail.getVariant().getProduct().getImage();
@@ -443,6 +458,61 @@ public class InventoryOutputService {
             output = outputRepository.save(output);
         }
         return output;
+    }
+
+    /**
+     * Elimina una salida que todavía no confirmó stock.
+     * Una salida confirmada no se borra: ya descontó bodega.
+     */
+    @Transactional
+    public void deleteDraft(String ruc, Long outputId) {
+        Business business = authService.requireBusinessForRucAndCurrentUser(ruc);
+        InventoryOutput output = outputRepository.findById(outputId)
+            .orElseThrow(() -> new IllegalArgumentException("Salida de inventario no encontrada"));
+        if (output.getBusiness() == null || !business.getId().equals(output.getBusiness().getId())) {
+            throw new AccessDeniedException("La salida no pertenece a la empresa seleccionada");
+        }
+        if (output.getStatus() == OutputStatus.CONFIRMADO
+                && output.getDocumentImage() != null
+                && !output.getDocumentImage().isBlank()) {
+            throw new IllegalArgumentException("No se puede eliminar una entrega que ya tiene el PDF firmado.");
+        }
+        if (output.getStatus() == OutputStatus.CONFIRMADO) {
+            restoreConfirmedStock(output);
+        }
+        if (output.getDetails() != null) {
+            output.getDetails().clear();
+        }
+        outputRepository.delete(output);
+    }
+
+    /** Devuelve a bodega lo que descontó una salida confirmada y quita esas líneas del kardex. */
+    private void restoreConfirmedStock(InventoryOutput output) {
+        if (output.getDetails() != null) {
+            for (InventoryOutputDetail detail : output.getDetails()) {
+                if (detail == null || detail.getVariant() == null || detail.getVariant().getId() == null) continue;
+                InventoryVariant variant = variantRepository.findById(detail.getVariant().getId()).orElse(null);
+                if (variant == null || detail.getQuantity() == null) continue;
+                BigDecimal current = variant.getCurrentQty() != null ? variant.getCurrentQty() : BigDecimal.ZERO;
+                variant.setCurrentQty(current.add(detail.getQuantity()));
+                variantRepository.save(variant);
+                if (detail.getLotNumber() != null && !detail.getLotNumber().isBlank()) {
+                    lotRepository.findByBusinessIdAndVariantIdAndLotNumber(
+                            output.getBusiness().getId(), variant.getId(), detail.getLotNumber()
+                    ).ifPresent(lot -> {
+                        BigDecimal lotQty = lot.getCurrentQty() != null ? lot.getCurrentQty() : BigDecimal.ZERO;
+                        lot.setCurrentQty(lotQty.add(detail.getQuantity()));
+                        lotRepository.save(lot);
+                    });
+                }
+            }
+        }
+        if (output.getOutputNumber() != null && !output.getOutputNumber().isBlank()) {
+            List<InventoryMovement> moves = movementRepository.findSalidasByDocumentNumber(output.getOutputNumber());
+            if (moves != null && !moves.isEmpty()) {
+                movementRepository.deleteAll(moves);
+            }
+        }
     }
 
     /**

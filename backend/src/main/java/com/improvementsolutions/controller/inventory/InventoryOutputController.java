@@ -205,6 +205,20 @@ public class InventoryOutputController {
     }
 
     /**
+     * Elimina una salida pendiente. No borra una confirmada.
+     * DELETE /api/inventory/{ruc}/outputs/{outputId}
+     */
+    @DeleteMapping("/{outputId}")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','ADMIN','MANAGER','USER')")
+    public ResponseEntity<Void> delete(
+        @PathVariable String ruc,
+        @PathVariable Long outputId
+    ) {
+        outputService.deleteDraft(ruc, outputId);
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
      * Anular salida en BORRADOR
      * PATCH /api/inventory/{ruc}/outputs/{outputId}/cancel
      */
@@ -278,11 +292,20 @@ public class InventoryOutputController {
         String variantCode = null;
         String productName = null;
         String productImage = null;
+        String generalSpecs = null;
+        String techSheetPdf = null;
+        String supplierName = null;
         try {
             if (d.getVariant() != null) {
                 variantId = d.getVariant().getId();
                 variantCode = d.getVariant().getCode();
                 productImage = d.getVariant().getImage();
+                generalSpecs = d.getVariant().getGeneralSpecs();
+                if (generalSpecs == null || generalSpecs.isBlank()) {
+                    generalSpecs = d.getVariant().getDescription();
+                }
+                techSheetPdf = d.getVariant().getTechSheetPdf();
+                supplierName = outputService.latestSupplierName(variantId);
                 if (d.getVariant().getProduct() != null) {
                     productName = d.getVariant().getProduct().getName();
                     if (productImage == null || productImage.isBlank()) {
@@ -295,6 +318,9 @@ public class InventoryOutputController {
         dm.put("variantCode", variantCode);
         dm.put("productName", productName);
         dm.put("productImage", productImage);
+        dm.put("generalSpecs", generalSpecs);
+        dm.put("techSheetPdf", techSheetPdf);
+        dm.put("supplierName", supplierName);
         dm.put("quantity", d.getQuantity());
         dm.put("unitCost", d.getUnitCost());
         dm.put("totalCost", d.getTotalCost());

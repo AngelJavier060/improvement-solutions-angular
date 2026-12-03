@@ -187,7 +187,12 @@ export class InventoryOutputService {
           discountAmount: d?.discountAmount,
           productName: d?.productName,
           variantCode: d?.variantCode || d?.variant?.code,
-          productImage: d?.productImage
+          productImage: d?.productImage,
+          generalSpecs: d?.generalSpecs || d?.variant?.generalSpecs || d?.variant?.description || '',
+          techSheetPdf: d?.techSheetPdf || d?.variant?.techSheetPdf || '',
+          supplierName: d?.supplierName || '',
+          brand: d?.brand,
+          minUseTime: d?.minUseTime
         }))
       : [];
     return {

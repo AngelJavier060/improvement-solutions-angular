@@ -9,6 +9,7 @@ import { InventoryVariantService, InventoryVariant } from '../../../../../servic
 import { DepartmentService } from '../../../../../services/department.service';
 import { Department } from '../../../../../models/department.model';
 import { InventoryLotService, InventoryLotDto } from '../../../../../services/inventory-lot.service';
+import { InventoryEntryService } from '../../../../../services/inventory-entry.service';
 import { InventoryVariantAttributeService } from '../../../../../services/inventory-variant-attribute.service';
 import { EmployeeService } from '../../../../dashboard/usuario/talento-humano/services/employee.service';
 import { BusinessService } from '../../../../../services/business.service';
@@ -20,7 +21,7 @@ import {
   CambioEppSolicitudService
 } from '../../../../../services/cambio-epp-solicitud.service';
 import { CambioEppPdfService } from '../../../../../services/cambio-epp-pdf.service';
-import { forkJoin, of } from 'rxjs';
+import { firstValueFrom, forkJoin, of } from 'rxjs';
 import { catchError, map } from 'rxjs/operators';
 
 @Component({
@@ -96,6 +97,8 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
   private readonly actaNavy = '#1b365d';
   // PDFs generados en la sesión (pendientes de validación y firma)
   private outputsById = new Map<number, InventoryOutput>();
+  docsPage = 1;
+  readonly docsPageSize = 10;
   generatedDocs: {
     id: number;
     name: string;
@@ -147,6 +150,7 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
     private authService: AuthService,
     private departmentService: DepartmentService,
     private lotService: InventoryLotService,
+    private entryService: InventoryEntryService,
     private attrService: InventoryVariantAttributeService,
     private cambioEppSolicitudService: CambioEppSolicitudService,
     private cambioEppPdfService: CambioEppPdfService,
@@ -257,6 +261,48 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
     });
   }
 
+  private hasSupplierName(name?: string): boolean {
+    const value = String(name || '').trim();
+    return !!value && value !== '—' && value !== '-';
+  }
+
+  /** Completa especificaciones y proveedor desde el catálogo y la última entrada confirmada. */
+  private async fillActaLineFacts(lines: Array<{ variantId?: number; generalSpecs?: string; supplierName?: string; techSheetPdf?: string }>): Promise<void> {
+    const missing = lines.some(line => !String(line.generalSpecs || '').trim() || !this.hasSupplierName(line.supplierName));
+    if (!missing || !this.ruc) return;
+    let entries: any[] = [];
+    try {
+      entries = await firstValueFrom(this.entryService.list(this.ruc).pipe(catchError(() => of([] as any[]))));
+    } catch {
+      entries = [];
+    }
+    const specs = new Map<number, string>();
+    const sheets = new Map<number, string>();
+    const suppliers = new Map<number, string>();
+    const sorted = [...(entries || [])].sort((a, b) => String(b?.entryDate || '').localeCompare(String(a?.entryDate || '')));
+    for (const entry of sorted) {
+      if (entry?.status === 'ANULADO') continue;
+      const supplier = String(entry?.supplier?.name || entry?.supplierName || entry?.origin || '').trim();
+      for (const detail of entry?.details || []) {
+        const variant = detail?.variant || {};
+        const id = Number(detail?.variantId || variant?.id || 0);
+        if (!id) continue;
+        const spec = String(variant?.generalSpecs || variant?.description || '').trim();
+        if (spec && !specs.has(id)) specs.set(id, spec);
+        const sheet = String(variant?.techSheetPdf || '').trim();
+        if (sheet && !sheets.has(id)) sheets.set(id, sheet);
+        if (supplier && !suppliers.has(id)) suppliers.set(id, supplier);
+      }
+    }
+    for (const line of lines) {
+      const id = Number(line.variantId || 0);
+      if (!id) continue;
+      if (!String(line.generalSpecs || '').trim() && specs.has(id)) line.generalSpecs = specs.get(id);
+      if (!line.techSheetPdf && sheets.has(id)) line.techSheetPdf = sheets.get(id);
+      if (!this.hasSupplierName(line.supplierName) && suppliers.has(id)) line.supplierName = suppliers.get(id);
+    }
+  }
+
   // Generar PDF Acta de Entrega EPP (diseño corporativo).
   // fromOutput: rearmar un acta ya guardada (la fila no tiene el archivo en memoria).
   async generatePdf(fromOutput?: InventoryOutput, mode: 'open' | 'download' = 'open'): Promise<void> {
@@ -272,6 +318,7 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
             minUseTime: d.minUseTime || '1 AÑO'
           }))
         : this.details;
+      await this.fillActaLineFacts(actaLines);
       if (!actaLines.length) {
         this.errorMessage = fromOutput
           ? 'Esta salida no tiene productos para rearmar el PDF.'
@@ -398,7 +445,7 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
 
       // Observaciones: columnas iguales en todo el ancho, marco cerrado y foto centrada.
       const OBS_PER_ROW = 6;
-      const OBS_IMG = 96;
+      const OBS_IMG = 62;
       const frameLayout = {
         hLineWidth: () => 0.9,
         vLineWidth: () => 0.9,
@@ -414,11 +461,11 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
         const img = detailImages[i];
         const inner = img
           ? { image: img, fit: [OBS_IMG - 6, OBS_IMG - 6], alignment: 'center' }
-          : { text: 'Sin foto', fontSize: 8, color: '#94a3b8', alignment: 'center', margin: [0, 28, 0, 28] };
+          : { text: 'Sin foto', fontSize: 7, color: '#94a3b8', alignment: 'center', margin: [0, 12, 0, 12] };
         return {
           width: '*',
           stack: [
-            { text: label, bold: true, fontSize: 8, alignment: 'center', margin: [4, 0, 4, 4], color: navy },
+            { text: label, bold: true, fontSize: 7, alignment: 'center', margin: [2, 0, 2, 2], color: navy },
             {
               table: { widths: [OBS_IMG], body: [[inner]] },
               layout: frameLayout,
@@ -430,7 +477,7 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
 
       const obsRows: any[] = [];
       for (let i = 0; i < obsCells.length; i += OBS_PER_ROW) {
-        obsRows.push({ columns: obsCells.slice(i, i + OBS_PER_ROW), columnGap: 10, margin: [0, 2, 0, 2] });
+        obsRows.push({ columns: obsCells.slice(i, i + OBS_PER_ROW), columnGap: 6, margin: [0, 1, 0, 1] });
       }
 
       const actaLogo = await this.pdfSafeImage(this.businessLogoDataUrl);
@@ -505,7 +552,7 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
           {
             table: {
               headerRows: 1,
-              widths: [28, 36, 36, '*', '22%', 48, 42, 52],
+              widths: [22, 32, 34, 88, '*', 78, 42, 48],
               body: [
                 [
                   headerCell('Item No.'),
@@ -612,7 +659,7 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
           {
             table: {
               widths: ['50%', '50%'],
-              heights: [14, 128],
+              heights: [14, 96],
               body: [
                 [{
                   text: 'FIRMAS',
@@ -627,7 +674,7 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
                   {
                     stack: [
                       { text: 'ENTREGA', alignment: 'center', bold: true, fontSize: 9, margin: [4, 4, 4, 0] },
-                      { text: ' ', margin: [0, 62, 0, 0] },
+                      { text: ' ', margin: [0, 40, 0, 0] },
                       { text: 'Representante de', alignment: 'center', bold: true, fontSize: 8, margin: [6, 0, 6, 0] },
                       { text: companyName, alignment: 'center', bold: true, fontSize: 8, margin: [6, 1, 6, 4] }
                     ]
@@ -637,7 +684,7 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
                       { text: 'RECIBE', alignment: 'center', bold: true, fontSize: 9, margin: [4, 4, 4, 0] },
                       actaSign
                         ? { image: actaSign, fit: [150, 28], alignment: 'center', margin: [0, 16, 0, 0] }
-                        : { text: ' ', margin: [0, 62, 0, 0] },
+                        : { text: ' ', margin: [0, 40, 0, 0] },
                       { text: employeeName, alignment: 'center', bold: true, fontSize: 8, margin: [6, 8, 6, 4] }
                     ]
                   }
@@ -873,7 +920,6 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
     this.loadDepartments();
     this.loadOutputTypes();
     this.loadNextOutputNumber();
-    this.refreshGeneratedDocsFromBackend();
     this.loadBusinessLogo();
     this.loadCambioSolicitudes();
     try {
@@ -2300,7 +2346,9 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
     if (!this.ruc) return;
     this.outputService.list(this.ruc).subscribe({
       next: (all) => {
-        const pending = (all || []).filter(o => o.status === 'BORRADOR' && o.outputType === 'EPP_TRABAJADOR');
+        const pending = (all || [])
+          .filter(o => o.outputType === 'EPP_TRABAJADOR' && o.status !== 'ANULADO')
+          .sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
         for (const o of pending) {
           if (o?.id) this.outputsById.set(o.id, o);
         }
@@ -2316,7 +2364,10 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
         });
         const ids = new Set(mapped.map(m => m.id));
         const sessionOnes = (this.generatedDocs || []).filter(d => !ids.has(d.id) && (d.validated || !!d.generatedUrl));
-        this.generatedDocs = [...mapped, ...sessionOnes];
+        this.generatedDocs = [...mapped, ...sessionOnes]
+          .sort((a, b) => Number(b.id || 0) - Number(a.id || 0));
+        const pages = Math.max(1, Math.ceil(this.generatedDocs.length / this.docsPageSize));
+        if (this.docsPage > pages) this.docsPage = pages;
       },
       error: () => {
         // No cambiar lista si falla
@@ -2635,6 +2686,23 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
     });
   }
 
+  get docsPageCount(): number {
+    return Math.max(1, Math.ceil((this.generatedDocs || []).length / this.docsPageSize));
+  }
+
+  get pagedGeneratedDocs(): typeof this.generatedDocs {
+    const start = (this.docsPage - 1) * this.docsPageSize;
+    return (this.generatedDocs || []).slice(start, start + this.docsPageSize);
+  }
+
+  docsPrev(): void {
+    if (this.docsPage > 1) this.docsPage -= 1;
+  }
+
+  docsNext(): void {
+    if (this.docsPage < this.docsPageCount) this.docsPage += 1;
+  }
+
   deleteGeneratedDoc(doc: { id: number }): void {
     const id = doc?.id;
     if (!id) return;
@@ -2644,6 +2712,8 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
     this.outputService.delete(this.ruc, id).subscribe({
       next: () => {
         this.generatedDocs = this.generatedDocs.filter(d => d.id !== id);
+        const pages = Math.max(1, Math.ceil(this.generatedDocs.length / this.docsPageSize));
+        if (this.docsPage > pages) this.docsPage = pages;
         delete this.pendingRowFiles[id];
         delete this.pendingRowFileNames[id];
         delete this.pendingRowFileSizes[id];

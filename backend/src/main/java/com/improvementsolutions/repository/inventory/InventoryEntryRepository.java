@@ -5,6 +5,7 @@ import java.util.List;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import com.improvementsolutions.model.inventory.InventoryEntry;
@@ -32,4 +33,18 @@ public interface InventoryEntryRepository extends JpaRepository<InventoryEntry, 
     /** Números de entrada de la empresa que empiezan con un prefijo (ej. ENT-2026-). */
     @Query("SELECT e.entryNumber FROM InventoryEntry e WHERE e.business.id = ?1 AND e.entryNumber LIKE CONCAT(?2, '%')")
     List<String> findEntryNumbersByBusinessIdAndPrefix(Long businessId, String prefix);
+
+    /** Proveedor de la última entrada confirmada de esa variante. */
+    @Query(value = """
+        SELECT COALESCE(s.name, NULLIF(e.origin, ''))
+        FROM inventory_entry_details d
+        JOIN inventory_entries e ON e.id = d.entry_id
+        LEFT JOIN inventory_suppliers s ON s.id = e.supplier_id
+        WHERE d.variant_id = :variantId
+          AND e.status = 'CONFIRMADO'
+          AND (s.name IS NOT NULL OR (e.origin IS NOT NULL AND e.origin <> ''))
+        ORDER BY e.entry_date DESC, e.id DESC
+        LIMIT 1
+        """, nativeQuery = true)
+    String findLatestSupplierName(@Param("variantId") Long variantId);
 }
