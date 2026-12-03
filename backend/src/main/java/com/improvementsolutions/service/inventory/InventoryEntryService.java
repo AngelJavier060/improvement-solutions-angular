@@ -286,7 +286,10 @@ public class InventoryEntryService {
     public List<InventoryEntry> list(String ruc) {
         Business business = authService.requireBusinessForRucAndCurrentUser(ruc);
         List<InventoryEntry> list = entryRepository.findByBusinessIdOrderByEntryDateDesc(business.getId());
-        list.forEach(e -> e.getDetails().size());
+        list.forEach(e -> {
+            if (e.getDetails() != null) e.getDetails().size();
+            if (e.getSupplier() != null) e.getSupplier().getName();
+        });
         return list;
     }
 

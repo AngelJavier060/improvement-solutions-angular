@@ -412,10 +412,10 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
         fontSize: 8,
         margin: [1, 2, 1, 2]
       });
-      const bodyCell = (text: string, align: 'left' | 'center' = 'center') => ({
+      const bodyCell = (text: string, align: 'left' | 'center' = 'center', fontSize = 8) => ({
         text: text || '—',
         alignment: align,
-        fontSize: 8,
+        fontSize,
         margin: [1, 1, 1, 1]
       });
 
@@ -431,7 +431,7 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
           bodyCell(String(d.quantity || 0)),
           bodyCell(d.issuedSize || '—'),
           bodyCell(d.productName || d.variantCode || '—', 'left'),
-          bodyCell(specs || '—', 'left'),
+          bodyCell(specs || '—', 'left', 6.5),
           bodyCell(d.supplierName || '—'),
           bodyCell(d.brand || 'NA'),
           bodyCell(d.minUseTime || '1 AÑO')
@@ -600,8 +600,8 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
                   bold: true,
                   alignment: 'center',
                   fillColor: '#f3f4f6',
-                  fontSize: 9,
-                  margin: [4, 5]
+                  fontSize: 8,
+                  margin: [3, 2]
                 }],
                 [{
                   stack: [
@@ -610,50 +610,48 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
                         { text: 'Certifico', bold: true },
                         ` que los Equipos de Protección Personal (EPP) detallados en el presente documento me han sido entregados de forma gratuita, en cumplimiento del Decreto Ejecutivo N.º 255, para su adecuado uso, cuidado y custodia, con el propósito de cumplir con las tareas y funciones propias de mi cargo. Declaro que dichos equipos son de mi única y exclusiva responsabilidad.`
                       ],
-                      fontSize: 8,
+                      fontSize: 6.5,
                       alignment: 'justify',
-                      margin: [0, 0, 0, 2]
+                      margin: [0, 0, 0, 1]
                     },
                     {
                       text: [
                         { text: 'Asumo', bold: true },
                         ` las consecuencias económicas que se deriven de la pérdida, daño o deterioro de los EPP cuando estos ocurran por negligencia o incumplimiento de los instructivos establecidos. En tal caso, autorizo expresamente a ${companyLegal} a efectuar el descuento correspondiente al valor de reposición del EPP afectado, el cual podrá ser deducido de mis salarios, prestaciones sociales o cualquier otro valor que se me adeude.`
                       ],
-                      fontSize: 8,
+                      fontSize: 6.5,
                       alignment: 'justify',
-                      margin: [0, 0, 0, 2]
+                      margin: [0, 0, 0, 1]
                     },
                     {
                       text: [
                         { text: 'Declaro', bold: true },
                         ' haber recibido los Equipos de Protección Personal detallados en el presente documento y me comprometo a:'
                       ],
-                      fontSize: 8,
-                      alignment: 'justify',
-                      margin: [0, 0, 0, 1]
+                      fontSize: 6.5,
+                      alignment: 'justify'
                     },
-                    { text: '• Utilizarlos de manera obligatoria durante el desarrollo de mis actividades laborales.', fontSize: 8, alignment: 'justify' },
-                    { text: '• Cuidarlos y mantenerlos en buen estado.', fontSize: 8, alignment: 'justify' },
-                    { text: '• No prestarlos, transferirlos ni modificarlos bajo ninguna circunstancia.', fontSize: 8, alignment: 'justify', margin: [0, 0, 0, 2] },
+                    { text: '• Utilizarlos de manera obligatoria durante el desarrollo de mis actividades laborales.', fontSize: 6.5, alignment: 'justify' },
+                    { text: '• Cuidarlos y mantenerlos en buen estado.', fontSize: 6.5, alignment: 'justify' },
+                    { text: '• No prestarlos, transferirlos ni modificarlos bajo ninguna circunstancia.', fontSize: 6.5, alignment: 'justify', margin: [0, 0, 0, 1] },
                     {
                       text: [
                         { text: 'Declaro', bold: true },
                         ' también conocer y aceptar que:'
                       ],
-                      fontSize: 8,
-                      alignment: 'justify',
-                      margin: [0, 0, 0, 1]
+                      fontSize: 6.5,
+                      alignment: 'justify'
                     },
-                    { text: '• La vida útil de los EPP es de mínimo un (1) año a partir de la fecha de entrega, salvo condiciones especiales de uso.', fontSize: 8, alignment: 'justify' },
-                    { text: '• No se realizarán cambios de talla posteriores derivados de variaciones físicas del trabajador.', fontSize: 8, alignment: 'justify' },
-                    { text: '• En caso de pérdida o daño por negligencia, antes de cumplirse el periodo de vida útil establecido, deberé asumir el costo de reposición del equipo.', fontSize: 8, alignment: 'justify' }
+                    { text: '• La vida útil de los EPP es de mínimo un (1) año a partir de la fecha de entrega, salvo condiciones especiales de uso.', fontSize: 6.5, alignment: 'justify' },
+                    { text: '• No se realizarán cambios de talla posteriores derivados de variaciones físicas del trabajador.', fontSize: 6.5, alignment: 'justify' },
+                    { text: '• En caso de pérdida o daño por negligencia, antes de cumplirse el periodo de vida útil establecido, deberé asumir el costo de reposición del equipo.', fontSize: 6.5, alignment: 'justify' }
                   ],
-                  margin: [6, 4, 6, 4]
+                  margin: [4, 2, 4, 2]
                 }]
               ]
             },
             layout: borderLayout,
-            margin: [0, 0, 0, 8]
+            margin: [0, 0, 0, 4]
           },
 
           // Firmas: título arriba, espacio para firmar, nombre abajo
