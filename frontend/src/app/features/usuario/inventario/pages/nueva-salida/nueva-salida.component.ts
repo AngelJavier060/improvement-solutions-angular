@@ -132,6 +132,7 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
   documentUploaded: boolean = false;
   actaPreviewOpen = false;
   actaCanvasReady = false;
+  actaPreviewError = '';
   actaPreviewUrl: SafeResourceUrl | null = null;
   actaPreviewName = '';
   actaPreviewAllowDownload = false;
@@ -741,8 +742,8 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
     this.actaPreviewRaw = url;
     this.actaPreviewName = fileName;
     this.actaPreviewAllowDownload = allowDownload;
-    this.actaPreviewUrl = this.sanitizer.bypassSecurityTrustResourceUrl(url);
     this.actaCanvasReady = false;
+    this.actaPreviewError = '';
     this.actaPreviewOpen = true;
     setTimeout(() => this.paintActaSheet(url), 0);
   }
@@ -772,10 +773,16 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
         if (!ctx) continue;
         await page.render({ canvasContext: ctx, viewport }).promise;
       }
-      this.actaCanvasReady = pdf.numPages > 0;
+      this.zone.run(() => {
+        this.actaCanvasReady = pdf.numPages > 0;
+        this.actaPreviewError = this.actaCanvasReady ? '' : 'No se pudo mostrar la hoja.';
+      });
     } catch {
-      this.actaCanvasReady = false;
-      host.innerHTML = '';
+      this.zone.run(() => {
+        this.actaCanvasReady = false;
+        this.actaPreviewError = 'No se pudo mostrar la hoja.';
+        host.innerHTML = '';
+      });
     }
   }
 
@@ -818,6 +825,8 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
   closeActaPreview(): void {
     const raw = this.actaPreviewRaw;
     this.actaPreviewOpen = false;
+    this.actaCanvasReady = false;
+    this.actaPreviewError = '';
     this.actaPreviewUrl = null;
     this.actaPreviewName = '';
     this.actaPreviewAllowDownload = false;
@@ -894,10 +903,17 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
 
   printActaPreview(): void {
     const frame = document.getElementById('acta-preview-frame') as HTMLIFrameElement | null;
-    const win = frame?.contentWindow;
-    if (!win) return;
-    win.focus();
-    win.print();
+    if (!frame || !this.actaPreviewRaw) return;
+    const print = () => {
+      frame.contentWindow?.focus();
+      frame.contentWindow?.print();
+    };
+    if (frame.getAttribute('src') === this.actaPreviewRaw) {
+      print();
+      return;
+    }
+    frame.onload = () => print();
+    frame.src = this.actaPreviewRaw;
   }
 
   /** Fecha tipo 11-may-2026 para el Acta */

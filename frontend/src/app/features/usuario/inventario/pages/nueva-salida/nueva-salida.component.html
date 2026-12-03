@@ -841,14 +841,13 @@
       </div>
     </div>
     <div class="signed-viewer__body">
+      <p class="acta-opening" *ngIf="!actaCanvasReady && !actaPreviewError">Abriendo el acta…</p>
+      <p class="acta-opening" *ngIf="actaPreviewError">{{ actaPreviewError }}</p>
       <div #actaSheet class="acta-sheet"></div>
       <iframe
-        *ngIf="actaPreviewUrl"
         id="acta-preview-frame"
-        [src]="actaPreviewUrl"
         title="Acta de entrega"
-        class="acta-print-frame"
-        [class.acta-visible-frame]="!actaCanvasReady"></iframe>
+        class="acta-print-frame"></iframe>
     </div>
   </div>
 </div>
