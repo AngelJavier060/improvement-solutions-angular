@@ -101,6 +101,7 @@ export class HistorialSalidasComponent implements OnInit {
       error: () => {
         this.outputs = [];
         this.loading = false;
+        this.actionError = 'No se pudieron cargar las salidas de esta empresa. Sin ese listado no se puede imprimir el PDF.';
       }
     });
   }

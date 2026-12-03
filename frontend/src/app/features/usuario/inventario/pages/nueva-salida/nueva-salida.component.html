@@ -257,10 +257,7 @@
                 <label class="form-label fw-semibold">Documento PDF de Entrega/Firma</label>
                 <input type="file" class="form-control" (change)="onFileSelected($event)" accept="application/pdf,.pdf">
                 <small class="text-muted">Solo archivos PDF. Tamaño máximo 2 MB.</small>
-                <div class="alert alert-warning mt-2" *ngIf="createdOutputId && !documentUploaded">
-                  <i class="fas fa-exclamation-triangle me-2"></i>
-                  Falta la firma del trabajador. Por favor, suba la documentación firmada para legalizar el documento.
-                </div>
+                <small class="text-muted d-block mt-1">El PDF se genera sin firma. Si después lo firman en papel, puede adjuntarlo aquí. No es obligatorio.</small>
                 <div *ngIf="documentFileName" class="mt-2 alert alert-success d-flex align-items-center">
                   <i class="fas fa-file-pdf fa-2x me-3 text-danger"></i>
                   <div>
@@ -490,6 +487,51 @@
       </div>
     </div>
 
+    <!-- Botones de Acción -->
+    <div class="row">
+      <div class="col-12 text-end mb-3">
+        <button type="button" class="btn btn-outline-secondary me-2" routerLink="../historial-salidas">
+          <i class="fas fa-times me-2"></i>Cancelar
+        </button>
+        <button type="button" class="btn btn-outline-primary me-2"
+                *ngIf="!activeCambioSolicitud"
+                (click)="generatePdf()"
+                [disabled]="details.length === 0">
+          <i class="fas fa-file-pdf me-2"></i>Generar PDF
+        </button>
+        <button type="button" class="btn btn-danger"
+                *ngIf="editingDraftId && !activeCambioSolicitud"
+                (click)="saveDraftCorrection()"
+                [disabled]="loading || !isHeaderValid() || details.length === 0">
+          <i class="fas fa-save me-2"></i>
+          <span *ngIf="!loading">Guardar corrección</span>
+          <span *ngIf="loading"><i class="fas fa-spinner fa-spin me-2"></i>Guardando...</span>
+        </button>
+        <button type="submit" class="btn btn-danger"
+                *ngIf="!editingDraftId && !activeCambioSolicitud && !(createdOutputId && outputForm.value.outputType === 'EPP_TRABAJADOR')"
+                [disabled]="loading || !isHeaderValid() || details.length === 0">
+          <i class="fas fa-save me-2"></i>
+          <span *ngIf="!loading">Registrar Salida</span>
+          <span *ngIf="loading"><i class="fas fa-spinner fa-spin me-2"></i>Guardando...</span>
+        </button>
+        <button type="button" class="btn btn-success"
+                *ngIf="activeCambioSolicitud && !createdOutputId"
+                (click)="approveAndDeliverCambio()"
+                [disabled]="loading || !isHeaderValid() || details.length === 0">
+          <i class="fas fa-check-double me-2"></i>
+          <span *ngIf="!loading">Validar y entregar EPP</span>
+          <span *ngIf="loading"><i class="fas fa-spinner fa-spin me-2"></i>Procesando...</span>
+        </button>
+        <button type="button" class="btn btn-success ms-2" *ngIf="!editingDraftId && !activeCambioSolicitud && createdOutputId && outputForm.value.outputType === 'EPP_TRABAJADOR'"
+                (click)="confirmCreatedOutput()" [disabled]="loading">
+          <i class="fas fa-check me-2"></i>Confirmar Salida
+        </button>
+        <button type="button" class="btn btn-outline-secondary ms-2" *ngIf="createdOutputId" (click)="newProcess(); clearCambioEntregaLocal()">
+          <i class="fas fa-plus me-2"></i>Nueva Salida
+        </button>
+      </div>
+    </div>
+
     <!-- Documentos Generados (listado local para impresión) — no aplica al flujo cambio EPP -->
     <div class="row" *ngIf="generatedDocs.length > 0 && !activeCambioSolicitud">
       <div class="col-12">
@@ -519,21 +561,33 @@
                       <div class="d-flex align-items-center justify-content-between">
                         <span class="me-2">{{ d.name }}</span>
                       </div>
-                      <div class="mt-2">
+                      <div class="mt-2" *ngIf="!d.validated">
                         <input type="file" class="form-control form-control-sm" accept="application/pdf" (change)="onRowFileSelected(d, $event)">
                         <div class="small text-muted mt-1" *ngIf="pendingRowFileNames[d.id]">
                           <i class="fas fa-file-pdf me-1 text-danger"></i>{{ pendingRowFileNames[d.id] }} ({{ pendingRowFileSizes[d.id] }})
                         </div>
                       </div>
                     </td>
-                    <td class="text-end">
-                      <a *ngIf="d.url" class="btn btn-outline-primary btn-sm me-2" [href]="d.url" target="_blank"><i class="fas fa-eye me-1"></i>Ver</a>
-                      <a *ngIf="d.url" class="btn btn-outline-secondary btn-sm me-2" [href]="d.url" [attr.download]="d.name"><i class="fas fa-download me-1"></i>Descargar</a>
-                      <button type="button" class="btn btn-success btn-sm me-2" (click)="uploadValidatedPdf(d)" [disabled]="loading || !pendingRowFiles[d.id]">
-                        <i class="fas fa-upload me-1"></i>Subir PDF
-                      </button>
-                      <button type="button" class="btn btn-outline-danger btn-sm" (click)="deleteGeneratedDoc(d)" [disabled]="loading">
-                        <i class="fas fa-trash me-1"></i>Eliminar
+                    <td class="text-end text-nowrap">
+                      <ng-container *ngIf="!d.validated">
+                        <button type="button" class="btn btn-outline-primary btn-sm me-2" (click)="viewGeneratedDoc(d)" title="Ver PDF generado">
+                          <i class="fas fa-eye"></i>
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm me-2" (click)="downloadGeneratedDoc(d)" title="Descargar PDF generado">
+                          <i class="fas fa-download"></i>
+                        </button>
+                        <button type="button" class="btn btn-outline-warning btn-sm me-2" (click)="editGeneratedDoc(d)" title="Corregir entrega" [disabled]="loading">
+                          <i class="fas fa-pen"></i>
+                        </button>
+                        <button type="button" class="btn btn-success btn-sm me-2" (click)="uploadValidatedPdf(d)" [disabled]="loading || !pendingRowFiles[d.id] || d.id <= 0">
+                          <i class="fas fa-upload me-1"></i>Subir firmado
+                        </button>
+                        <button type="button" class="btn btn-outline-danger btn-sm" *ngIf="d.id > 0" (click)="deleteGeneratedDoc(d)" [disabled]="loading" title="Eliminar">
+                          <i class="fas fa-trash"></i>
+                        </button>
+                      </ng-container>
+                      <button type="button" class="btn btn-outline-primary btn-sm" *ngIf="d.validated" (click)="viewValidatedDoc(d)" title="Ver PDF validado">
+                        <i class="fas fa-eye"></i>
                       </button>
                     </td>
                   </tr>
@@ -545,42 +599,6 @@
       </div>
     </div>
 
-    <!-- Botones de Acción -->
-    <div class="row">
-      <div class="col-12 text-end">
-        <button type="button" class="btn btn-outline-secondary me-2" routerLink="../historial-salidas">
-          <i class="fas fa-times me-2"></i>Cancelar
-        </button>
-        <button type="button" class="btn btn-outline-primary me-2"
-                *ngIf="!activeCambioSolicitud && !(createdOutputId && outputForm.value.outputType === 'EPP_TRABAJADOR')"
-                (click)="generatePdf()"
-                [disabled]="outputForm.value.outputType === 'EPP_TRABAJADOR' && !createdOutputId">
-          <i class="fas fa-file-pdf me-2"></i>Generar PDF
-        </button>
-        <button type="submit" class="btn btn-danger"
-                *ngIf="!activeCambioSolicitud && !(createdOutputId && outputForm.value.outputType === 'EPP_TRABAJADOR')"
-                [disabled]="loading || !isHeaderValid() || details.length === 0">
-          <i class="fas fa-save me-2"></i>
-          <span *ngIf="!loading">Registrar Salida</span>
-          <span *ngIf="loading"><i class="fas fa-spinner fa-spin me-2"></i>Guardando...</span>
-        </button>
-        <button type="button" class="btn btn-success"
-                *ngIf="activeCambioSolicitud && !createdOutputId"
-                (click)="approveAndDeliverCambio()"
-                [disabled]="loading || !isHeaderValid() || details.length === 0">
-          <i class="fas fa-check-double me-2"></i>
-          <span *ngIf="!loading">Validar y entregar EPP</span>
-          <span *ngIf="loading"><i class="fas fa-spinner fa-spin me-2"></i>Procesando...</span>
-        </button>
-        <button type="button" class="btn btn-success ms-2" *ngIf="!activeCambioSolicitud && createdOutputId && outputForm.value.outputType === 'EPP_TRABAJADOR'"
-                (click)="confirmCreatedOutput()" [disabled]="loading || !documentUploaded">
-          <i class="fas fa-check me-2"></i>Confirmar Salida
-        </button>
-        <button type="button" class="btn btn-outline-secondary ms-2" *ngIf="createdOutputId" (click)="newProcess(); clearCambioEntregaLocal()">
-          <i class="fas fa-plus me-2"></i>Nueva Salida
-        </button>
-      </div>
-    </div>
   </form>
 </div>
 
@@ -592,7 +610,10 @@
         <img *ngIf="businessLogoDataUrl" [src]="businessLogoDataUrl" alt="Logo">
         <span *ngIf="!businessLogoDataUrl" class="acta-logo-text">{{ businessName || 'Sii' }}</span>
       </div>
-      <div class="acta-title">Acta de Entrega</div>
+      <div class="acta-title">
+        <span>Acta de Entrega</span>
+        <span class="acta-doc-number">{{ outputForm.value.outputNumber || '—' }}</span>
+      </div>
     </header>
 
     <section class="acta-admin">
@@ -697,11 +718,15 @@
       <div class="acta-signs-title">FIRMAS</div>
       <div class="acta-signs-row">
         <div class="acta-sign">
-          <div class="acta-sign-label">ENTREGA<br>Representante de<br>{{ businessName || deliveredBy || '—' }}</div>
+          <div class="acta-sign-role">ENTREGA</div>
+          <div class="acta-sign-space"></div>
+          <div class="acta-sign-name">Representante de<br>{{ businessName || deliveredBy || '—' }}</div>
         </div>
         <div class="acta-sign">
+          <div class="acta-sign-role">RECIBE</div>
           <img *ngIf="signatureDataUrl" [src]="signatureDataUrl" alt="Firma" class="acta-sign-img">
-          <div class="acta-sign-label">RECIBE<br>{{ getEmployeeFullName() || '—' }}</div>
+          <div class="acta-sign-space" *ngIf="!signatureDataUrl"></div>
+          <div class="acta-sign-name">{{ getEmployeeFullName() || '—' }}</div>
         </div>
       </div>
     </section>
@@ -784,6 +809,38 @@
           <i class="fas fa-plus me-2"></i>Agregar Línea
         </button>
       </div>
+    </div>
+  </div>
+</div>
+
+<div class="signed-viewer" *ngIf="actaPreviewOpen" role="dialog" aria-modal="true">
+  <div class="signed-viewer__panel">
+    <div class="signed-viewer__bar">
+      <div class="signed-viewer__title">
+        <i class="fas fa-file-pdf me-2 text-danger"></i>
+        Acta de entrega
+        <small *ngIf="actaPreviewName">· {{ actaPreviewName }}</small>
+      </div>
+      <div class="d-flex gap-2">
+        <button type="button" class="btn btn-sm btn-outline-secondary" *ngIf="actaPreviewAllowDownload" (click)="downloadActaPreview()">
+          <i class="fas fa-download me-1"></i> Descargar
+        </button>
+        <button type="button" class="btn btn-sm btn-primary" (click)="printActaPreview()">
+          <i class="fas fa-print me-1"></i> Imprimir
+        </button>
+        <button type="button" class="btn btn-sm btn-light" (click)="closeActaPreview()" aria-label="Cerrar">
+          <i class="fas fa-times me-1"></i> Cerrar
+        </button>
+      </div>
+    </div>
+    <div class="signed-viewer__body">
+      <div #actaSheet class="acta-sheet"></div>
+      <iframe
+        *ngIf="actaPreviewUrl"
+        id="acta-preview-frame"
+        [src]="actaPreviewUrl"
+        title="Acta de entrega"
+        class="acta-print-frame"></iframe>
     </div>
   </div>
 </div>

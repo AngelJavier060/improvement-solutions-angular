@@ -58,6 +58,7 @@
               "rgbcolor",
               "html2canvas",
               "pdfmake",
+              "pdfjs-dist",
               "jszip"
             ]
           },

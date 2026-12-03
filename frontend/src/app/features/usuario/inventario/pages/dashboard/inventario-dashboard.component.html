@@ -1,174 +1,187 @@
-<div class="dashboard-container">
-  <div class="dashboard-header">
-    <h1 class="dashboard-title">
-      <i class="fas fa-tachometer-alt"></i>
-      Dashboard de Inventario
-    </h1>
-    <p class="dashboard-subtitle">EPP, herramientas y piezas · stock, entregas y préstamos</p>
-    <button class="btn btn-outline-secondary btn-sm ms-auto" (click)="loadData()" [disabled]="loading">
-      <i class="fas fa-sync-alt me-1" [class.fa-spin]="loading"></i> Actualizar
-    </button>
-  </div>
-
-  <!-- Tarjetas de estadísticas -->
-  <div class="stats-grid">
-    <div class="stat-card" *ngFor="let stat of stats">
-      <div class="stat-icon" [style.background-color]="stat.bgColor">
-        <i [class]="stat.icon" [style.color]="stat.color"></i>
-      </div>
-      <div class="stat-content">
-        <h3 class="stat-value">{{ stat.value }}</h3>
-        <p class="stat-title">{{ stat.title }}</p>
-      </div>
+<div class="inv-dash" [class.th-theme-dark]="theme === 'dark'" [class.th-theme-panel]="theme === 'panel'">
+  <header class="inv-head">
+    <div>
+      <h1>Dashboard de Inventario</h1>
+      <p>EPP, herramientas y piezas · Stock, entregas y préstamos</p>
     </div>
-  </div>
-
-  <!-- Alertas de stock bajo -->
-  <div class="info-section" *ngIf="alerts && alerts.stockBajo?.length">
-    <div class="info-card info-card--warn">
-      <div class="info-header">
-        <i class="fas fa-exclamation-triangle text-warning"></i>
-        <h3>Stock Bajo ({{ alerts.stockBajo.length }} variantes)</h3>
-      </div>
-      <div class="table-responsive">
-        <table class="table table-sm align-middle mb-0">
-          <thead class="table-light">
-            <tr>
-              <th>Producto</th>
-              <th>Código</th>
-              <th class="text-end">Stock Actual</th>
-              <th class="text-end">Stock Mínimo</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let item of alerts.stockBajo">
-              <td>{{ item.productName }}</td>
-              <td><code>{{ item.variantCode }}</code></td>
-              <td class="text-end text-danger fw-bold">{{ item.currentQty }}</td>
-              <td class="text-end">{{ item.minQty }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+    <div class="inv-actions">
+      <button type="button" class="btn-ghost" (click)="loadData()" [disabled]="loading">
+        <i class="fas fa-sync-alt" [class.fa-spin]="loading"></i> Actualizar
+      </button>
+      <a *ngIf="canWrite" class="btn-ghost" routerLink="../nueva-salida">
+        <i class="fas fa-arrow-up"></i> Nueva salida
+      </a>
+      <a *ngIf="canWrite" class="btn-main" routerLink="../nueva-entrada">
+        <i class="fas fa-plus"></i> Nueva entrada
+      </a>
     </div>
-  </div>
+  </header>
 
-  <!-- Stock Alto (excede máximo) -->
-  <div class="info-section" *ngIf="alerts && alerts.stockAlto?.length">
-    <div class="info-card info-card--warn">
-      <div class="info-header">
-        <i class="fas fa-arrow-up text-warning"></i>
-        <h3>Stock Alto — Sobre el Máximo ({{ alerts.stockAlto.length }} variantes)</h3>
+  <section class="kpi-grid" aria-label="Indicadores">
+    <article class="kpi">
+      <header>
+        <span class="ico ico-blue"><i class="fas fa-boxes"></i></span>
+        <small>Catálogo activo</small>
+      </header>
+      <strong>{{ productCount }}</strong>
+      <span>Total productos</span>
+    </article>
+    <article class="kpi">
+      <header>
+        <span class="ico ico-warn"><i class="fas fa-exclamation-triangle"></i></span>
+        <em class="pill pill-warn" *ngIf="stockBajo.length">Atención</em>
+        <small *ngIf="!stockBajo.length">Sin pendientes</small>
+      </header>
+        <strong>{{ stockBajo.length }}</strong>
+      <span>Stock bajo</span>
+    </article>
+    <article class="kpi">
+      <header>
+        <span class="ico ico-muted"><i class="fas fa-handshake"></i></span>
+        <small>Préstamos</small>
+      </header>
+      <strong>{{ alerts?.prestamosActivos || 0 }}</strong>
+      <span>Préstamos activos</span>
+    </article>
+    <article class="kpi">
+      <header>
+        <span class="ico ico-alert"><i class="fas fa-bell"></i></span>
+        <em class="pill pill-alert" *ngIf="alerts?.totalAlertas">{{ alerts?.totalAlertas }} activas</em>
+        <small *ngIf="!alerts?.totalAlertas">Sin alertas</small>
+      </header>
+      <strong>{{ alerts?.totalAlertas || 0 }}</strong>
+      <span>Alertas totales</span>
+    </article>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div class="panel-title">
+        <span class="ico ico-warn"><i class="fas fa-exclamation-triangle"></i></span>
+        <h2>Stock bajo</h2>
+        <em class="pill pill-warn">{{ stockBajo.length }} {{ stockBajo.length === 1 ? 'variante' : 'variantes' }}</em>
       </div>
-      <div class="table-responsive">
-        <table class="table table-sm align-middle mb-0">
-          <thead class="table-light">
-            <tr>
-              <th>Producto</th>
-              <th>Código</th>
-              <th class="text-end">Stock Actual</th>
-              <th class="text-end">Stock Máximo</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let item of alerts.stockAlto">
-              <td>{{ item.productName }}</td>
-              <td><code>{{ item.variantCode }}</code></td>
-              <td class="text-end text-warning fw-bold">{{ item.currentQty }}</td>
-              <td class="text-end">{{ item.maxStock }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <a routerLink="../stock-actual">Ver stock actual <i class="fas fa-arrow-right"></i></a>
     </div>
-  </div>
-
-  <!-- Préstamos vencidos -->
-  <div class="info-section" *ngIf="alerts && alerts.prestamosVencidos?.length">
-    <div class="info-card info-card--danger">
-      <div class="info-header">
-        <i class="fas fa-clock text-danger"></i>
-        <h3>Préstamos Vencidos ({{ alerts.prestamosVencidos.length }})</h3>
-      </div>
-      <div class="table-responsive">
-        <table class="table table-sm align-middle mb-0">
-          <thead class="table-light">
-            <tr>
-              <th>N° Salida</th>
-              <th>Trabajador</th>
-              <th>Debía devolver</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let item of alerts.prestamosVencidos">
-              <td><code>{{ item.outputNumber }}</code></td>
-              <td>{{ item.employeeId || '—' }}</td>
-              <td class="text-danger">{{ item.returnDate }}</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+    <div class="table-wrap" *ngIf="stockBajo.length; else noLow">
+      <table>
+        <thead>
+          <tr>
+            <th>Producto</th>
+            <th>Código</th>
+            <th class="num">Stock actual</th>
+            <th class="num">Stock mínimo</th>
+            <th>Estado</th>
+            <th class="num">Acción</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let item of stockBajo">
+            <td>
+              <strong>{{ item.productName || 'Producto' }}</strong>
+            </td>
+            <td><code>{{ item.variantCode }}</code></td>
+            <td class="num danger">{{ item.currentQty }}</td>
+            <td class="num">{{ item.minQty }}</td>
+            <td><em class="pill pill-warn">Stock bajo</em></td>
+            <td class="num">
+              <a *ngIf="canWrite" class="link-btn" routerLink="../nueva-entrada">Reabastecer</a>
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
-  </div>
+    <ng-template #noLow>
+      <p class="empty">No hay variantes con stock bajo en esta empresa.</p>
+    </ng-template>
+  </section>
 
-  <!-- Lotes por vencer -->
-  <div class="info-section" *ngIf="alerts && alerts.lotesPorVencer?.length">
-    <div class="info-card info-card--warn">
-      <div class="info-header">
-        <i class="fas fa-calendar-times text-warning"></i>
-        <h3>Lotes por Vencer (próximos 30 días: {{ alerts.lotesPorVencer.length }})</h3>
+  <section class="charts">
+    <article class="panel chart-wide">
+      <div class="panel-head">
+        <div>
+          <h2>Movimientos de la semana</h2>
+          <p>Entradas y salidas de los últimos 7 días</p>
+        </div>
+        <div class="legend">
+          <span><i class="dot dot-in"></i> Entradas</span>
+          <span><i class="dot dot-out"></i> Salidas</span>
+        </div>
       </div>
-      <div class="table-responsive">
-        <table class="table table-sm align-middle mb-0">
-          <thead class="table-light">
-            <tr>
-              <th>Lote</th>
-              <th>Variante</th>
-              <th>Vence</th>
-              <th class="text-end">Cantidad</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let item of alerts.lotesPorVencer">
-              <td>{{ item.lotNumber }}</td>
-              <td><code>{{ item.variantCode }}</code></td>
-              <td class="text-warning">{{ item.expirationDate }}</td>
-              <td class="text-end">{{ item.currentQty }}</td>
-            </tr>
-          </tbody>
-        </table>
+      <div class="week">
+        <div class="week-col" *ngFor="let day of weekBars">
+          <div class="week-bars">
+            <div class="bar bar-in" [style.height.%]="day.inPct"></div>
+            <div class="bar bar-out" [style.height.%]="day.outPct"></div>
+          </div>
+          <small>{{ day.label }}</small>
+        </div>
       </div>
-    </div>
-  </div>
+      <footer>
+        <span>Total: {{ weekIn }} entradas · {{ weekOut }} salidas</span>
+        <a routerLink="../reportes-general">Ver reportes <i class="fas fa-arrow-right"></i></a>
+      </footer>
+    </article>
 
-  <!-- Sin alertas -->
-  <div class="info-section" *ngIf="alerts && !alerts.stockBajo?.length && !alerts.stockAlto?.length && !alerts.prestamosVencidos?.length && !alerts.lotesPorVencer?.length">
-    <div class="info-card info-card--ok">
-      <div class="info-header">
-        <i class="fas fa-check-circle text-success"></i>
-        <h3>Todo en orden</h3>
+    <article class="panel">
+      <div class="panel-head">
+        <div>
+          <h2>Resumen por categoría</h2>
+          <p>Distribución de los {{ productCount }} productos activos</p>
+        </div>
       </div>
-      <p class="mb-0">No hay alertas activas: el stock está dentro de los rangos definidos y no hay préstamos vencidos ni lotes próximos a expirar.</p>
-    </div>
-  </div>
-
-  <!-- Bienvenida (cuando no hay datos cargados) -->
-  <div class="info-section" *ngIf="!alerts && !loading">
-    <div class="info-card">
-      <div class="info-header">
-        <i class="fas fa-info-circle"></i>
-        <h3>Bienvenido al Módulo de Inventario</h3>
-      </div>
-      <div class="info-content">
-        <p>Desde aquí podrás gestionar todo lo relacionado con el inventario de tu empresa:</p>
+      <div class="donut-row">
+        <div class="donut">
+          <svg viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="48" class="ring-bg"></circle>
+            <circle *ngFor="let slice of categories; let i = index" cx="60" cy="60" r="48"
+              [attr.stroke-dasharray]="slice.dash"
+              [attr.stroke-dashoffset]="slice.offset"
+              [class]="'ring ring-' + i"></circle>
+          </svg>
+          <div class="donut-center">
+            <strong>{{ productCount }}</strong>
+            <small>Productos</small>
+          </div>
+        </div>
         <ul>
-          <li><strong>Catálogo de Productos:</strong> Registra productos con variantes y atributos</li>
-          <li><strong>Nueva Entrada:</strong> Registra ingresos de productos al inventario</li>
-          <li><strong>Nueva Salida:</strong> Registra entregas, préstamos, ventas y bajas</li>
-          <li><strong>Gestión Especial:</strong> Maneja préstamos, devoluciones y ajustes</li>
-          <li><strong>Reportes:</strong> Analiza el inventario con kardex y reportes financieros</li>
+          <li *ngFor="let slice of categories; let i = index">
+            <span><i [class]="'dot dot-cat-' + i"></i> {{ slice.label }}</span>
+            <b>{{ slice.count }} ({{ slice.pct }}%)</b>
+          </li>
         </ul>
       </div>
+      <footer>
+        <span>Explorar inventario</span>
+        <a routerLink="../catalogo-productos">Ir al catálogo <i class="fas fa-arrow-right"></i></a>
+      </footer>
+    </article>
+  </section>
+
+  <section class="panel">
+    <div class="panel-head">
+      <div>
+        <h2>Últimos movimientos</h2>
+        <p>Entradas, salidas y préstamos de esta empresa</p>
+      </div>
+      <a routerLink="../historial-salidas">Historial <i class="fas fa-arrow-right"></i></a>
     </div>
-  </div>
+    <ul class="moves" *ngIf="moves.length; else noMoves">
+      <li *ngFor="let move of moves">
+        <div class="move-main">
+          <span class="ico" [class.ico-ok]="move.tone === 'in'" [class.ico-warn]="move.tone === 'out'" [class.ico-muted]="move.tone === 'neutral'">
+            <i class="fas" [class.fa-arrow-down]="move.kind === 'entrada'" [class.fa-arrow-up]="move.kind === 'salida'"></i>
+          </span>
+          <div>
+            <strong>{{ move.title }}</strong>
+            <small>{{ move.detail }}</small>
+          </div>
+        </div>
+        <b [class.qty-in]="move.tone === 'in'" [class.qty-out]="move.tone === 'out'">{{ move.qtyLabel }}</b>
+      </li>
+    </ul>
+    <ng-template #noMoves>
+      <p class="empty">Todavía no hay entradas ni salidas registradas.</p>
+    </ng-template>
+  </section>
 </div>

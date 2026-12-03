@@ -1,10 +1,12 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { RouterModule, Router, ActivatedRoute } from '@angular/router';
 import { trigger, state, style, transition, animate } from '@angular/animations';
 import { InventoryAlertService } from '../../../services/inventory-alert.service';
 import { AuthService } from '../../../core/services/auth.service';
-import { catchError, of } from 'rxjs';
+import { BusinessService } from '../../../services/business.service';
+import { TalentoHumanoThemeService, ThTheme } from '../../dashboard/usuario/talento-humano/services/talento-humano-theme.service';
+import { catchError, of, Subscription } from 'rxjs';
 
 @Component({
   selector: 'app-inventario-layout',
@@ -25,12 +27,16 @@ import { catchError, of } from 'rxjs';
     ])
   ]
 })
-export class InventarioLayoutComponent implements OnInit {
+export class InventarioLayoutComponent implements OnInit, OnDestroy {
   ruc: string = '';
   collapsed: boolean = false;
-  companyName: string = 'Mi Empresa';
+  companyName: string = '';
+  companyLogoUrl: string | null = null;
+  companyInitials = '';
   isConsulta = false;
   canWrite = true;
+  theme: ThTheme = 'light';
+  private themeSub?: Subscription;
 
   /** Rutas de menú que implican escritura (ocultas para Usuario consulta) */
   private readonly writeRoutes = new Set([
@@ -128,7 +134,9 @@ export class InventarioLayoutComponent implements OnInit {
     private router: Router,
     private route: ActivatedRoute,
     private alertService: InventoryAlertService,
-    private authService: AuthService
+    private authService: AuthService,
+    private businessService: BusinessService,
+    private themeService: TalentoHumanoThemeService
   ) {}
 
   ngOnInit(): void {
@@ -136,7 +144,53 @@ export class InventarioLayoutComponent implements OnInit {
     this.isConsulta = this.authService.isConsultaUser();
     this.menuSections = this.buildMenuSections();
     this.ruc = this.route.snapshot.params['ruc'] || '';
+    this.theme = this.themeService.current;
+    this.themeSub = this.themeService.theme$.subscribe(theme => this.theme = theme);
+    this.loadCompany();
     this.loadAlertBadges();
+  }
+
+  ngOnDestroy(): void {
+    this.themeSub?.unsubscribe();
+  }
+
+  setTheme(theme: ThTheme): void {
+    this.themeService.set(theme);
+  }
+
+  private loadCompany(): void {
+    if (!this.ruc) return;
+    this.businessService.getByRuc(this.ruc).subscribe({
+      next: (b) => {
+        this.companyName = (b?.name || '').trim();
+        this.companyInitials = this.initialsOf(this.companyName);
+        this.companyLogoUrl = this.resolveLogo(b?.logo || '');
+      },
+      error: () => {
+        this.companyName = '';
+        this.companyInitials = '';
+        this.companyLogoUrl = null;
+      }
+    });
+  }
+
+  private initialsOf(name: string): string {
+    const parts = name.split(/\s+/).filter(Boolean).slice(0, 2);
+    return parts.map(p => p.charAt(0).toUpperCase()).join('');
+  }
+
+  private resolveLogo(raw: string): string | null {
+    const value = (raw || '').trim();
+    if (!value) return null;
+    if (/^https?:\/\//i.test(value)) return value;
+    if (value.startsWith('/api/')) return value;
+    if (value.startsWith('logos/')) return `/api/files/${value}`;
+    if (value.startsWith('uploads/')) return `/api/files/${value.replace(/^uploads\//, '')}`;
+    return `/api/files/logos/${value}`;
+  }
+
+  onLogoError(): void {
+    this.companyLogoUrl = null;
   }
 
   private buildMenuSections(): typeof this.allMenuSections {

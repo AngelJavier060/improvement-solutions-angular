@@ -120,14 +120,22 @@ $acta-navy: #1b365d;
 .acta-title {
   width: 75%;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 2px;
   background: $acta-navy;
   color: #fff;
   font-size: 1.15rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.08em;
+}
+
+.acta-doc-number {
+  font-size: 0.85rem;
+  letter-spacing: 0.04em;
+  font-weight: 700;
 }
 
 .acta-admin {
@@ -344,21 +352,41 @@ $acta-navy: #1b365d;
 
 .acta-signs-row {
   display: flex;
-  min-height: 110px;
+  min-height: 128px;
 }
 
 .acta-sign {
   width: 50%;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
+  justify-content: flex-start;
   align-items: center;
-  padding: 12px;
+  padding: 8px 10px 10px;
   position: relative;
 
   &:first-child {
     border-right: 1px solid $acta-navy;
   }
+}
+
+.acta-sign-role {
+  font-weight: 700;
+  font-size: 0.78rem;
+  text-align: center;
+  letter-spacing: 0.04em;
+}
+
+.acta-sign-space {
+  flex: 1;
+  min-height: 42px;
+  width: 100%;
+}
+
+.acta-sign-name {
+  font-weight: 700;
+  font-size: 0.75rem;
+  text-align: center;
+  line-height: 1.25;
 }
 
 .acta-sign-img {
@@ -405,17 +433,18 @@ $acta-navy: #1b365d;
   position: fixed;
   inset: 0;
   z-index: 2000;
-  background: rgba(15, 23, 42, 0.72);
+  background: rgba(15, 23, 42, 0.78);
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1rem;
+  padding: 10px;
 }
 
 .signed-viewer__panel {
-  width: min(960px, 100%);
-  height: min(90vh, 900px);
-  background: #fff;
+  width: min(96vw, 1100px);
+  height: calc(100vh - 16px);
+  max-height: calc(100vh - 16px);
+  background: #111827;
   border-radius: 10px;
   display: flex;
   flex-direction: column;
@@ -448,10 +477,32 @@ $acta-navy: #1b365d;
 .signed-viewer__body {
   flex: 1;
   min-height: 0;
-  background: #e2e8f0;
-  display: flex;
-  align-items: stretch;
-  justify-content: center;
+  background: #1f2937;
+  display: block;
+  overflow: auto;
+  padding: 16px 18px 28px;
+}
+
+.acta-sheet {
+  width: min(100%, 1040px);
+  margin: 0 auto;
+}
+
+.acta-sheet-page {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #fff;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+.acta-print-frame {
+  position: absolute;
+  width: 0;
+  height: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .signed-viewer__frame {

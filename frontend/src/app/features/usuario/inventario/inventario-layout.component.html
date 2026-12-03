@@ -1,11 +1,12 @@
-<div class="inventory-container" [class.sidebar-collapsed]="collapsed">
+<div class="inventory-container" [class.sidebar-collapsed]="collapsed" [class.th-theme-dark]="theme === 'dark'" [class.th-theme-panel]="theme === 'panel'">
   <!-- Sidebar -->
   <aside class="inventory-sidebar" [class.collapsed]="collapsed">
     <!-- Header del sidebar -->
     <div class="sidebar-header">
       <div class="company-logo">
         <div class="logo-circle">
-          <i class="fas fa-warehouse"></i>
+          <img *ngIf="companyLogoUrl" [src]="companyLogoUrl" [alt]="companyName" (error)="onLogoError()">
+          <span *ngIf="!companyLogoUrl">{{ companyInitials }}</span>
         </div>
       </div>
       <div class="company-info" *ngIf="!collapsed">
@@ -81,6 +82,21 @@
         </ng-container>
       </ul>
     </nav>
+
+    <div class="sidebar-theme">
+      <button type="button" class="th-theme-toggle" [class.active]="theme === 'light'" (click)="setTheme('light')" title="Modo claro">
+        <i class="fas fa-sun"></i>
+        <span class="nav-label" *ngIf="!collapsed">Claro</span>
+      </button>
+      <button type="button" class="th-theme-toggle" [class.active]="theme === 'dark'" (click)="setTheme('dark')" title="Modo oscuro">
+        <i class="fas fa-moon"></i>
+        <span class="nav-label" *ngIf="!collapsed">Oscuro</span>
+      </button>
+      <button type="button" class="th-theme-toggle" [class.active]="theme === 'panel'" (click)="setTheme('panel')" title="Diseño panel">
+        <i class="fas fa-columns"></i>
+        <span class="nav-label" *ngIf="!collapsed">Panel</span>
+      </button>
+    </div>
 
     <!-- Footer del sidebar con botón de regresar -->
     <div class="sidebar-footer">

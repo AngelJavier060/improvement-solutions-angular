@@ -115,6 +115,25 @@ public class InventoryOutputController {
     }
 
     /**
+     * Corrige una salida en BORRADOR (trabajador, productos, cantidades). No mueve stock.
+     * PUT /api/inventory/{ruc}/outputs/{outputId}
+     */
+    @PutMapping("/{outputId}")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER')")
+    public ResponseEntity<Map<String, Object>> updateDraft(
+        @PathVariable String ruc,
+        @PathVariable Long outputId,
+        @RequestBody InventoryOutput output
+    ) {
+        InventoryOutput updated = outputService.updateDraft(ruc, outputId, output);
+        return ResponseEntity.ok(Map.of(
+            "id", updated.getId(),
+            "outputNumber", updated.getOutputNumber(),
+            "status", updated.getStatus() != null ? updated.getStatus().name() : null
+        ));
+    }
+
+    /**
      * Actualizar documento (PDF/imagen) asociado a la salida
      * PATCH /api/inventory/{ruc}/outputs/{outputId}/document
      */
@@ -205,8 +224,14 @@ public class InventoryOutputController {
 
     private List<Map<String, Object>> toDtoList(List<InventoryOutput> outputs) {
         List<Map<String, Object>> dto = new ArrayList<>();
+        if (outputs == null) return dto;
         for (InventoryOutput o : outputs) {
-            dto.add(toDto(o));
+            if (o == null) continue;
+            try {
+                dto.add(toDto(o));
+            } catch (Exception ignored) {
+                // Se omite la salida que no se puede leer y se siguen las demás.
+            }
         }
         return dto;
     }
@@ -232,31 +257,53 @@ public class InventoryOutputController {
         m.put("updatedAt", o.getUpdatedAt());
 
         List<Map<String, Object>> details = new ArrayList<>();
-        if (o.getDetails() != null) {
-            for (InventoryOutputDetail d : o.getDetails()) {
-                Map<String, Object> dm = new LinkedHashMap<>();
-                dm.put("id", d.getId());
-                Long variantId = d.getVariant() != null ? d.getVariant().getId() : null;
-                dm.put("variantId", variantId);
-                dm.put("variantCode", d.getVariant() != null ? d.getVariant().getCode() : null);
-                String productName = null;
-                try {
-                    if (d.getVariant() != null && d.getVariant().getProduct() != null) {
-                        productName = d.getVariant().getProduct().getName();
-                    }
-                } catch (Exception ignored) {}
-                dm.put("productName", productName);
-                dm.put("quantity", d.getQuantity());
-                dm.put("unitCost", d.getUnitCost());
-                dm.put("totalCost", d.getTotalCost());
-                dm.put("lotNumber", d.getLotNumber());
-                dm.put("warehouseLocation", d.getWarehouseLocation());
-                dm.put("itemCondition", d.getItemCondition());
-                dm.put("notes", d.getNotes());
-                details.add(dm);
+        try {
+            if (o.getDetails() != null) {
+                for (InventoryOutputDetail d : o.getDetails()) {
+                    if (d == null) continue;
+                    details.add(toDetailDto(d));
+                }
             }
+        } catch (Exception ignored) {
+            // Una línea dañada no debe tumbar el listado ni el PDF de la empresa.
         }
         m.put("details", details);
         return m;
+    }
+
+    private Map<String, Object> toDetailDto(InventoryOutputDetail d) {
+        Map<String, Object> dm = new LinkedHashMap<>();
+        dm.put("id", d.getId());
+        Long variantId = null;
+        String variantCode = null;
+        String productName = null;
+        String productImage = null;
+        try {
+            if (d.getVariant() != null) {
+                variantId = d.getVariant().getId();
+                variantCode = d.getVariant().getCode();
+                productImage = d.getVariant().getImage();
+                if (d.getVariant().getProduct() != null) {
+                    productName = d.getVariant().getProduct().getName();
+                    if (productImage == null || productImage.isBlank()) {
+                        productImage = d.getVariant().getProduct().getImage();
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
+        dm.put("variantId", variantId);
+        dm.put("variantCode", variantCode);
+        dm.put("productName", productName);
+        dm.put("productImage", productImage);
+        dm.put("quantity", d.getQuantity());
+        dm.put("unitCost", d.getUnitCost());
+        dm.put("totalCost", d.getTotalCost());
+        dm.put("lotNumber", d.getLotNumber());
+        dm.put("warehouseLocation", d.getWarehouseLocation());
+        dm.put("itemCondition", d.getItemCondition());
+        dm.put("notes", d.getNotes());
+        dm.put("issuedSize", d.getIssuedSize());
+        dm.put("departmentId", d.getDepartmentId());
+        return dm;
     }
 }

@@ -86,6 +86,58 @@ public class InventoryOutputService {
         
         return saved;
     }
+
+    /**
+     * Corrige una salida que sigue en BORRADOR. No mueve stock.
+     * El número de documento no cambia.
+     */
+    @Transactional
+    public InventoryOutput updateDraft(String ruc, Long outputId, InventoryOutput incoming) {
+        Business business = authService.requireBusinessForRucAndCurrentUser(ruc);
+        InventoryOutput output = outputRepository.findById(outputId)
+            .orElseThrow(() -> new IllegalArgumentException("Salida de inventario no encontrada"));
+        if (output.getBusiness() == null || !output.getBusiness().getId().equals(business.getId())) {
+            throw new AccessDeniedException("La salida no pertenece a la empresa seleccionada");
+        }
+        if (output.getStatus() != OutputStatus.BORRADOR) {
+            throw new IllegalArgumentException("Solo se puede corregir una entrega que aún no está validada");
+        }
+        if (incoming.getOutputDate() != null) output.setOutputDate(incoming.getOutputDate());
+        output.setEmployeeId(incoming.getEmployeeId());
+        output.setArea(incoming.getArea());
+        output.setProject(incoming.getProject());
+        output.setReturnDate(incoming.getReturnDate());
+        output.setAuthorizedBy(incoming.getAuthorizedBy());
+        output.setNotes(incoming.getNotes());
+        if (incoming.getOutputType() != null && !incoming.getOutputType().isBlank()) {
+            output.setOutputType(normalizeOutputTypeForPersistence(incoming.getOutputType()));
+        }
+        output.getDetails().clear();
+        if (incoming.getDetails() != null) {
+            for (InventoryOutputDetail d : incoming.getDetails()) {
+                d.setId(null);
+                d.setOutput(output);
+                Long vId = (d.getVariant() != null) ? d.getVariant().getId() : null;
+                if (vId == null) {
+                    throw new IllegalArgumentException("Detalle de salida sin variante");
+                }
+                InventoryVariant vRef = variantRepository.getReferenceById(vId);
+                if (vRef.getProduct() == null || vRef.getProduct().getBusiness() == null
+                    || !vRef.getProduct().getBusiness().getId().equals(business.getId())) {
+                    throw new IllegalArgumentException("La variante no pertenece a la empresa");
+                }
+                d.setVariant(vRef);
+                if (d.getTotalCost() == null && d.getQuantity() != null && d.getUnitCost() != null) {
+                    d.setTotalCost(d.getQuantity().multiply(d.getUnitCost()));
+                }
+                output.getDetails().add(d);
+            }
+        }
+        if (output.getDetails().isEmpty()) {
+            throw new IllegalArgumentException("La entrega debe tener al menos un producto");
+        }
+        return outputRepository.save(output);
+    }
     
     private String ensureUniqueOutputNumber(Long businessId, String preferred) {
         String base = preferred != null ? preferred.trim() : "";
@@ -226,16 +278,19 @@ public class InventoryOutputService {
     public List<InventoryOutput> list(String ruc) {
         Business business = authService.requireBusinessForRucAndCurrentUser(ruc);
         List<InventoryOutput> list = outputRepository.findByBusinessIdOrderByOutputDateDesc(business.getId());
-        list.forEach(o -> o.getDetails().size());
+        hydrateForRead(list);
         return list;
     }
     
     /**
      * Buscar por rango de fechas
      */
+    @Transactional(readOnly = true)
     public List<InventoryOutput> findByDateRange(String ruc, LocalDate startDate, LocalDate endDate) {
         Business business = authService.requireBusinessForRucAndCurrentUser(ruc);
-        return outputRepository.findByBusinessAndDateRange(business.getId(), startDate, endDate);
+        List<InventoryOutput> list = outputRepository.findByBusinessAndDateRange(business.getId(), startDate, endDate);
+        hydrateForRead(list);
+        return list;
     }
     
     /**
@@ -246,7 +301,7 @@ public class InventoryOutputService {
         Business business = authService.requireBusinessForRucAndCurrentUser(ruc);
         String type = normalizeOutputTypeForPersistence(outputType);
         List<InventoryOutput> list = outputRepository.findByBusinessIdAndOutputTypeOrderByOutputDateDesc(business.getId(), type);
-        list.forEach(o -> o.getDetails().size());
+        hydrateForRead(list);
         return list;
     }
 
@@ -319,6 +374,23 @@ public class InventoryOutputService {
         };
     }
 
+    /** Carga detalles, variante y producto mientras la sesión sigue abierta. */
+    private void hydrateForRead(List<InventoryOutput> list) {
+        if (list == null) return;
+        for (InventoryOutput output : list) {
+            if (output == null || output.getDetails() == null) continue;
+            for (InventoryOutputDetail detail : output.getDetails()) {
+                if (detail == null || detail.getVariant() == null) continue;
+                detail.getVariant().getCode();
+                detail.getVariant().getImage();
+                if (detail.getVariant().getProduct() != null) {
+                    detail.getVariant().getProduct().getName();
+                    detail.getVariant().getProduct().getImage();
+                }
+            }
+        }
+    }
+
     /**
      * Buscar por trabajador
      */
@@ -326,7 +398,7 @@ public class InventoryOutputService {
     public List<InventoryOutput> findByEmployee(String ruc, Long employeeId) {
         Business business = authService.requireBusinessForRucAndCurrentUser(ruc);
         List<InventoryOutput> list = outputRepository.findByBusinessIdAndEmployeeIdOrderByOutputDateDesc(business.getId(), employeeId);
-        list.forEach(o -> o.getDetails().size());
+        hydrateForRead(list);
         return list;
     }
     

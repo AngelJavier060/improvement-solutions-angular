@@ -130,6 +130,11 @@ export class InventoryOutputService {
     });
   }
 
+  /** Corrige una salida en BORRADOR. No cambia el número ni mueve stock. */
+  updateDraft(ruc: string, outputId: number, output: InventoryOutput): Observable<any> {
+    return this.http.put<any>(`/api/inventory/${ruc}/outputs/${outputId}`, this.toPayload(output));
+  }
+
   /** Anula salida en BORRADOR (no afecta stock) */
   cancel(ruc: string, outputId: number): Observable<any> {
     return this.http.patch<any>(`/api/inventory/${ruc}/outputs/${outputId}/cancel`, {});
@@ -176,7 +181,7 @@ export class InventoryOutputService {
           warehouseLocation: d?.warehouseLocation,
           itemCondition: d?.itemCondition,
           notes: d?.notes,
-          issuedSize: d?.issuedSize,
+          issuedSize: d?.issuedSize || d?.issued_size,
           departmentId: d?.departmentId,
           salePrice: d?.salePrice,
           discountAmount: d?.discountAmount,

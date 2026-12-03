@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { Component, ElementRef, NgZone, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -31,6 +31,7 @@ import { catchError, map } from 'rxjs/operators';
   styleUrls: ['./nueva-salida.component.scss']
 })
 export class NuevaSalidaComponent implements OnInit, OnDestroy {
+  @ViewChild('actaSheet') actaSheet?: ElementRef<HTMLElement>;
   ruc: string = '';
   outputForm: FormGroup;
   loading = false;
@@ -94,7 +95,18 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
   /** Color corporativo del Acta de Entrega */
   private readonly actaNavy = '#1b365d';
   // PDFs generados en la sesión (pendientes de validación y firma)
-  generatedDocs: { id: number; name: string; url: string; employeeName: string; cedula: string; description: string }[] = [];
+  private outputsById = new Map<number, InventoryOutput>();
+  generatedDocs: {
+    id: number;
+    name: string;
+    url: string;
+    generatedUrl: string;
+    validatedUrl: string;
+    validated: boolean;
+    employeeName: string;
+    cedula: string;
+    description: string;
+  }[] = [];
   // Archivos seleccionados por fila (Subir PDF Validado)
   pendingRowFiles: { [id: number]: File | null } = {};
   pendingRowFileNames: { [id: number]: string } = {};
@@ -111,8 +123,15 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
 
   // Estado del flujo
   createdOutputId: number | null = null;
+  /** Borrador abierto para corregir trabajador o EPP. Se cierra al validar. */
+  editingDraftId: number | null = null;
   pdfGenerated: boolean = false;
   documentUploaded: boolean = false;
+  actaPreviewOpen = false;
+  actaPreviewUrl: SafeResourceUrl | null = null;
+  actaPreviewName = '';
+  actaPreviewAllowDownload = false;
+  private actaPreviewRaw = '';
 
   constructor(
     private route: ActivatedRoute,
@@ -130,7 +149,8 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
     private attrService: InventoryVariantAttributeService,
     private cambioEppSolicitudService: CambioEppSolicitudService,
     private cambioEppPdfService: CambioEppPdfService,
-    private sanitizer: DomSanitizer
+    private sanitizer: DomSanitizer,
+    private zone: NgZone
   ) {
     const today = new Date().toISOString().split('T')[0];
     this.outputForm = this.fb.group({
@@ -201,13 +221,20 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
           next: () => {
             this.outputService.confirm(this.ruc, id).subscribe({
               next: () => {
-                // Remover de la lista de Documentos Generados
-                this.generatedDocs = this.generatedDocs.filter(d => d.id !== id);
+                const validatedUrl = URL.createObjectURL(file);
+                this.generatedDocs = this.generatedDocs.map(d => d.id === id ? {
+                  ...d,
+                  validated: true,
+                  validatedUrl,
+                  url: validatedUrl,
+                  name: file.name || d.name,
+                  description: 'Documento validado'
+                } : d);
                 delete this.pendingRowFiles[id];
                 delete this.pendingRowFileNames[id];
                 delete this.pendingRowFileSizes[id];
                 this.loading = false;
-                this.successMessage = 'PDF validado subido y salida confirmada. Se guardó en Historial de Salidas.';
+                this.successMessage = 'PDF validado subido. Use el ojo para verlo, imprimirlo o descargar el documento firmado.';
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               },
               error: (err) => {
@@ -229,12 +256,25 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
     });
   }
 
-  // Generar PDF Acta de Entrega EPP (diseño corporativo)
-  async generatePdf(): Promise<void> {
+  // Generar PDF Acta de Entrega EPP (diseño corporativo).
+  // fromOutput: rearmar un acta ya guardada (la fila no tiene el archivo en memoria).
+  async generatePdf(fromOutput?: InventoryOutput, mode: 'open' | 'download' = 'open'): Promise<void> {
     try {
-      const type = this.outputForm.get('outputType')?.value;
-      if (type === 'EPP_TRABAJADOR' && !this.createdOutputId) {
-        this.errorMessage = 'Primero debe crear la salida en BORRADOR antes de generar el PDF.';
+      const actaLines = fromOutput
+        ? (fromOutput.details || []).map(d => ({
+            ...d,
+            productName: d.productName || d.variantCode || '—',
+            issuedSize: d.issuedSize || '—',
+            generalSpecs: d.generalSpecs || '',
+            supplierName: d.supplierName || '—',
+            brand: d.brand || 'NA',
+            minUseTime: d.minUseTime || '1 AÑO'
+          }))
+        : this.details;
+      if (!actaLines.length) {
+        this.errorMessage = fromOutput
+          ? 'Esta salida no tiene productos para rearmar el PDF.'
+          : 'Agregue al menos un producto para generar el PDF.';
         window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
       }
@@ -247,45 +287,58 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
         pdfMake.vfs = vfs;
       }
 
-      const v = this.outputForm.value as any;
+      const storedEmp = fromOutput
+        ? this.employees.find(e => Number(e.id) === Number(fromOutput.employeeId))
+        : null;
+      const v = fromOutput
+        ? {
+            outputNumber: fromOutput.outputNumber,
+            outputDate: fromOutput.outputDate,
+            authorizedBy: fromOutput.authorizedBy,
+            notes: fromOutput.notes,
+            area: fromOutput.area
+          }
+        : this.outputForm.value as any;
       const navy = this.actaNavy;
       const delivered = v?.authorizedBy || this.deliveredBy || this.businessName || '—';
-      const employeeName = this.getEmployeeFullName() || '—';
-      const cedula = this.getSelectedEmployee()?.cedula || '—';
-      const cargo = this.getSelectedEmployee()?.positionName || '—';
-      const departamento = this.getSelectedEmployee()?.departmentName || (this.outputForm?.value?.area || '—');
+      const employeeName = fromOutput
+        ? (`${storedEmp?.nombres || ''} ${storedEmp?.apellidos || ''}`.trim() || storedEmp?.name || this.generatedDocs.find(g => g.id === fromOutput.id)?.employeeName || '—')
+        : (this.getEmployeeFullName() || '—');
+      const cedula = fromOutput
+        ? (storedEmp?.cedula || this.generatedDocs.find(g => g.id === fromOutput.id)?.cedula || '—')
+        : (this.getSelectedEmployee()?.cedula || '—');
+      const cargo = (fromOutput ? storedEmp : this.getSelectedEmployee())?.positionName || '—';
+      const departamento = (fromOutput ? storedEmp?.departmentName : this.getSelectedEmployee()?.departmentName)
+        || v?.area || '—';
       const fechaEntrega = this.formatActaDate(v.outputDate);
       const companyName = (this.businessName || delivered || 'la empresa').toString().trim();
       const companyLegal = companyName.toLowerCase().startsWith('la empresa')
         ? companyName
         : `la empresa ${companyName}`;
-      const entregaLabel = `Representante de\n${companyName}`;
-
-      await this.refreshEmployeePhotoDataUrl();
+      const actaPhoto = fromOutput
+        ? await this.photoDataUrlFor(storedEmp)
+        : (await this.refreshEmployeePhotoDataUrl(), this.employeePhotoDataUrl);
+      const actaSign = fromOutput ? '' : this.signatureDataUrl;
+      const actaNotes = String(v?.notes || '').replace(/\[[^\]]+\]/g, ' ').replace(/\s+/g, ' ').trim();
 
       const adminLabel = (t: string) => ({
         text: t,
         bold: true,
         fillColor: '#f3f4f6',
-        fontSize: 7,
-        margin: [4, 5]
+        fontSize: 8,
+        margin: [3, 2]
       });
       const adminValue = (t: string, bold = false) => ({
         text: t || '—',
         bold,
         fontSize: 8,
-        margin: [4, 5]
+        margin: [3, 2]
       });
 
       // Precargar imágenes de productos para observaciones
       const detailImages: string[] = [];
-      for (const d of this.details) {
-        const path = d.productImage || '';
-        if (!path) { detailImages.push(''); continue; }
-        const url = path.startsWith('http') || path.startsWith('/api/')
-          ? path
-          : this.fileService.getFileUrl(path.replace(/^\/+/, ''));
-        detailImages.push(await this.toDataUrlWithAuth(url));
+      for (const d of actaLines) {
+        detailImages.push(await this.linePhotoDataUrl(d));
       }
 
       const borderLayout = {
@@ -307,17 +360,17 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
         color: '#ffffff',
         fillColor: navy,
         alignment: 'center',
-        fontSize: 7,
-        margin: [2, 4, 2, 4]
+        fontSize: 8,
+        margin: [1, 2, 1, 2]
       });
       const bodyCell = (text: string, align: 'left' | 'center' = 'center') => ({
         text: text || '—',
         alignment: align,
-        fontSize: 7,
-        margin: [2, 3, 2, 3]
+        fontSize: 8,
+        margin: [1, 1, 1, 1]
       });
 
-      const eppRows = this.details.map((d, i) => {
+      const eppRows = actaLines.map((d, i) => {
         let specs = (d.generalSpecs || '').trim();
         if (d.techSheetPdf) {
           specs = specs
@@ -342,49 +395,47 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
         ]);
       }
 
-      // Observaciones: hasta 6 fotos por fila, mismo tamaño (soporta ~10+ EPP)
+      // Observaciones: columnas iguales en todo el ancho, marco cerrado y foto centrada.
       const OBS_PER_ROW = 6;
-      const OBS_IMG = 78;
-      const obsCells: any[] = this.details.map((d, i) => {
-        const label = String(d.productName || d.variantCode || `Item ${i + 1}`).slice(0, 22);
+      const OBS_IMG = 96;
+      const frameLayout = {
+        hLineWidth: () => 0.9,
+        vLineWidth: () => 0.9,
+        hLineColor: () => '#64748b',
+        vLineColor: () => '#64748b',
+        paddingLeft: () => 3,
+        paddingRight: () => 3,
+        paddingTop: () => 3,
+        paddingBottom: () => 3
+      };
+      const obsCells: any[] = actaLines.map((d, i) => {
+        const label = String(d.productName || d.variantCode || `Item ${i + 1}`);
         const img = detailImages[i];
-        const stack: any[] = [
-          { text: label, bold: true, fontSize: 6, alignment: 'center', margin: [0, 0, 0, 3], color: navy }
-        ];
-        if (img) {
-          stack.push({ image: img, fit: [OBS_IMG, OBS_IMG], alignment: 'center' });
-        } else {
-          stack.push({
-            table: {
-              widths: [OBS_IMG],
-              heights: [OBS_IMG],
-              body: [[{ text: 'Sin foto', fontSize: 6, color: '#9ca3af', alignment: 'center', margin: [0, 30, 0, 0] }]]
-            },
-            layout: {
-              hLineWidth: () => 0.5,
-              vLineWidth: () => 0.5,
-              hLineColor: () => '#d1d5db',
-              vLineColor: () => '#d1d5db'
-            },
-            alignment: 'center'
-          });
-        }
-        return { width: '*', stack, margin: [2, 2, 2, 4] };
+        const inner = img
+          ? { image: img, fit: [OBS_IMG - 6, OBS_IMG - 6], alignment: 'center' }
+          : { text: 'Sin foto', fontSize: 8, color: '#94a3b8', alignment: 'center', margin: [0, 28, 0, 28] };
+        return {
+          width: '*',
+          stack: [
+            { text: label, bold: true, fontSize: 8, alignment: 'center', margin: [4, 0, 4, 4], color: navy },
+            {
+              table: { widths: [OBS_IMG], body: [[inner]] },
+              layout: frameLayout,
+              alignment: 'center'
+            }
+          ]
+        };
       });
 
       const obsRows: any[] = [];
       for (let i = 0; i < obsCells.length; i += OBS_PER_ROW) {
-        const chunk = obsCells.slice(i, i + OBS_PER_ROW);
-        while (chunk.length < OBS_PER_ROW && obsCells.length > 0) {
-          chunk.push({ width: '*', text: '' });
-        }
-        obsRows.push({ columns: chunk, columnGap: 6, margin: [0, 0, 0, 4] });
+        obsRows.push({ columns: obsCells.slice(i, i + OBS_PER_ROW), columnGap: 10, margin: [0, 2, 0, 2] });
       }
 
       const docDefinition: any = {
-        pageSize: 'LETTER',
-        pageMargins: [28, 28, 28, 28],
-        defaultStyle: { fontSize: 9, color: navy },
+        pageSize: 'A4',
+        pageMargins: [28, 22, 28, 20],
+        defaultStyle: { fontSize: 10, color: navy },
         content: [
           // Header
           {
@@ -393,21 +444,20 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
               heights: [52],
               body: [[
                 this.businessLogoDataUrl
-                  ? { image: this.businessLogoDataUrl, fit: [90, 42], alignment: 'center', margin: [4, 6] }
-                  : { text: (this.businessName || 'Sii').slice(0, 12), alignment: 'center', bold: true, fontSize: 18, margin: [4, 12] },
+                  ? { image: this.businessLogoDataUrl, fit: [96, 40], alignment: 'center', margin: [4, 6] }
+                  : { text: (this.businessName || 'Sii').slice(0, 12), alignment: 'center', bold: true, fontSize: 16, margin: [4, 14] },
                 {
-                  text: 'ACTA DE ENTREGA',
-                  alignment: 'center',
-                  bold: true,
-                  color: '#ffffff',
+                  stack: [
+                    { text: 'ACTA DE ENTREGA', alignment: 'center', bold: true, color: '#ffffff', fontSize: 16, margin: [0, 0, 0, 2] },
+                    { text: String(v.outputNumber || '—'), alignment: 'center', bold: true, color: '#ffffff', fontSize: 11 }
+                  ],
                   fillColor: navy,
-                  fontSize: 16,
-                  margin: [0, 16]
+                  margin: [0, 8, 0, 6]
                 }
               ]]
             },
             layout: borderLayout,
-            margin: [0, 0, 0, 10]
+            margin: [0, 0, 0, 8]
           },
 
           // Datos administrativos + foto (filas alineadas)
@@ -415,10 +465,10 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
             table: {
               widths: ['22%', '78%'],
               body: [[
-                this.employeePhotoDataUrl
+                actaPhoto
                   ? {
-                      image: this.employeePhotoDataUrl,
-                      fit: [100, 125],
+                      image: actaPhoto,
+                      fit: [72, 86],
                       alignment: 'center',
                       margin: [4, 6]
                     }
@@ -428,7 +478,7 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
                       bold: true,
                       color: '#9ca3af',
                       fontSize: 14,
-                      margin: [4, 48]
+                      margin: [4, 28]
                     },
                 {
                   table: {
@@ -446,7 +496,7 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
               ]]
             },
             layout: borderLayout,
-            margin: [0, 0, 0, 10]
+            margin: [0, 0, 0, 8]
           },
 
           // Tabla principal
@@ -469,7 +519,7 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
               ]
             },
             layout: thinBorder,
-            margin: [0, 0, 0, 10]
+            margin: [0, 0, 0, 8]
           },
 
           // Observaciones / referencias visuales (grid 6 por fila)
@@ -478,16 +528,16 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
               widths: ['*'],
               body: [[{
                 stack: [
-                  { text: 'OBSERVACIONES:', bold: true, fontSize: 10, margin: [0, 0, 0, 8] },
+                  { text: 'OBSERVACIONES:', bold: true, fontSize: 9, margin: [0, 0, 0, 3] },
                   ...(obsRows.length
                     ? obsRows
-                    : [{ text: this.outputForm.value.notes || 'Sin observaciones adicionales.', fontSize: 8, color: '#4b5563' }])
+                    : [{ text: actaNotes || 'Sin observaciones adicionales.', fontSize: 8, color: '#4b5563' }])
                 ],
-                margin: [8, 8, 8, 8]
+                margin: [6, 4, 6, 4]
               }]]
             },
             layout: borderLayout,
-            margin: [0, 0, 0, 10]
+            margin: [0, 0, 0, 8]
           },
 
           // Cláusula
@@ -510,57 +560,57 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
                         { text: 'Certifico', bold: true },
                         ` que los Equipos de Protección Personal (EPP) detallados en el presente documento me han sido entregados de forma gratuita, en cumplimiento del Decreto Ejecutivo N.º 255, para su adecuado uso, cuidado y custodia, con el propósito de cumplir con las tareas y funciones propias de mi cargo. Declaro que dichos equipos son de mi única y exclusiva responsabilidad.`
                       ],
-                      fontSize: 8.5,
+                      fontSize: 8,
                       alignment: 'justify',
-                      margin: [0, 0, 0, 7]
+                      margin: [0, 0, 0, 2]
                     },
                     {
                       text: [
                         { text: 'Asumo', bold: true },
                         ` las consecuencias económicas que se deriven de la pérdida, daño o deterioro de los EPP cuando estos ocurran por negligencia o incumplimiento de los instructivos establecidos. En tal caso, autorizo expresamente a ${companyLegal} a efectuar el descuento correspondiente al valor de reposición del EPP afectado, el cual podrá ser deducido de mis salarios, prestaciones sociales o cualquier otro valor que se me adeude.`
                       ],
-                      fontSize: 8.5,
+                      fontSize: 8,
                       alignment: 'justify',
-                      margin: [0, 0, 0, 7]
+                      margin: [0, 0, 0, 2]
                     },
                     {
                       text: [
                         { text: 'Declaro', bold: true },
                         ' haber recibido los Equipos de Protección Personal detallados en el presente documento y me comprometo a:'
                       ],
-                      fontSize: 8.5,
+                      fontSize: 8,
                       alignment: 'justify',
-                      margin: [0, 0, 0, 3]
+                      margin: [0, 0, 0, 1]
                     },
-                    { text: '• Utilizarlos de manera obligatoria durante el desarrollo de mis actividades laborales.', fontSize: 8.5, alignment: 'justify' },
-                    { text: '• Cuidarlos y mantenerlos en buen estado.', fontSize: 8.5, alignment: 'justify' },
-                    { text: '• No prestarlos, transferirlos ni modificarlos bajo ninguna circunstancia.', fontSize: 8.5, alignment: 'justify', margin: [0, 0, 0, 7] },
+                    { text: '• Utilizarlos de manera obligatoria durante el desarrollo de mis actividades laborales.', fontSize: 8, alignment: 'justify' },
+                    { text: '• Cuidarlos y mantenerlos en buen estado.', fontSize: 8, alignment: 'justify' },
+                    { text: '• No prestarlos, transferirlos ni modificarlos bajo ninguna circunstancia.', fontSize: 8, alignment: 'justify', margin: [0, 0, 0, 2] },
                     {
                       text: [
                         { text: 'Declaro', bold: true },
                         ' también conocer y aceptar que:'
                       ],
-                      fontSize: 8.5,
+                      fontSize: 8,
                       alignment: 'justify',
-                      margin: [0, 0, 0, 3]
+                      margin: [0, 0, 0, 1]
                     },
-                    { text: '• La vida útil de los EPP es de mínimo un (1) año a partir de la fecha de entrega, salvo condiciones especiales de uso.', fontSize: 8.5, alignment: 'justify' },
-                    { text: '• No se realizarán cambios de talla posteriores derivados de variaciones físicas del trabajador.', fontSize: 8.5, alignment: 'justify' },
-                    { text: '• En caso de pérdida o daño por negligencia, antes de cumplirse el periodo de vida útil establecido, deberé asumir el costo de reposición del equipo.', fontSize: 8.5, alignment: 'justify' }
+                    { text: '• La vida útil de los EPP es de mínimo un (1) año a partir de la fecha de entrega, salvo condiciones especiales de uso.', fontSize: 8, alignment: 'justify' },
+                    { text: '• No se realizarán cambios de talla posteriores derivados de variaciones físicas del trabajador.', fontSize: 8, alignment: 'justify' },
+                    { text: '• En caso de pérdida o daño por negligencia, antes de cumplirse el periodo de vida útil establecido, deberé asumir el costo de reposición del equipo.', fontSize: 8, alignment: 'justify' }
                   ],
-                  margin: [10, 10, 10, 10]
+                  margin: [6, 4, 6, 4]
                 }]
               ]
             },
             layout: borderLayout,
-            margin: [0, 0, 0, 10]
+            margin: [0, 0, 0, 8]
           },
 
-          // Firmas
+          // Firmas: título arriba, espacio para firmar, nombre abajo
           {
             table: {
               widths: ['50%', '50%'],
-              heights: [18, 70],
+              heights: [14, 128],
               body: [
                 [{
                   text: 'FIRMAS',
@@ -569,62 +619,197 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
                   fillColor: '#f3f4f6',
                   colSpan: 2,
                   fontSize: 9,
-                  margin: [4, 4]
+                  margin: [4, 3]
                 }, {}],
                 [
                   {
                     stack: [
-                      { text: ' ', margin: [0, 24] },
-                      { text: 'ENTREGA', alignment: 'center', bold: true, fontSize: 8 },
-                      { text: entregaLabel, alignment: 'center', bold: true, fontSize: 8 }
+                      { text: 'ENTREGA', alignment: 'center', bold: true, fontSize: 9, margin: [4, 4, 4, 0] },
+                      { text: ' ', margin: [0, 62, 0, 0] },
+                      { text: 'Representante de', alignment: 'center', bold: true, fontSize: 8, margin: [6, 0, 6, 0] },
+                      { text: companyName, alignment: 'center', bold: true, fontSize: 8, margin: [6, 1, 6, 4] }
                     ]
                   },
                   {
                     stack: [
-                      this.signatureDataUrl
-                        ? { image: this.signatureDataUrl, fit: [200, 45], alignment: 'center', margin: [0, 4, 0, 4] }
-                        : { text: ' ', margin: [0, 24] },
-                      { text: 'RECIBE', alignment: 'center', bold: true, fontSize: 8 },
-                      { text: employeeName, alignment: 'center', bold: true, fontSize: 8 }
+                      { text: 'RECIBE', alignment: 'center', bold: true, fontSize: 9, margin: [4, 4, 4, 0] },
+                      actaSign
+                        ? { image: actaSign, fit: [150, 28], alignment: 'center', margin: [0, 16, 0, 0] }
+                        : { text: ' ', margin: [0, 62, 0, 0] },
+                      { text: employeeName, alignment: 'center', bold: true, fontSize: 8, margin: [6, 8, 6, 4] }
                     ]
                   }
                 ]
               ]
             },
-            layout: borderLayout
+            layout: borderLayout,
+            unbreakable: true,
+            margin: [0, 0, 0, 0]
           }
         ]
       };
 
-      const fileName = `Acta-Entrega-EPP-${v.outputNumber}.pdf`;
+      const fileName = `Acta-Entrega-EPP-${v.outputNumber || 'salida'}.pdf`;
       const pdfDoc = pdfMake.createPdf(docDefinition);
-      try {
-        const outType = this.outputForm.get('outputType')?.value;
-        if (outType === 'EPP_TRABAJADOR' && this.createdOutputId) {
-          pdfDoc.getBlob((blob: Blob) => {
-            const url = URL.createObjectURL(blob);
-            const entry = {
-              id: this.createdOutputId as number,
-              name: fileName,
-              url,
-              employeeName,
-              cedula,
-              description: 'Falta culminar el proceso'
-            };
-            this.generatedDocs = [entry, ...this.generatedDocs.filter(d => d.id !== entry.id)];
-          });
-        }
-      } catch {}
-      try {
-        pdfDoc.open();
-      } catch {
-        pdfDoc.download(fileName);
-      }
+      pdfDoc.getBlob((blob: Blob) => {
+        this.zone.run(() => {
+          const url = URL.createObjectURL(blob);
+          const id = Number(fromOutput?.id || this.createdOutputId || -Date.now());
+          const prev = this.generatedDocs.find(d => d.id === id);
+          const entry = {
+            id,
+            name: fileName,
+            url,
+            generatedUrl: url,
+            validatedUrl: prev?.validatedUrl || '',
+            validated: !!prev?.validated,
+            employeeName,
+            cedula,
+            description: prev?.validated ? 'Documento validado' : 'Listo para descargar'
+          };
+          this.generatedDocs = prev
+            ? this.generatedDocs.map(d => d.id === id ? { ...d, ...entry, validated: d.validated, validatedUrl: d.validatedUrl, description: d.validated ? d.description : entry.description } : d)
+            : [entry, ...this.generatedDocs.filter(d => d.id !== id && !(id > 0 && d.id < 0))];
+          if (mode === 'download') {
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = fileName;
+            a.click();
+          } else {
+            this.openActaPreview(url, fileName, true);
+          }
+        });
+      });
       this.pdfGenerated = true;
     } catch (err) {
       this.errorMessage = 'Para generar PDF se requiere instalar pdfmake. Use: npm i pdfmake';
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
+  }
+
+  private openActaPreview(url: string, fileName: string, allowDownload = false): void {
+    this.closeActaPreview();
+    this.actaPreviewRaw = url;
+    this.actaPreviewName = fileName;
+    this.actaPreviewAllowDownload = allowDownload;
+    this.actaPreviewUrl = this.sanitizer.bypassSecurityTrustResourceUrl(url);
+    this.actaPreviewOpen = true;
+    setTimeout(() => this.paintActaSheet(url), 0);
+  }
+
+  /** Dibuja la hoja al ancho de la ventana. El visor del navegador la dejaba chica. */
+  private async paintActaSheet(url: string): Promise<void> {
+    const host = this.actaSheet?.nativeElement;
+    if (!host || !this.actaPreviewOpen) return;
+    host.innerHTML = '';
+    try {
+      const pdfjsLib: any = await import('pdfjs-dist/build/pdf');
+      const lib = pdfjsLib?.default || pdfjsLib;
+      lib.GlobalWorkerOptions.workerSrc = '/assets/pdf.worker.min.js';
+      const data = await (await fetch(url)).arrayBuffer();
+      const pdf = await lib.getDocument({ data }).promise;
+      const width = Math.max(host.clientWidth || 0, 860);
+      for (let i = 1; i <= pdf.numPages; i++) {
+        const page = await pdf.getPage(i);
+        const base = page.getViewport({ scale: 1 });
+        const viewport = page.getViewport({ scale: width / base.width });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.floor(viewport.width);
+        canvas.height = Math.floor(viewport.height);
+        canvas.className = 'acta-sheet-page';
+        host.appendChild(canvas);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) continue;
+        await page.render({ canvasContext: ctx, viewport }).promise;
+      }
+    } catch {
+      host.innerHTML = '';
+    }
+  }
+
+  closeActaPreview(): void {
+    const raw = this.actaPreviewRaw;
+    this.actaPreviewOpen = false;
+    this.actaPreviewUrl = null;
+    this.actaPreviewName = '';
+    this.actaPreviewAllowDownload = false;
+    this.actaPreviewRaw = '';
+    const stillListed = (this.generatedDocs || []).some((d: any) =>
+      d?.url === raw || d?.generatedUrl === raw || d?.validatedUrl === raw
+    );
+    if (raw && !stillListed) {
+      try { URL.revokeObjectURL(raw); } catch {}
+    }
+  }
+
+  downloadActaPreview(): void {
+    if (!this.actaPreviewRaw) return;
+    const a = document.createElement('a');
+    a.href = this.actaPreviewRaw;
+    a.download = this.actaPreviewName || 'acta-validada.pdf';
+    a.click();
+  }
+
+  viewGeneratedDoc(d: { id: number; generatedUrl?: string; name?: string }): void {
+    const output = this.outputsById.get(Number(d?.id));
+    if (output) {
+      this.generatePdf(output, 'open');
+      return;
+    }
+    const url = d?.generatedUrl || '';
+    if (!url) {
+      this.errorMessage = 'No se encontró la salida para volver a armar el PDF.';
+      return;
+    }
+    this.openActaPreview(url, d.name || 'acta.pdf', true);
+  }
+
+  downloadGeneratedDoc(d: { id: number; generatedUrl?: string; name?: string }): void {
+    const output = this.outputsById.get(Number(d?.id));
+    if (output) {
+      this.generatePdf(output, 'download');
+      return;
+    }
+    const url = d?.generatedUrl || '';
+    if (!url) {
+      this.errorMessage = 'No se encontró la salida para descargar el PDF.';
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = d.name || 'acta.pdf';
+    a.click();
+  }
+
+  viewValidatedDoc(d: { id: number; validatedUrl?: string; url?: string; name?: string }): void {
+    const local = this.pendingRowFiles[d.id];
+    if (local) {
+      this.openActaPreview(URL.createObjectURL(local), local.name || d.name || 'acta-validada.pdf', true);
+      return;
+    }
+    const remote = d.validatedUrl || d.url || '';
+    if (!remote) return;
+    if (remote.startsWith('blob:')) {
+      this.openActaPreview(remote, d.name || 'acta-validada.pdf', true);
+      return;
+    }
+    this.fetchAuthedBlob(remote).then((blob) => {
+      if (!blob) {
+        this.errorMessage = 'No se pudo abrir el PDF validado.';
+        return;
+      }
+      this.zone.run(() => {
+        this.openActaPreview(URL.createObjectURL(blob), d.name || 'acta-validada.pdf', true);
+      });
+    });
+  }
+
+  printActaPreview(): void {
+    const frame = document.getElementById('acta-preview-frame') as HTMLIFrameElement | null;
+    const win = frame?.contentWindow;
+    if (!win) return;
+    win.focus();
+    win.print();
   }
 
   /** Fecha tipo 11-may-2026 para el Acta */
@@ -1812,8 +1997,142 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
     });
   }
 
+  editGeneratedDoc(d: { id: number; validated?: boolean; employeeName?: string; cedula?: string }): void {
+    if (d?.validated) return;
+    const output = this.outputsById.get(Number(d?.id));
+    if (!output?.id) {
+      this.errorMessage = 'No se encontró la entrega para corregirla.';
+      return;
+    }
+    if (output.employeeId && !this.employees.some(e => Number(e.id) === Number(output.employeeId))) {
+      this.employees = [{
+        id: output.employeeId,
+        nombres: d.employeeName || '',
+        cedula: d.cedula || '',
+        name: d.employeeName || ''
+      } as EmployeeResponse, ...this.employees];
+    }
+    this.formLocked = false;
+    this.editingDraftId = output.id;
+    this.createdOutputId = null;
+    try { this.outputForm.enable({ emitEvent: false }); } catch {}
+    this.outputForm.patchValue({
+      outputNumber: output.outputNumber,
+      outputDate: output.outputDate,
+      outputType: output.outputType || 'EPP_TRABAJADOR',
+      employeeId: output.employeeId || null,
+      area: output.area || '',
+      project: output.project || '',
+      returnDate: output.returnDate || '',
+      authorizedBy: output.authorizedBy || this.deliveredBy || '',
+      notes: String(output.notes || '').replace(/\[[^\]]+\]/g, ' ').replace(/\s+/g, ' ').trim()
+    });
+    this.details = (output.details || []).map(line => ({
+      ...line,
+      variantId: Number(line.variantId),
+      quantity: Number(line.quantity || 0),
+      unitCost: Number(line.unitCost || 0),
+      totalCost: Number(line.totalCost || 0),
+      productName: line.productName || line.variantCode || '—',
+      issuedSize: line.issuedSize || '',
+      generalSpecs: line.generalSpecs || '',
+      brand: line.brand || 'NA',
+      supplierName: line.supplierName || '—',
+      minUseTime: line.minUseTime || '1 AÑO',
+      itemCondition: line.itemCondition || 'NUEVO'
+    }));
+    this.lotOptions = {};
+    this.errorMessage = '';
+    this.successMessage = `Corrigiendo ${output.outputNumber}. El número no cambia. Al guardar se actualiza el PDF.`;
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  saveDraftCorrection(): void {
+    const id = this.editingDraftId;
+    if (!id) return;
+    if (this.outputForm.invalid || this.details.length === 0) {
+      this.errorMessage = 'Complete el trabajador y al menos un producto.';
+      return;
+    }
+    const raw = this.outputForm.getRawValue() as any;
+    const emp = this.employees.find(e => Number(e.id) === Number(raw.employeeId));
+    const empLabel = emp
+      ? `${emp.apellidos || ''} ${emp.nombres || emp.name || ''}`.trim() + (emp.cedula ? ` | CED:${emp.cedula}` : '')
+      : '';
+    const auditNote = empLabel ? `[TRABAJADOR:${empLabel}]` : '';
+    const notes = [raw.notes, auditNote].filter(Boolean).join(' ').trim() || null;
+    const payload: any = {
+      outputNumber: raw.outputNumber,
+      outputDate: raw.outputDate,
+      outputType: raw.outputType || 'EPP_TRABAJADOR',
+      employeeId: raw.employeeId || null,
+      area: raw.area || null,
+      project: raw.project || null,
+      returnDate: raw.returnDate || null,
+      authorizedBy: raw.authorizedBy || this.deliveredBy || null,
+      notes,
+      status: 'BORRADOR',
+      details: this.details.map(d => ({
+        variantId: d.variantId,
+        variant: { id: d.variantId },
+        quantity: d.quantity,
+        unitCost: d.unitCost,
+        totalCost: d.totalCost,
+        lotNumber: d.lotNumber || null,
+        warehouseLocation: d.warehouseLocation || null,
+        itemCondition: d.itemCondition || 'NUEVO',
+        notes: d.notes || null,
+        issuedSize: d.issuedSize || null,
+        departmentId: d.departmentId || null
+      }))
+    };
+    this.loading = true;
+    this.errorMessage = '';
+    this.outputService.updateDraft(this.ruc, id, payload).subscribe({
+      next: () => {
+        const cached: InventoryOutput = this.outputsById.get(id) || {
+          id,
+          outputNumber: raw.outputNumber,
+          outputDate: raw.outputDate,
+          outputType: 'EPP_TRABAJADOR',
+          status: 'BORRADOR',
+          details: []
+        };
+        cached.employeeId = payload.employeeId;
+        cached.outputDate = payload.outputDate;
+        cached.notes = payload.notes;
+        cached.authorizedBy = payload.authorizedBy;
+        cached.area = payload.area;
+        cached.outputNumber = raw.outputNumber;
+        cached.outputType = 'EPP_TRABAJADOR';
+        cached.status = 'BORRADOR';
+        cached.details = this.details.map(d => ({ ...d }));
+        this.outputsById.set(id, cached);
+        const employeeName = emp
+          ? `${emp.nombres || ''} ${emp.apellidos || ''}`.trim() || emp.name || ''
+          : '';
+        this.generatedDocs = this.generatedDocs.map(row => row.id === id ? {
+          ...row,
+          employeeName: employeeName || row.employeeName,
+          cedula: emp?.cedula || row.cedula,
+          description: 'Listo para descargar',
+          validated: false
+        } : row);
+        this.loading = false;
+        this.successMessage = 'Corrección guardada. Sigue en Documentos generados, con el mismo número.';
+        this.generatePdf(cached, 'open').finally(() => this.newProcess());
+      },
+      error: (err: any) => {
+        this.loading = false;
+        this.errorMessage = err?.error?.message || 'No se pudo guardar la corrección. Si el servidor local no se reinició, reinícielo y vuelva a intentar.';
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    });
+  }
+
   private lockAfterCreate(): void {
     // Bloquear el formulario y limpiar campos para iniciar solo la subida de PDF
+    this.editingDraftId = null;
     try { this.outputForm.reset(); } catch {}
     try { this.outputForm.disable({ emitEvent: false }); } catch {}
     this.details = [];
@@ -1830,6 +2149,7 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
     // Reiniciar para una nueva salida sin afectar la creada previamente
     this.formLocked = false;
     this.createdOutputId = null;
+    this.editingDraftId = null;
     this.documentUploaded = false;
     this.pdfGenerated = false;
     this.selectedFile = null;
@@ -1895,10 +2215,6 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
 
   confirmCreatedOutput(): void {
     if (!this.createdOutputId) return;
-    if (!this.documentUploaded) {
-      this.errorMessage = 'Primero debe subir el PDF firmado para confirmar la salida.';
-      return;
-    }
     this.loading = true;
     this.outputService.confirm(this.ruc, this.createdOutputId).subscribe({
       next: () => this.onSuccessFinal(),
@@ -1944,10 +2260,21 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
     this.outputService.list(this.ruc).subscribe({
       next: (all) => {
         const pending = (all || []).filter(o => o.status === 'BORRADOR' && o.outputType === 'EPP_TRABAJADOR');
-        const mapped = pending.map(o => this.mapOutputToGeneratedDoc(o));
-        // Evitar duplicados y priorizar entradas con el mismo id provenientes de sesión
+        for (const o of pending) {
+          if (o?.id) this.outputsById.set(o.id, o);
+        }
+        const prevById = new Map(this.generatedDocs.map(d => [d.id, d]));
+        const mapped = pending.map(o => {
+          const base = this.mapOutputToGeneratedDoc(o);
+          const prev = prevById.get(base.id);
+          if (prev?.generatedUrl) base.generatedUrl = prev.generatedUrl;
+          if (!base.validated && prev?.generatedUrl) base.url = prev.generatedUrl;
+          if (base.validated && prev?.validatedUrl?.startsWith('blob:')) base.validatedUrl = prev.validatedUrl;
+          if (base.validated && base.validatedUrl.startsWith('blob:')) base.url = base.validatedUrl;
+          return base;
+        });
         const ids = new Set(mapped.map(m => m.id));
-        const sessionOnes = (this.generatedDocs || []).filter(d => !ids.has(d.id));
+        const sessionOnes = (this.generatedDocs || []).filter(d => !ids.has(d.id) && (d.validated || !!d.generatedUrl));
         this.generatedDocs = [...mapped, ...sessionOnes];
       },
       error: () => {
@@ -1956,14 +2283,45 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
     });
   }
 
-  private mapOutputToGeneratedDoc(o: InventoryOutput): { id: number; name: string; url: string; employeeName: string; cedula: string; description: string } {
+  private mapOutputToGeneratedDoc(o: InventoryOutput): {
+    id: number; name: string; url: string; generatedUrl: string; validatedUrl: string;
+    validated: boolean; employeeName: string; cedula: string; description: string;
+  } {
     const emp = this.employees.find(e => Number(e.id) === Number(o.employeeId));
     const employeeName = emp ? `${(emp.nombres || '').toString().trim()} ${(emp.apellidos || '').toString().trim()}`.trim() || (emp.name || '') : '';
     const cedula = emp?.cedula || '';
     const name = `Acta-Entrega-EPP-${o.outputNumber}.pdf`;
-    // Si ya existe documento cargado (rara vez en BORRADOR), exponer URL, si no, no
-    const url = o.documentImage ? this.getImageUrl(o.documentImage) : '';
-    return { id: o.id!, name, url, employeeName, cedula, description: 'Falta culminar el proceso' };
+    const validated = !!o.documentImage;
+    const validatedUrl = validated ? this.resolveStoredFileUrl(o.documentImage || '') : '';
+    return {
+      id: o.id!,
+      name,
+      url: validatedUrl,
+      generatedUrl: '',
+      validatedUrl,
+      validated,
+      employeeName,
+      cedula,
+      description: validated ? 'Documento validado' : 'Listo para descargar'
+    };
+  }
+
+  private resolveStoredFileUrl(path: string): string {
+    const clean = String(path || '').trim();
+    if (!clean) return '';
+    if (/^https?:\/\//i.test(clean) || clean.startsWith('/api/')) return clean;
+    return this.fileService.getFileUrl(clean.replace(/^\/+/, ''));
+  }
+
+  private async fetchAuthedBlob(url: string): Promise<Blob | null> {
+    try {
+      const token = localStorage.getItem('auth_token');
+      const res = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+      if (!res.ok) return null;
+      return await res.blob();
+    } catch {
+      return null;
+    }
   }
 
   // === Carga de imágenes (logo empresa y foto trabajador) ===
@@ -2010,6 +2368,48 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
       },
       error: () => { this.businessLogoDataUrl = ''; }
     });
+  }
+
+  private lineImagePath(line: { productImage?: string; productName?: string }): string {
+    const direct = String(line?.productImage || '').trim();
+    if (direct) return direct;
+    const name = String(line?.productName || '').trim().toLowerCase();
+    if (!name) return '';
+    const catalog = [...(this.allProducts || []), ...(this.products || [])];
+    const product = catalog.find(p => String(p?.name || '').trim().toLowerCase() === name);
+    return String(product?.image || '').trim();
+  }
+
+  private async linePhotoDataUrl(line: { productImage?: string; productName?: string }): Promise<string> {
+    const path = this.lineImagePath(line);
+    if (!path) return '';
+    const clean = path.replace(/^\/+/, '');
+    const fileOnly = clean.split('/').pop() || clean;
+    const candidates = [
+      /^https?:\/\//i.test(path) ? path : '',
+      path.startsWith('/api/') ? path : '',
+      this.fileService.getFileUrl(clean),
+      `/api/files/${clean}`,
+      this.fileService.getFileDirectoryUrl('products', fileOnly, false),
+      `/api/files/products/${fileOnly}`
+    ].filter(Boolean);
+    for (const url of candidates) {
+      const data = await this.toDataUrlWithAuth(url);
+      if (data.startsWith('data:image')) return data;
+    }
+    return '';
+  }
+
+  private async photoDataUrlFor(emp: EmployeeResponse | null | undefined): Promise<string> {
+    const imagePath = (emp as any)?.imagePath || (emp as any)?.profile_picture || (emp as any)?.photo || (emp as any)?.foto || '';
+    if (!imagePath || typeof imagePath !== 'string') return '';
+    const clean = String(imagePath).replace(/^\/+/, '').replace(/\\/g, '/');
+    const fileOnly = clean.split('/').pop() || clean;
+    const url = /^https?:\/\//i.test(clean)
+      ? clean
+      : this.fileService.getFileDirectoryUrl('profiles', fileOnly, false);
+    const data = await this.toDataUrlWithAuth(url);
+    return data && data.startsWith('data:image') ? data : '';
   }
 
   private async refreshEmployeePhotoDataUrl(): Promise<void> {

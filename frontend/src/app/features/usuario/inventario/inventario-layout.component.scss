@@ -64,10 +64,20 @@
     justify-content: center;
     box-shadow: 0 4px 15px rgba(52, 152, 219, 0.3);
     transition: transform 0.3s ease;
+    overflow: hidden;
 
-    i {
-      font-size: 36px;
+    img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 50%;
+    }
+
+    span {
+      font-size: 22px;
+      font-weight: 700;
       color: #fff;
+      letter-spacing: 0.04em;
     }
 
     &:hover {
@@ -358,9 +368,9 @@
 .inventory-content {
   flex: 1;
   overflow-y: auto;
-  background-color: #f4f6f9;
+  background-color: #f8fafc;
   transition: margin-left 0.3s ease;
-  padding: 20px;
+  padding: 28px 32px 40px 56px;
 }
 
 // ============================================
@@ -410,6 +420,114 @@
     opacity: 1;
     transform: translateX(0);
   }
+}
+
+.sidebar-theme {
+  padding: 10px 12px 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-top: 1px solid #c5c6cf;
+}
+
+.th-theme-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #c5c6cf;
+  background: #f5f3f6;
+  color: #1b1b1e;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.th-theme-toggle.active {
+  background: #f5f3f6;
+  color: #031635;
+  border-color: #2563eb;
+}
+
+.inventory-sidebar.collapsed .th-theme-toggle {
+  justify-content: center;
+  padding: 10px 0;
+}
+
+.inventory-container {
+  background: #f8fafc;
+
+  .inventory-sidebar {
+    background: #ffffff;
+    color: #1b1b1e;
+    border-right: 1px solid #c5c6cf;
+    box-shadow: none;
+  }
+
+  .company-name { color: #0f172a; font-size: 18px; }
+  .module-title { color: #44474e; }
+  .nav-link, .nav-sublink { color: #1b1b1e; }
+  .nav-icon, .nav-subicon { color: #44474e; }
+  .nav-group-title { color: #44474e; }
+  .nav-item:hover, .nav-subitem:hover, .nav-group-title:hover { background: #f5f3f6; }
+  .nav-item.active, .nav-subitem.active {
+    background: #f5f3f6;
+    border-left-color: #2563eb;
+  }
+  .nav-item.active .nav-link,
+  .nav-item.active .nav-icon,
+  .nav-subitem.active .nav-sublink,
+  .nav-subitem.active .nav-subicon { color: #031635; }
+  .sidebar-footer { border-top-color: #c5c6cf; }
+  .sidebar-toggle { background: #2563eb; }
+}
+
+.inventory-container.th-theme-dark {
+  background: #090d16;
+
+  .inventory-sidebar { background: #0d1322; color: #f1f5f9; border-right-color: #1f2d47; }
+  .inventory-content { background: #090d16; }
+  .company-name { color: #ffffff; }
+  .module-title, .nav-group-title { color: #94a3b8; }
+  .nav-link, .nav-sublink, .nav-icon, .nav-subicon { color: #94a3b8; }
+  .nav-item:hover, .nav-subitem:hover, .nav-group-title:hover { background: #1b2740; }
+  .nav-item.active, .nav-subitem.active {
+    background: #2563eb;
+    border-left-color: #2563eb;
+  }
+  .nav-item.active .nav-link,
+  .nav-item.active .nav-icon,
+  .nav-subitem.active .nav-sublink,
+  .nav-subitem.active .nav-subicon { color: #ffffff; }
+  .sidebar-footer, .sidebar-theme { border-top-color: #1f2d47; }
+  .th-theme-toggle { background: #131b2e; border-color: #1f2d47; color: #94a3b8; }
+  .th-theme-toggle.active { background: #2563eb; border-color: #2563eb; color: #ffffff; }
+  .sidebar-toggle { background: #2563eb; color: #ffffff; }
+}
+
+.inventory-container.th-theme-panel {
+  background: #f4f7fb;
+
+  .inventory-sidebar { background: #ffffff; color: #0f172a; border-right: 1px solid #e6ebf2; }
+  .inventory-content { background: #f4f7fb; }
+  .company-name { color: #0f172a; }
+  .module-title, .nav-group-title { color: #64748b; }
+  .nav-link, .nav-sublink, .nav-icon, .nav-subicon { color: #64748b; }
+  .nav-item:hover, .nav-subitem:hover, .nav-group-title:hover { background: #f4f7fb; }
+  .nav-item.active, .nav-subitem.active {
+    background: #1e3a5f;
+    border-left-color: #1e3a5f;
+  }
+  .nav-item.active .nav-link,
+  .nav-item.active .nav-icon,
+  .nav-subitem.active .nav-sublink,
+  .nav-subitem.active .nav-subicon { color: #ffffff; }
+  .sidebar-footer, .sidebar-theme { border-top-color: #e6ebf2; }
+  .th-theme-toggle { background: #ffffff; border-color: #e6ebf2; color: #0f172a; }
+  .th-theme-toggle.active { background: #1e3a5f; border-color: #1e3a5f; color: #ffffff; }
+  .sidebar-toggle { background: #1e3a5f; }
 }
 
 .nav-item {
