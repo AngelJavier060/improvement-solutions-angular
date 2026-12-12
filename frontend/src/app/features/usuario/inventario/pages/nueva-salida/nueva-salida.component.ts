@@ -481,6 +481,9 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
         obsRows.push({ columns: obsCells.slice(i, i + OBS_PER_ROW), columnGap: 6, margin: [0, 1, 0, 1] });
       }
 
+      if (!this.businessLogoDataUrl) {
+        await this.ensureBusinessLogo();
+      }
       const actaLogo = await this.pdfSafeImage(this.businessLogoDataUrl);
       const docDefinition: any = {
         pageSize: 'A4',
@@ -494,7 +497,7 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
               heights: [52],
               body: [[
                 actaLogo
-                  ? { image: actaLogo, fit: [96, 40], alignment: 'center', margin: [4, 6] }
+                  ? { image: actaLogo, fit: [110, 42], alignment: 'center', margin: [4, 5] }
                   : { text: (this.businessName || 'Sii').slice(0, 12), alignment: 'center', bold: true, fontSize: 16, margin: [4, 14] },
                 {
                   stack: [
@@ -812,6 +815,8 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
       canvas.height = img.naturalHeight || 1;
       const ctx = canvas.getContext('2d');
       if (!ctx) return '';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(img, 0, 0);
       const jpeg = canvas.toDataURL('image/jpeg', 0.92);
       return jpeg.startsWith('data:image/jpeg') && jpeg.length > 40 ? jpeg : '';
@@ -2449,31 +2454,59 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
   }
 
   private loadBusinessLogo(): void {
-    if (!this.ruc) return;
-    this.businessService.getByRuc(this.ruc).subscribe({
-      next: async (biz) => {
-        const path = biz?.logo || '';
-        const prevDelivered = this.deliveredBy;
-        if (biz?.name) {
-          this.businessName = biz.name;
-          this.deliveredBy = biz.name;
-          try {
-            // En entrega por solicitud, "quien despacha" lo elige el usuario (no la empresa).
-            if (!this.activeCambioSolicitud) {
-              const abCtrl = this.outputForm.get('authorizedBy');
-              const current = abCtrl?.value || '';
-              if (!current || current === prevDelivered) {
-                abCtrl?.patchValue(this.deliveredBy || '');
+    void this.ensureBusinessLogo();
+  }
+
+  /** Logo de la empresa del RUC actual, la misma imagen del círculo del inventario. */
+  private ensureBusinessLogo(): Promise<void> {
+    if (!this.ruc) return Promise.resolve();
+    return new Promise((resolve) => {
+      this.businessService.getByRuc(this.ruc).subscribe({
+        next: async (biz) => {
+          const path = String(biz?.logo || (biz as any)?.logoUrl || '').trim();
+          const prevDelivered = this.deliveredBy;
+          if (biz?.name) {
+            this.businessName = biz.name;
+            this.deliveredBy = biz.name;
+            try {
+              if (!this.activeCambioSolicitud) {
+                const abCtrl = this.outputForm.get('authorizedBy');
+                const current = abCtrl?.value || '';
+                if (!current || current === prevDelivered) {
+                  abCtrl?.patchValue(this.deliveredBy || '');
+                }
               }
-            }
-          } catch {}
+            } catch {}
+          }
+          this.businessLogoDataUrl = await this.fetchCompanyLogo(path);
+          resolve();
+        },
+        error: () => {
+          this.businessLogoDataUrl = '';
+          resolve();
         }
-        if (!path) { this.businessLogoDataUrl = ''; return; }
-        const fullUrl = path.startsWith('http') ? path : this.fileService.getFileUrl(path);
-        this.businessLogoDataUrl = await this.toDataUrlWithAuth(fullUrl);
-      },
-      error: () => { this.businessLogoDataUrl = ''; }
+      });
     });
+  }
+
+  private async fetchCompanyLogo(raw: string): Promise<string> {
+    const value = String(raw || '').trim();
+    if (!value) return '';
+    const fileOnly = value.split('/').pop() || value;
+    const candidates = [
+      /^https?:\/\//i.test(value) ? value : '',
+      value.startsWith('/api/') ? value : '',
+      value.startsWith('logos/') ? `/api/files/${value}` : '',
+      value.startsWith('uploads/') ? `/api/files/${value.replace(/^uploads\//, '')}` : '',
+      `/api/files/logos/${fileOnly}`,
+      this.fileService.getFileUrl(value.replace(/^\/+/, '')),
+      this.fileService.getFileDirectoryUrl('logos', fileOnly, false)
+    ].filter((url, index, all) => !!url && all.indexOf(url) === index);
+    for (const url of candidates) {
+      const data = await this.toDataUrlWithAuth(url);
+      if (data.startsWith('data:image')) return data;
+    }
+    return '';
   }
 
   private lineImagePath(line: { productImage?: string; productName?: string }): string {
