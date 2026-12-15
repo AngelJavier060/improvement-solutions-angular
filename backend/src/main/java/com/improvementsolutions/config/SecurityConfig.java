@@ -87,9 +87,9 @@ public class SecurityConfig {    private final JwtAuthenticationEntryPoint unaut
             )            .authorizeHttpRequests(authorize -> authorize
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll() // Permitir todas las solicitudes preflight OPTIONS
                 .requestMatchers("/api/auth/**").permitAll()
-                .requestMatchers("/api/public/**").permitAll()
-                .requestMatchers("/api/attendance/*/consolidado-hhtt/debug").permitAll()
-                .requestMatchers("/api/configuration/**").permitAll() // Permitir endpoints de configuración
+                .requestMatchers("/api/public/site-visits", "/api/public/site-visits/**").permitAll()
+                .requestMatchers("/api/public/qr/**").permitAll()
+                .requestMatchers("/api/public/metodologia-riesgo", "/api/public/metodologia-riesgo/**").permitAll()
                 .requestMatchers("/error").permitAll()
                 .requestMatchers("/health").permitAll()
                 .requestMatchers("/api/health").permitAll()

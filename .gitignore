@@ -13,6 +13,8 @@ backend/logs/
 .env
 .env.local
 .env.production.local
+.env.vps
+.env.*.local
 
 # Build outputs
 frontend/dist/

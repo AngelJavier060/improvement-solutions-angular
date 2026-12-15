@@ -385,10 +385,9 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
       });
 
       // Precargar imágenes de productos para observaciones
-      const detailImages: string[] = [];
-      for (const d of actaLines) {
-        detailImages.push(await this.pdfSafeImage(await this.linePhotoDataUrl(d)));
-      }
+      const detailImages = await Promise.all(
+        actaLines.map(async (d) => this.pdfSafeImage(await this.linePhotoDataUrl(d)))
+      );
 
       const borderLayout = {
         hLineWidth: () => 1.2,
@@ -933,6 +932,7 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.preloadPdfLibs();
     this.ruc = this.route.parent?.snapshot.params['ruc'] || '';
     this.loadEmployees();
     this.loadProducts();
@@ -2441,8 +2441,11 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
       const token = localStorage.getItem('auth_token');
       const res = await fetch(url, { headers: token ? { 'Authorization': `Bearer ${token}` } : {} });
       if (!res.ok) return '';
-      const blob = await res.blob();
-      return await new Promise<string>((resolve, reject) => {
+      const raw = await res.blob();
+      const mime = await this.imageMime(raw);
+      if (!mime) return '';
+      const blob = raw.type === mime ? raw : new Blob([await raw.arrayBuffer()], { type: mime });
+      return await new Promise<string>((resolve) => {
         const reader = new FileReader();
         reader.onloadend = () => resolve(reader.result as string);
         reader.onerror = () => resolve('');
@@ -2451,6 +2454,21 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
     } catch {
       return '';
     }
+  }
+
+  private preloadPdfLibs(): void {
+    void import('pdfmake/build/pdfmake');
+    void import('pdfmake/build/vfs_fonts');
+    void import('pdfjs-dist/build/pdf');
+  }
+
+  private async imageMime(blob: Blob): Promise<string> {
+    if (blob.type.startsWith('image/')) return blob.type === 'image/jpg' ? 'image/jpeg' : blob.type;
+    const bytes = new Uint8Array(await blob.slice(0, 8).arrayBuffer());
+    if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8) return 'image/jpeg';
+    if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50) return 'image/png';
+    if (bytes.length >= 6 && bytes[0] === 0x47 && bytes[1] === 0x49) return 'image/gif';
+    return '';
   }
 
   private loadBusinessLogo(): void {

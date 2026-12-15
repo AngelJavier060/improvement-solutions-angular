@@ -145,11 +145,7 @@ public class FileController {
         try {
             logger.info("Solicitando archivo: {}", filename);
             Resource file = storageService.loadAsResource(filename);
-            return ResponseEntity.ok()
-                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + file.getFilename() + "\"")
-                    .header(HttpHeaders.CACHE_CONTROL, "max-age=31536000") // Caché por un año
-                    .header(HttpHeaders.PRAGMA, "cache")
-                    .body(file);
+            return fileResponse(file, filename, false);
         } catch (StorageException e) {
             logger.error("Archivo no encontrado: {}", filename, e);
             return ResponseEntity.notFound().build();
@@ -161,21 +157,13 @@ public class FileController {
         try {
             logger.info("Solicitando logo: {}", filename);
             Resource file = storageService.loadAsResource("logos", filename);
-            return ResponseEntity.ok()
-                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + file.getFilename() + "\"")
-                    .header(HttpHeaders.CACHE_CONTROL, "max-age=31536000")
-                    .header(HttpHeaders.PRAGMA, "cache")
-                    .body(file);
+            return fileResponse(file, filename, false);
         } catch (StorageException e) {
             // Fallback: intentar cargar desde la raíz en caso de archivos legados sin subcarpeta 'logos'
             logger.warn("Logo no encontrado en carpeta 'logos': {}. Intentando ruta raíz como fallback...", filename);
             try {
                 Resource fallback = storageService.loadAsResource(filename);
-                return ResponseEntity.ok()
-                        .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + fallback.getFilename() + "\"")
-                        .header(HttpHeaders.CACHE_CONTROL, "max-age=31536000")
-                        .header(HttpHeaders.PRAGMA, "cache")
-                        .body(fallback);
+                return fileResponse(fallback, filename, false);
             } catch (StorageException ex) {
                 logger.error("Logo no encontrado en ninguna ruta: {}", filename, ex);
                 return ResponseEntity.notFound().build();
