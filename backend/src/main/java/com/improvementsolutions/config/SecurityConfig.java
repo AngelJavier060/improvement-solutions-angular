@@ -90,6 +90,7 @@ public class SecurityConfig {    private final JwtAuthenticationEntryPoint unaut
                 .requestMatchers("/api/public/site-visits", "/api/public/site-visits/**").permitAll()
                 .requestMatchers("/api/public/qr/**").permitAll()
                 .requestMatchers("/api/public/metodologia-riesgo", "/api/public/metodologia-riesgo/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/public/**").permitAll()
                 .requestMatchers("/error").permitAll()
                 .requestMatchers("/health").permitAll()
                 .requestMatchers("/api/health").permitAll()

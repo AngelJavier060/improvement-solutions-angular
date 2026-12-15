@@ -34,9 +34,10 @@ public class JwtAuthenticationFilter extends org.springframework.web.filter.Once
         String path = request.getServletPath();
         logger.debug("Verificando filtro para ruta: {}", path);
 
-        // Permitir rutas públicas
+        // /api/public no se omite: si el administrador ya inició sesión, el token
+        // tiene que aplicarse. Si se omite, el catálogo responde 401 y la pantalla
+        // queda en "Error al cargar los datos".
         return path.startsWith("/api/auth/") ||
-               path.startsWith("/api/public/") ||
                path.equals("/health") ||
                path.equals("/api/health") ||
                path.startsWith("/actuator/") ||
@@ -69,12 +70,18 @@ public class JwtAuthenticationFilter extends org.springframework.web.filter.Once
                     return;
                 }
             } else if (jwt != null) {
-                logger.debug("Token JWT inválido");
-                response.setHeader("X-Auth-Error", "invalid-token");
-                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-                response.setContentType("application/json;charset=UTF-8");
-                response.getWriter().write("{\"message\":\"Token JWT inválido\"}");
-                return;
+                String path = request.getServletPath() == null ? "" : request.getServletPath();
+                if (path.startsWith("/api/public/")) {
+                    logger.debug("Token inválido en ruta pública; se sigue sin sesión");
+                    SecurityContextHolder.clearContext();
+                } else {
+                    logger.debug("Token JWT inválido");
+                    response.setHeader("X-Auth-Error", "invalid-token");
+                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                    response.setContentType("application/json;charset=UTF-8");
+                    response.getWriter().write("{\"message\":\"Token JWT inválido\"}");
+                    return;
+                }
             }
         } catch (Exception e) {
             logger.error("Error procesando autenticación JWT: {}", e.getMessage());

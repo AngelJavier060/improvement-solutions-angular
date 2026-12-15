@@ -1612,6 +1612,12 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
         : 'Agregue al menos un producto EPP a entregar.';
       return;
     }
+    if (this.details.some(d => this.lineWithoutStock(d))) {
+      this.loading = false;
+      this.salidaModalOpen = true;
+      this.errorMessage = 'No se puede guardar porque no hay stock.';
+      return;
+    }
     const raw = this.outputForm.value as any;
     if (!raw.employeeId) {
       this.errorMessage = 'Seleccione el trabajador receptor del EPP.';
@@ -1770,9 +1776,16 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
       businessName: this.businessName
     }).then(({ blob, fileName }) => {
       const pdfFile = this.cambioEppPdfService.toFile(blob, fileName);
-      this.cambioEppPdfService.downloadBlob(blob, fileName);
       this.outputService.create(this.ruc, payload).subscribe({
         next: (created) => {
+          if (created?.alreadyExists) {
+            this.loading = false;
+            this.salidaModalOpen = true;
+            this.errorMessage = created.message
+              || `La salida ${created.outputNumber} ya está registrada. Queda en la lista y este formulario sigue abierto.`;
+            this.refreshGeneratedDocsFromBackend();
+            return;
+          }
           if (!created?.id) {
             this.loading = false;
             this.errorMessage = 'La salida se creó sin ID.';
@@ -1782,6 +1795,7 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
           if (created?.outputNumber) {
             this.outputForm.patchValue({ outputNumber: created.outputNumber });
           }
+          this.cambioEppPdfService.downloadBlob(blob, fileName);
           finishBorradorWithFile(
             pdfFile,
             created,
@@ -1790,12 +1804,22 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
         },
         error: (err: any) => {
           this.loading = false;
-          this.errorMessage = err?.error?.message || 'No se pudo crear la salida de inventario.';
+          this.salidaModalOpen = true;
+          this.errorMessage = err?.error?.message || 'No se pudo crear la salida de inventario. El formulario sigue abierto.';
+          this.refreshGeneratedDocsFromBackend();
         }
       });
     }).catch(() => {
       this.outputService.create(this.ruc, payload).subscribe({
         next: (created) => {
+          if (created?.alreadyExists) {
+            this.loading = false;
+            this.salidaModalOpen = true;
+            this.errorMessage = created.message
+              || `La salida ${created.outputNumber} ya está registrada. Queda en la lista y este formulario sigue abierto.`;
+            this.refreshGeneratedDocsFromBackend();
+            return;
+          }
           if (!created?.id) {
             this.loading = false;
             this.errorMessage = 'La salida se creó sin ID.';
@@ -1817,7 +1841,9 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
         },
         error: (err: any) => {
           this.loading = false;
-          this.errorMessage = err?.error?.message || 'No se pudo crear la salida de inventario.';
+          this.salidaModalOpen = true;
+          this.errorMessage = err?.error?.message || 'No se pudo crear la salida de inventario. El formulario sigue abierto.';
+          this.refreshGeneratedDocsFromBackend();
         }
       });
     });
@@ -1972,7 +1998,7 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
         const best = scored[0];
         if (!best) {
           this.errorMessage = prevErr
-            || `Hay productos de ${this.getCambioSectionLabel() || section}, pero ninguno tiene stock. Abastezca inventario antes de validar.`;
+            || 'No se puede guardar porque no hay stock.';
           return;
         }
         this.pushDetailLine(best.product, best.variant, tallaRef || best.variant.sizeLabel || '');
@@ -2034,7 +2060,7 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
   selectVariant(variant: InventoryVariant): void {
     const stock = Number(variant.currentQty || 0);
     if (stock <= 0) {
-      this.errorMessage = 'No tiene stock. Indique a su administrador que agregue stock de este material.';
+      this.errorMessage = 'No se puede guardar porque no hay stock.';
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
@@ -2060,7 +2086,7 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
   private pushDetailLine(product: InventoryProduct, variant: InventoryVariant, issuedSize?: string): void {
     const stock = Number(variant.currentQty || 0);
     if (stock <= 0) {
-      this.errorMessage = 'No tiene stock. Indique a su administrador que agregue stock de este material.';
+      this.errorMessage = 'No se puede guardar porque no hay stock.';
       window.scrollTo({ top: 0, behavior: 'smooth' });
       return;
     }
@@ -2073,6 +2099,7 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
       itemCondition: 'NUEVO',
       productName: product.name,
       variantCode: variant.code,
+      currentQty: Number(variant.currentQty || 0),
       productImage: variant.image || product.image,
       issuedSize: issuedSize || variant.sizeLabel || '',
       generalSpecs: variant.generalSpecs || '',
@@ -2146,10 +2173,34 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
     return this.outputForm?.get('outputNumber')?.value || this.generateOutputNumberFallback();
   }
 
-  /** Fallback local si el backend no responde: SAL-2026-0001 */
+  /** Fallback local si el backend no responde: MCO-SAL-2026-0001, según el nombre de la empresa. */
   private generateOutputNumberFallback(): string {
     const year = new Date().getFullYear();
-    return `SAL-${year}-0001`;
+    return `${this.companyCode()}-SAL-${year}-0001`;
+  }
+
+  /** Maquinarias y Constructora Olvera → MCO. Una sola palabra → sus 3 primeras letras (ORT). */
+  private companyCode(): string {
+    const raw = (this.businessName || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '');
+    const cleaned = raw
+      .replace(/\bS\.?\s*A\.?\s*S\.?\b/gi, ' ')
+      .replace(/\bS\.?\s*A\.?\b/gi, ' ')
+      .replace(/\bC\.?\s*A\.?\b/gi, ' ')
+      .replace(/\b(LTDA|CIA|SOCIEDAD|ANONIMA)\b/gi, ' ');
+    const skip = new Set(['Y', 'E', 'DE', 'DEL', 'LA', 'LAS', 'LOS', 'EL', 'SA', 'SAS', 'CIA', 'LTDA', 'CA']);
+    const words = cleaned.toUpperCase().split(/[^A-Z0-9]+/).filter(w => w && !skip.has(w));
+    if (words.length >= 2) return words.slice(0, 4).map(w => w.charAt(0)).join('');
+    if (words.length === 1) return words[0].slice(0, 3);
+    return 'EMP';
+  }
+
+  private lineWithoutStock(d: InventoryOutputDetail): boolean {
+    if (d.currentQty == null || Number.isNaN(Number(d.currentQty))) return false;
+    const stock = Number(d.currentQty);
+    const qty = Number(d.quantity || 0);
+    return stock <= 0 || qty > stock;
   }
 
   onFileSelected(event: any): void {
@@ -2197,6 +2248,12 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
     }
     if (this.details.length === 0) {
       this.errorMessage = 'Debes agregar al menos un producto';
+      return;
+    }
+    if (this.details.some(d => this.lineWithoutStock(d))) {
+      this.loading = false;
+      this.salidaModalOpen = true;
+      this.errorMessage = 'No se puede guardar porque no hay stock.';
       return;
     }
 
@@ -2250,27 +2307,43 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
 
     this.outputService.create(this.ruc, payload).subscribe({
       next: (created) => {
-        this.createdOutputId = created.id || null;
+        this.loading = false;
+        this.salidaModalOpen = true;
         if (created?.outputNumber) {
           this.outputForm.patchValue({ outputNumber: created.outputNumber });
         }
-        this.loading = false;
+        if (created?.alreadyExists) {
+          this.createdOutputId = created.id || null;
+          this.errorMessage = created.message
+            || `La salida ${created.outputNumber} ya está registrada. Queda en la lista y este formulario sigue abierto.`;
+          this.successMessage = '';
+          this.refreshGeneratedDocsFromBackend();
+          return;
+        }
+        this.errorMessage = '';
+        this.createdOutputId = created.id || null;
+        this.successMessage = `Salida ${created.outputNumber || ''} registrada.`;
+        this.salidaModalOpen = false;
+        this.refreshGeneratedDocsFromBackend();
         if (isEpp) {
-          this.successMessage = 'Salida registrada en BORRADOR. PDF generado automáticamente para impresión.';
-          // Generar PDF automáticamente antes de bloquear/limpiar
-          this.generatePdf().finally(() => this.lockAfterCreate());
+          const saved = {
+            ...payload,
+            id: created.id,
+            outputNumber: created.outputNumber || payload.outputNumber,
+            status: 'BORRADOR'
+          } as InventoryOutput;
+          this.generatePdf(saved, 'open').finally(() => this.newProcess());
         } else {
           this.onSuccessFinal();
         }
       },
       error: (err: any) => {
         this.loading = false;
-        if (err.status === 409) {
-          this.errorMessage = err?.error?.message || 'El número de documento ya existe. Por favor use un número único.';
-        } else {
-          this.errorMessage = err?.error?.message || 'Error al registrar la salida';
-        }
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+        this.salidaModalOpen = true;
+        const serverMessage = err?.error?.message;
+        this.errorMessage = serverMessage
+          || 'No se pudo registrar la salida. El formulario sigue abierto para corregirla.';
+        this.refreshGeneratedDocsFromBackend();
       }
     });
   }
@@ -2333,6 +2406,12 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
     if (!id) return;
     if (this.outputForm.invalid || this.details.length === 0) {
       this.errorMessage = 'Complete el trabajador y al menos un producto.';
+      return;
+    }
+    if (this.details.some(d => this.lineWithoutStock(d))) {
+      this.loading = false;
+      this.salidaModalOpen = true;
+      this.errorMessage = 'No se puede guardar porque no hay stock.';
       return;
     }
     const raw = this.outputForm.getRawValue() as any;

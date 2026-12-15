@@ -10,7 +10,8 @@ BEGIN
         JOIN pg_class t ON c.conrelid = t.oid
         WHERE t.relname = 'inventory_outputs'
           AND c.contype = 'u'
-          AND pg_get_constraintdef(c.oid) = 'UNIQUE (output_number)'
+          AND pg_get_constraintdef(c.oid) ILIKE '%output_number%'
+          AND pg_get_constraintdef(c.oid) NOT ILIKE '%business_id%'
     LOOP
         EXECUTE format('ALTER TABLE inventory_outputs DROP CONSTRAINT IF EXISTS %I', r.conname);
     END LOOP;

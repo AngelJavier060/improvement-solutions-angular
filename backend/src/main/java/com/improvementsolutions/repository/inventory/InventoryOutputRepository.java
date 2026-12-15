@@ -2,6 +2,7 @@ package com.improvementsolutions.repository.inventory;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -11,6 +12,10 @@ import com.improvementsolutions.model.inventory.InventoryOutput;
 
 public interface InventoryOutputRepository extends JpaRepository<InventoryOutput, Long> {
     boolean existsByBusinessIdAndOutputNumber(Long businessId, String outputNumber);
+
+    Optional<InventoryOutput> findByBusinessIdAndOutputNumber(Long businessId, String outputNumber);
+
+    boolean existsByOutputNumber(String outputNumber);
 
     /** Números de salida de la empresa que empiezan con un prefijo (ej. SAL-2026-). */
     @Query("SELECT o.outputNumber FROM InventoryOutput o WHERE o.business.id = ?1 AND o.outputNumber LIKE CONCAT(?2, '%')")

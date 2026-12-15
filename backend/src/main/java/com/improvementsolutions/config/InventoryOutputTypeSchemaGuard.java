@@ -148,7 +148,8 @@ public class InventoryOutputTypeSchemaGuard implements CommandLineRunner {
                     "SELECT c.conname FROM pg_constraint c " +
                             "JOIN pg_class t ON c.conrelid = t.oid " +
                             "WHERE t.relname = 'inventory_outputs' AND c.contype = 'u' " +
-                            "AND pg_get_constraintdef(c.oid) = 'UNIQUE (output_number)'",
+                            "AND pg_get_constraintdef(c.oid) ILIKE '%output_number%' " +
+                            "AND pg_get_constraintdef(c.oid) NOT ILIKE '%business_id%'",
                     (rs, rowNum) -> rs.getString(1)
             ).forEach(name -> {
                 if (name == null || !name.matches("[A-Za-z0-9_]+")) return;

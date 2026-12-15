@@ -43,11 +43,16 @@ public class InventoryOutputController {
     @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN', 'MANAGER')")
     public ResponseEntity<Map<String, Object>> create(@PathVariable String ruc, @RequestBody InventoryOutput output) {
         InventoryOutput created = outputService.create(ruc, output);
-        return ResponseEntity.ok(Map.of(
-            "id", created.getId(),
-            "outputNumber", created.getOutputNumber(),
-            "status", created.getStatus() != null ? created.getStatus().name() : null
-        ));
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("id", created.getId());
+        body.put("outputNumber", created.getOutputNumber());
+        body.put("status", created.getStatus() != null ? created.getStatus().name() : null);
+        body.put("alreadyExists", created.isAlreadyRegistered());
+        if (created.isAlreadyRegistered()) {
+            body.put("message", "La salida " + created.getOutputNumber()
+                    + " ya está registrada en esta empresa. Sigue en la lista y el formulario queda abierto.");
+        }
+        return ResponseEntity.ok(body);
     }
     
     /**

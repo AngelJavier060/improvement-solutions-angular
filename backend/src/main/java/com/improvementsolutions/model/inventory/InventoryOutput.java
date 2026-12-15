@@ -8,6 +8,8 @@ import java.util.List;
 import com.improvementsolutions.model.Business;
 import com.improvementsolutions.model.inventory.enums.OutputStatus;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -92,4 +94,9 @@ public class InventoryOutput {
     protected void onUpdate() {
         this.updatedAt = LocalDateTime.now();
     }
+
+    /** La salida ya estaba guardada en esta empresa. No se vuelve a insertar. */
+    @Transient
+    @JsonIgnore
+    private boolean alreadyRegistered;
 }

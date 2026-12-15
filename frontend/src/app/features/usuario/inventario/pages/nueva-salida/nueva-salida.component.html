@@ -126,6 +126,10 @@
         </div>
       </header>
       <form class="salida-modal__body" [formGroup]="outputForm" (ngSubmit)="submit()">
+        <div class="alert alert-warning alert-dismissible fade show" *ngIf="errorMessage">
+          <i class="fas fa-exclamation-circle me-2"></i>{{ errorMessage }}
+          <button type="button" class="btn-close" (click)="errorMessage = ''"></button>
+        </div>
     <!-- Banner solicitud activa -->
     <div class="alert alert-primary d-flex flex-wrap justify-content-between align-items-center gap-2" *ngIf="activeCambioSolicitud">
       <div>
@@ -512,7 +516,7 @@
                 *ngIf="!activeCambioSolicitud"
                 (click)="generatePdf()"
                 [disabled]="details.length === 0">
-          <i class="fas fa-file-pdf me-2"></i>Generar PDF
+          <i class="fas fa-file-pdf me-2"></i>{{ createdOutputId ? 'Generar PDF' : 'Vista previa PDF' }}
         </button>
         <button type="button" class="btn btn-danger"
                 *ngIf="editingDraftId && !activeCambioSolicitud"

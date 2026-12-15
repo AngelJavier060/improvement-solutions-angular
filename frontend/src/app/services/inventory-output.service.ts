@@ -26,6 +26,7 @@ export interface InventoryOutputDetail {
   techSheetPdf?: string;
   supplierName?: string;
   minUseTime?: string;
+  currentQty?: number;
 }
 
 export interface InventoryOutput {
@@ -46,6 +47,8 @@ export interface InventoryOutput {
   documentImage?: string;
   notes?: string;
   status: 'BORRADOR' | 'CONFIRMADO' | 'ANULADO';
+  alreadyExists?: boolean;
+  message?: string;
   details: InventoryOutputDetail[];
   // Campos de solo lectura
   createdAt?: string;
