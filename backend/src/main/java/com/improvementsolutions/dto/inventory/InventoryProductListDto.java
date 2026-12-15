@@ -9,6 +9,7 @@ public class InventoryProductListDto {
     public String sectionLabel;
     public String name;
     public String description;
+    public String minUseTime;
     public String unitOfMeasure;
     public String image;
     public String status;

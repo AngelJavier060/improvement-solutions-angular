@@ -99,6 +99,7 @@
             <th>Código</th>
             <th>Familia</th>
             <th>Sección</th>
+            <th title="Tiempo mínimo de uso">Uso</th>
             <th>Estado</th>
             <th class="cat-th-right">Acciones</th>
           </tr>
@@ -127,6 +128,10 @@
             </td>
             <td>
               <span class="cat-badge-cat">{{ getProductSectionLabel(product) }}</span>
+            </td>
+            <td>
+              <span class="cat-use" *ngIf="product.minUseTime">{{ product.minUseTime }}</span>
+              <span class="cat-text-muted" *ngIf="!product.minUseTime">—</span>
             </td>
             <td>
               <span class="cat-status-badge"
@@ -285,6 +290,11 @@
         <textarea class="cat-input cat-textarea" formControlName="description" rows="2"
           placeholder="Notas breves del producto (opcional)"></textarea>
       </div>
+      <div class="cat-field">
+        <label class="cat-label">Tiempo mínimo de uso</label>
+        <input type="text" class="cat-input" formControlName="minUseTime" maxlength="80" placeholder="Ej: 1 AÑO">
+        <span class="cat-field-note">Se guarda con el producto. Ej: 6 MESES, 1 AÑO.</span>
+      </div>
     </div>
 
     <div class="cat-stock-note" *ngIf="editingProductId">
@@ -337,6 +347,7 @@
             <tr><th>Código</th><td>{{ selectedProduct.code }}</td></tr>
             <tr><th>Familia</th><td>{{ kindLabel(getProductFamilyCode(selectedProduct)) }}</td></tr>
             <tr><th>Sección</th><td>{{ getProductSectionLabel(selectedProduct) }}</td></tr>
+            <tr><th>Uso</th><td>{{ selectedProduct.minUseTime || '—' }}</td></tr>
             <tr><th>Unidad</th><td>{{ selectedProduct.unitOfMeasure || 'UND' }}</td></tr>
             <tr>
               <th>Stock bodega</th>
@@ -418,8 +429,8 @@
                 </div>
                 <div class="cat-field" *ngIf="editingVariant">
                   <label class="cat-label">Stock bodega</label>
-                  <input type="text" class="cat-input" [value]="(editingVariant.currentQty ?? 0) | number:'1.0-2'" readonly>
-                  <span class="cat-field-note">Saldo actual de esta talla/color. Para ingresar unidades usa el carrito de la fila.</span>
+                  <input type="number" class="cat-input" formControlName="stockQty" min="0" step="0.01">
+                  <span class="cat-field-note">Saldo real de esta talla/color. Al guardar, la bodega queda en este número.</span>
                 </div>
                 <div class="cat-field" *ngIf="!editingVariant">
                   <label class="cat-label">Unidades a Ingresar</label>

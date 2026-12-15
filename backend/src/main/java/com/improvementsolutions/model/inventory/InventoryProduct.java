@@ -64,6 +64,10 @@ public class InventoryProduct {
     @Column(columnDefinition = "TEXT")
     private String description;
 
+    /** Tiempo mínimo de uso del artículo, ej. 1 AÑO. */
+    @Column(name = "min_use_time", length = 80)
+    private String minUseTime;
+
     @Column(name = "unit_of_measure", length = 50)
     private String unitOfMeasure;
 

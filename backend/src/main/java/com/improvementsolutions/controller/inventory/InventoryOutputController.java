@@ -295,6 +295,7 @@ public class InventoryOutputController {
         String generalSpecs = null;
         String techSheetPdf = null;
         String supplierName = null;
+        String minUseTime = null;
         try {
             if (d.getVariant() != null) {
                 variantId = d.getVariant().getId();
@@ -308,6 +309,7 @@ public class InventoryOutputController {
                 supplierName = outputService.latestSupplierName(variantId);
                 if (d.getVariant().getProduct() != null) {
                     productName = d.getVariant().getProduct().getName();
+                    minUseTime = d.getVariant().getProduct().getMinUseTime();
                     if (productImage == null || productImage.isBlank()) {
                         productImage = d.getVariant().getProduct().getImage();
                     }
@@ -321,6 +323,7 @@ public class InventoryOutputController {
         dm.put("generalSpecs", generalSpecs);
         dm.put("techSheetPdf", techSheetPdf);
         dm.put("supplierName", supplierName);
+        dm.put("minUseTime", minUseTime);
         dm.put("quantity", d.getQuantity());
         dm.put("unitCost", d.getUnitCost());
         dm.put("totalCost", d.getTotalCost());

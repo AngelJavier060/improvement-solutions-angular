@@ -19,6 +19,7 @@ public class InventoryProductSchemaService {
     private final JdbcTemplate jdbc;
     private volatile boolean productKindEnsured = false;
     private volatile boolean productSectionEnsured = false;
+    private volatile boolean minUseTimeEnsured = false;
 
     public InventoryProductSchemaService(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
@@ -28,6 +29,23 @@ public class InventoryProductSchemaService {
     public void ensureColumns() {
         ensureProductKindColumn();
         ensureProductSectionColumns();
+        ensureMinUseTimeColumn();
+    }
+
+    private void ensureMinUseTimeColumn() {
+        if (minUseTimeEnsured) return;
+        synchronized (this) {
+            if (minUseTimeEnsured) return;
+            try {
+                if (!columnExists("min_use_time")) {
+                    jdbc.execute("ALTER TABLE inventory_products ADD COLUMN min_use_time VARCHAR(80)");
+                    log.info("[InventoryProduct] Columna min_use_time creada on-demand.");
+                }
+                minUseTimeEnsured = true;
+            } catch (Exception e) {
+                log.warn("[InventoryProduct] No se pudo asegurar min_use_time: {}", e.getMessage());
+            }
+        }
     }
 
     private void ensureProductKindColumn() {

@@ -14,6 +14,8 @@ export interface InventoryProduct {
   categoryRef?: { id: number; name?: string } | null;
   name: string;
   description?: string;
+  /** Tiempo mínimo de uso, ej. 1 AÑO. */
+  minUseTime?: string;
   unitOfMeasure?: string;
   image?: string;
   status?: 'ACTIVO' | 'INACTIVO' | 'DESCONTINUADO';

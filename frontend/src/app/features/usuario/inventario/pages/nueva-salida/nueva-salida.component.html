@@ -1,27 +1,24 @@
-<div class="container-fluid py-4">
-  <!-- Header -->
-  <div class="row mb-4">
-    <div class="col-12">
-      <h2 class="mb-2"><i class="fas fa-box-open me-2 text-danger"></i>Nueva Salida de Inventario</h2>
-      <p class="text-muted">Registra productos que salen físicamente de tu bodega</p>
+<div class="salida-page">
+  <header class="salida-top">
+    <div class="salida-top__brand">
+      <div class="salida-top__mark" aria-hidden="true"><span class="material-symbols-outlined">inventory_2</span></div>
+      <div>
+        <h1>Salidas de Inventario y Actas</h1>
+        <p>{{ salidaPeriodLabel }}</p>
+      </div>
     </div>
-  </div>
-
-  <!-- Pestañas -->
-  <ul class="nav nav-tabs mb-3">
-    <li class="nav-item">
-      <button type="button" class="nav-link" [class.active]="activeTab === 'salida'" (click)="setTab('salida')">
-        <i class="fas fa-dolly me-1"></i> Nueva salida
+    <div class="salida-top__actions">
+      <button type="button" class="salida-btn salida-btn--ghost" (click)="setTab(activeTab === 'solicitudes' ? 'salida' : 'solicitudes')">
+        <i class="fas fa-hard-hat" aria-hidden="true"></i>
+        Solicitudes
+        <em *ngIf="cambioSolicitudes.length">{{ cambioSolicitudes.length }}</em>
       </button>
-    </li>
-    <li class="nav-item">
-      <button type="button" class="nav-link" [class.active]="activeTab === 'solicitudes'" (click)="setTab('solicitudes')">
-        <i class="fas fa-hard-hat me-1"></i>
-        Solicitudes cambio EPP
-        <span class="badge bg-warning text-dark ms-1" *ngIf="cambioSolicitudes.length">{{ cambioSolicitudes.length }}</span>
+      <button type="button" class="salida-btn salida-btn--primary" (click)="openSalidaModal()">
+        <span class="material-symbols-outlined">add</span>
+        Registrar Salida
       </button>
-    </li>
-  </ul>
+    </div>
+  </header>
 
   <!-- Alertas -->
   <div class="row" *ngIf="errorMessage">
@@ -111,7 +108,24 @@
     </div>
   </div>
 
-  <form [formGroup]="outputForm" (ngSubmit)="submit()" *ngIf="outputForm && activeTab === 'salida'">
+  <div class="salida-modal" *ngIf="salidaModalOpen && outputForm" (click)="closeSalidaModal()">
+    <div class="salida-modal__panel" role="dialog" aria-modal="true" aria-labelledby="salida-modal-title" (click)="$event.stopPropagation()">
+      <header class="salida-modal__head">
+        <div class="salida-modal__title">
+          <div class="salida-top__mark" aria-hidden="true"><span class="material-symbols-outlined">outbox</span></div>
+          <div>
+            <h2 id="salida-modal-title">Registrar Salida de Productos</h2>
+            <p>{{ businessName || 'Inventario' }} · Nuevo movimiento de bodega</p>
+          </div>
+        </div>
+        <div class="salida-modal__tools">
+          <span class="salida-chip">{{ outputSnapshot.outputNumber || '—' }}</span>
+          <button type="button" class="salida-icon-btn" (click)="closeSalidaModal()" aria-label="Cerrar ventana">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+      </header>
+      <form class="salida-modal__body" [formGroup]="outputForm" (ngSubmit)="submit()">
     <!-- Banner solicitud activa -->
     <div class="alert alert-primary d-flex flex-wrap justify-content-between align-items-center gap-2" *ngIf="activeCambioSolicitud">
       <div>
@@ -179,21 +193,21 @@
                   [ngModelOptions]="{standalone: true}"
                   (ngModelChange)="onDespachadorSelect($event)">
                   <option [ngValue]="null">-- Seleccione quien despacha --</option>
-                  <option *ngFor="let e of employees" [ngValue]="e.id">{{ e.nombres }} {{ e.apellidos }}</option>
+                  <option *ngFor="let e of employees" [ngValue]="e.id">{{ employeeOptionLabel(e) }}</option>
                 </select>
                 <div class="form-text" *ngIf="despachadorCargo">Cargo: {{ despachadorCargo }}</div>
                 <div class="form-text" *ngIf="!despachadorCargo && despachadorEmployeeId">Cargo no registrado en ficha del trabajador.</div>
               </div>
 
               <!-- Trabajador (para EPP y préstamos) -->
-              <div class="col-md-6" *ngIf="outputForm.value.outputType === 'EPP_TRABAJADOR' || outputForm.value.outputType === 'PRESTAMO'">
+              <div class="col-md-6" *ngIf="outputSnapshot.outputType === 'EPP_TRABAJADOR' || outputSnapshot.outputType === 'PRESTAMO'">
                 <label class="form-label fw-semibold">Trabajador <span class="text-danger">*</span></label>
                 <select class="form-select" formControlName="employeeId">
                   <option [ngValue]="null">-- Seleccionar --</option>
-                  <option *ngFor="let e of employees" [ngValue]="e.id">{{ e.nombres }} {{ e.apellidos }}</option>
+                  <option *ngFor="let e of employees" [ngValue]="e.id">{{ employeeOptionLabel(e) }}</option>
                 </select>
                 <div class="form-text" *ngIf="!activeCambioSolicitud">Solo trabajadores activos. Los inactivos se consultan en Historial / Asignaciones (auditoría).</div>
-                <div class="form-text text-success" *ngIf="activeCambioSolicitud && outputForm.value.employeeId">
+                <div class="form-text text-success" *ngIf="activeCambioSolicitud && outputSnapshot.employeeId">
                   Autocompletado desde la solicitud de cambio EPP.
                 </div>
                 <div class="row g-2 mt-2" *ngIf="!activeCambioSolicitud">
@@ -219,13 +233,13 @@
               </div>
 
               <!-- Fecha de Devolución (para préstamos) -->
-              <div class="col-md-3" *ngIf="outputForm.value.outputType === 'PRESTAMO'">
+              <div class="col-md-3" *ngIf="outputSnapshot.outputType === 'PRESTAMO'">
                 <label class="form-label fw-semibold">Fecha Devolución <span class="text-danger">*</span></label>
                 <input type="date" class="form-control" formControlName="returnDate">
               </div>
 
               <!-- Aviso de devolución próxima o vencida -->
-              <div class="col-md-12" *ngIf="outputForm.value.outputType === 'PRESTAMO' && getReturnDateWarning()">
+              <div class="col-md-12" *ngIf="outputSnapshot.outputType === 'PRESTAMO' && getReturnDateWarning()">
                 <div class="alert alert-warning d-flex align-items-center">
                   <i class="fas fa-exclamation-triangle me-2"></i>
                   <span>{{ getReturnDateWarning() }}</span>
@@ -233,27 +247,27 @@
               </div>
 
               <!-- Área (para consumo de área) -->
-              <div class="col-md-4" *ngIf="outputForm.value.outputType === 'CONSUMO_AREA'">
+              <div class="col-md-4" *ngIf="outputSnapshot.outputType === 'CONSUMO_AREA'">
                 <label class="form-label fw-semibold">Área <span class="text-danger">*</span></label>
                 <input type="text" class="form-control" formControlName="area" 
                        placeholder="Ej: Construcción, Mantenimiento">
               </div>
 
               <!-- Proyecto (para consumo de área) -->
-              <div class="col-md-5" *ngIf="outputForm.value.outputType === 'CONSUMO_AREA'">
+              <div class="col-md-5" *ngIf="outputSnapshot.outputType === 'CONSUMO_AREA'">
                 <label class="form-label fw-semibold">Proyecto</label>
                 <input type="text" class="form-control" formControlName="project" 
                        placeholder="Nombre del proyecto">
               </div>
 
               <!-- Motivo de Baja -->
-              <div class="col-md-12" *ngIf="outputForm.value.outputType === 'BAJA'">
+              <div class="col-md-12" *ngIf="outputSnapshot.outputType === 'BAJA'">
                 <label class="form-label fw-semibold">Motivo de Baja <span class="text-danger">*</span></label>
                 <textarea class="form-control" formControlName="bajaReason" rows="2" placeholder="Ej: Vencidos, rotos, obsoletos"></textarea>
               </div>
 
               <!-- Documento Adjunto (solo EPP normal). En cambio desde Seguridad ya viene firmado. -->
-              <div class="col-md-12" *ngIf="outputForm.value.outputType === 'EPP_TRABAJADOR' && createdOutputId && !activeCambioSolicitud">
+              <div class="col-md-12" *ngIf="outputSnapshot.outputType === 'EPP_TRABAJADOR' && createdOutputId && !activeCambioSolicitud">
                 <label class="form-label fw-semibold">Documento PDF de Entrega/Firma</label>
                 <input type="file" class="form-control" (change)="onFileSelected($event)" accept="application/pdf,.pdf">
                 <small class="text-muted">Solo archivos PDF. Tamaño máximo 2 MB.</small>
@@ -347,6 +361,7 @@
                     <td>
                       <div class="fw-semibold">{{ detail.productName }}</div>
                       <small class="text-muted">{{ detail.variantCode }}</small>
+                      <div class="small">Uso: {{ detail.minUseTime || '—' }}</div>
                       <div class="small text-primary" *ngIf="isCambioEntregaLocked()">
                         Sección: {{ getCambioSectionLabel() }}
                       </div>
@@ -430,7 +445,7 @@
               <div class="col-md-4">
                 <div class="mb-1 fw-semibold">Entrega</div>
                 <div class="text-muted small">Responsable</div>
-                <div class="border rounded p-2">{{ (outputForm.value.authorizedBy || deliveredBy) || '—' }}</div>
+                <div class="border rounded p-2">{{ (outputSnapshot.authorizedBy || deliveredBy) || '—' }}</div>
               </div>
               <div class="col-md-4">
                 <div class="mb-1 fw-semibold">Recibe</div>
@@ -467,7 +482,7 @@
               <div class="col-md-4">
                 <div class="mb-1 fw-semibold">Entrega</div>
                 <div class="text-muted small">Responsable inventario</div>
-                <div class="border rounded p-2">{{ (outputForm.value.authorizedBy || deliveredBy) || '—' }}</div>
+                <div class="border rounded p-2">{{ (outputSnapshot.authorizedBy || deliveredBy) || '—' }}</div>
               </div>
               <div class="col-md-4">
                 <div class="mb-1 fw-semibold">Recibe</div>
@@ -508,7 +523,7 @@
           <span *ngIf="loading"><i class="fas fa-spinner fa-spin me-2"></i>Guardando...</span>
         </button>
         <button type="submit" class="btn btn-danger"
-                *ngIf="!editingDraftId && !activeCambioSolicitud && !(createdOutputId && outputForm.value.outputType === 'EPP_TRABAJADOR')"
+                *ngIf="!editingDraftId && !activeCambioSolicitud && !(createdOutputId && outputSnapshot.outputType === 'EPP_TRABAJADOR')"
                 [disabled]="loading || !isHeaderValid() || details.length === 0">
           <i class="fas fa-save me-2"></i>
           <span *ngIf="!loading">Registrar Salida</span>
@@ -522,7 +537,7 @@
           <span *ngIf="!loading">Validar y entregar EPP</span>
           <span *ngIf="loading"><i class="fas fa-spinner fa-spin me-2"></i>Procesando...</span>
         </button>
-        <button type="button" class="btn btn-success ms-2" *ngIf="!editingDraftId && !activeCambioSolicitud && createdOutputId && outputForm.value.outputType === 'EPP_TRABAJADOR'"
+        <button type="button" class="btn btn-success ms-2" *ngIf="!editingDraftId && !activeCambioSolicitud && createdOutputId && outputSnapshot.outputType === 'EPP_TRABAJADOR'"
                 (click)="confirmCreatedOutput()" [disabled]="loading">
           <i class="fas fa-check me-2"></i>Confirmar Salida
         </button>
@@ -532,81 +547,166 @@
       </div>
     </div>
 
-    <!-- Documentos Generados (listado local para impresión) — no aplica al flujo cambio EPP -->
-    <div class="row" *ngIf="generatedDocs.length > 0 && !activeCambioSolicitud">
-      <div class="col-12">
-        <div class="card shadow-sm mb-4">
-          <div class="card-header bg-light d-flex justify-content-between align-items-center">
-            <h5 class="mb-0"><i class="fas fa-file-pdf me-2"></i>Documentos Generados</h5>
-            <span class="badge bg-secondary">{{ generatedDocs.length }}</span>
+  </form>
+    </div>
+  </div>
+
+  <main class="salida-main" *ngIf="activeTab === 'salida'">
+    <section class="salida-kpis" aria-label="Resumen de salidas y documentos">
+      <article class="salida-kpi">
+        <div class="salida-kpi__head">
+          <div>
+            <span>Salidas registradas</span>
+            <strong>{{ generatedDocs.length }}</strong>
           </div>
-          <div class="card-body">
-            <div class="table-responsive">
-              <table class="table table-sm align-middle">
-                <thead>
-                  <tr>
-                    <th>Trabajador</th>
-                    <th>Cédula</th>
-                    <th>Estado</th>
-                    <th>Documento</th>
-                    <th class="text-end">Acciones</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr *ngFor="let d of pagedGeneratedDocs">
-                    <td>{{ d.employeeName }}</td>
-                    <td>{{ d.cedula }}</td>
-                    <td>{{ d.description }}</td>
-                    <td>
-                      <div class="d-flex align-items-center justify-content-between">
-                        <span class="me-2">{{ d.name }}</span>
-                      </div>
-                      <div class="mt-2" *ngIf="!d.validated">
-                        <input type="file" class="form-control form-control-sm" accept="application/pdf" (change)="onRowFileSelected(d, $event)">
-                        <div class="small text-muted mt-1" *ngIf="pendingRowFileNames[d.id]">
-                          <i class="fas fa-file-pdf me-1 text-danger"></i>{{ pendingRowFileNames[d.id] }} ({{ pendingRowFileSizes[d.id] }})
-                        </div>
-                      </div>
-                    </td>
-                    <td class="text-end text-nowrap">
-                      <ng-container *ngIf="!d.validated">
-                        <button type="button" class="btn btn-outline-primary btn-sm me-2" (click)="viewGeneratedDoc(d)" title="Ver PDF generado">
-                          <i class="fas fa-eye"></i>
-                        </button>
-                        <button type="button" class="btn btn-outline-secondary btn-sm me-2" (click)="downloadGeneratedDoc(d)" title="Descargar PDF generado">
-                          <i class="fas fa-download"></i>
-                        </button>
-                        <button type="button" class="btn btn-outline-warning btn-sm me-2" (click)="editGeneratedDoc(d)" title="Corregir entrega" [disabled]="loading">
-                          <i class="fas fa-pen"></i>
-                        </button>
-                        <button type="button" class="btn btn-success btn-sm me-2" (click)="uploadValidatedPdf(d)" [disabled]="loading || !pendingRowFiles[d.id] || d.id <= 0">
-                          <i class="fas fa-upload me-1"></i>Subir firmado
-                        </button>
-                        <button type="button" class="btn btn-outline-danger btn-sm" *ngIf="d.id > 0" (click)="deleteGeneratedDoc(d)" [disabled]="loading" title="Eliminar">
-                          <i class="fas fa-trash"></i>
-                        </button>
-                      </ng-container>
-                      <button type="button" class="btn btn-outline-primary btn-sm" *ngIf="d.validated" (click)="viewValidatedDoc(d)" title="Ver PDF validado">
-                        <i class="fas fa-eye"></i>
-                      </button>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+          <i class="salida-kpi__ico"><span class="material-symbols-outlined">bar_chart</span></i>
+        </div>
+        <div class="salida-bars">
+          <div class="salida-bars__plot">
+            <div *ngFor="let bar of salidaWeekBars">
+              <span [style.height.%]="bar.pct"></span>
             </div>
-            <div class="d-flex justify-content-between align-items-center mt-3" *ngIf="generatedDocs.length > docsPageSize">
-              <span class="small text-muted">Página {{ docsPage }} de {{ docsPageCount }} · {{ generatedDocs.length }} documentos. Los 10 más recientes están en la primera página.</span>
-              <div class="d-flex gap-2">
-                <button type="button" class="btn btn-outline-secondary btn-sm" (click)="docsPrev()" [disabled]="docsPage <= 1">Anterior</button>
-                <button type="button" class="btn btn-outline-secondary btn-sm" (click)="docsNext()" [disabled]="docsPage >= docsPageCount">Siguiente</button>
-              </div>
-            </div>
+          </div>
+          <div class="salida-bars__labels">
+            <small *ngFor="let bar of salidaWeekBars">{{ bar.label }}</small>
+          </div>
+        </div>
+      </article>
+
+      <article class="salida-kpi">
+        <div class="salida-kpi__head">
+          <div>
+            <span>Documentos validados</span>
+            <strong>{{ docsValidatedCount }}</strong>
+          </div>
+          <i class="salida-kpi__ico"><span class="material-symbols-outlined">verified</span></i>
+        </div>
+        <div class="salida-donut">
+          <div class="salida-donut__ring" [style.--pct]="docsValidatedPct + '%'">
+            <b>{{ docsValidatedPct }}%</b>
+          </div>
+          <p>{{ docsValidatedCount }} de {{ generatedDocs.length }} actas<br><small>Con firma y respaldo PDF validado.</small></p>
+        </div>
+      </article>
+
+      <article class="salida-kpi">
+        <div class="salida-kpi__head">
+          <div>
+            <span>Pendientes de firma</span>
+            <strong class="is-alert">{{ docsPendingCount }}</strong>
+          </div>
+          <i class="salida-kpi__ico is-alert"><span class="material-symbols-outlined">pending_actions</span></i>
+        </div>
+        <div class="salida-split">
+          <div class="salida-split__track">
+            <span class="is-ok" [style.width.%]="docsValidatedPct"></span>
+            <span class="is-alert" [style.width.%]="100 - docsValidatedPct"></span>
+          </div>
+          <div class="salida-split__meta">
+            <small>Listos para descargar</small>
+            <b>{{ generatedDocs.length ? (100 - docsValidatedPct) : 0 }}%</b>
+          </div>
+        </div>
+      </article>
+
+      <article class="salida-kpi">
+        <div class="salida-kpi__head">
+          <div>
+            <span>Por estado del acta</span>
+            <strong class="is-title">Validados y pendientes</strong>
+          </div>
+          <i class="salida-kpi__ico is-soft"><span class="material-symbols-outlined">donut_small</span></i>
+        </div>
+        <div class="salida-meters">
+          <div>
+            <div><span>Validados</span><b>{{ docsValidatedCount }}</b></div>
+            <i><em [style.width.%]="docsValidatedPct"></em></i>
+          </div>
+          <div>
+            <div><span>Pendientes</span><b>{{ docsPendingCount }}</b></div>
+            <i><em class="is-alert" [style.width.%]="generatedDocs.length ? (100 - docsValidatedPct) : 0"></em></i>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <section class="salida-table" id="documentos-generados" aria-labelledby="sec-docs-generados">
+      <div class="salida-table__bar">
+        <div class="salida-table__title">
+          <span class="material-symbols-outlined">picture_as_pdf</span>
+          <h2 id="sec-docs-generados">Documentos generados</h2>
+          <em>{{ filteredGeneratedDocs.length }}</em>
+        </div>
+        <div class="salida-table__tools">
+          <label class="salida-search">
+            <span class="material-symbols-outlined">search</span>
+            <input type="search" [ngModel]="docsSearch" (ngModelChange)="onDocsSearch($event)" [ngModelOptions]="{standalone: true}" placeholder="Buscar trabajador, cédula o acta...">
+          </label>
+          <div class="salida-pills">
+            <button type="button" [class.is-on]="docsFilter === 'all'" (click)="setDocsFilter('all')">Todos</button>
+            <button type="button" [class.is-on]="docsFilter === 'pending'" (click)="setDocsFilter('pending')">Pendientes</button>
+            <button type="button" [class.is-on]="docsFilter === 'validated'" (click)="setDocsFilter('validated')">Validados</button>
           </div>
         </div>
       </div>
-    </div>
-
-  </form>
+      <div class="salida-table__wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Trabajador</th>
+              <th>Cédula</th>
+              <th>Estado</th>
+              <th>Documento</th>
+              <th class="is-end">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let d of pagedGeneratedDocs">
+              <td class="is-name">{{ d.employeeName || '—' }}</td>
+              <td class="is-mono">{{ d.cedula || '—' }}</td>
+              <td>
+                <span class="salida-state" [class.is-ok]="d.validated" [class.is-wait]="!d.validated">
+                  <span class="material-symbols-outlined" *ngIf="d.validated">check_circle</span>
+                  {{ d.description }}
+                </span>
+              </td>
+              <td>
+                <div class="is-mono">{{ d.name }}</div>
+                <div class="salida-file" *ngIf="!d.validated">
+                  <input type="file" accept="application/pdf" (change)="onRowFileSelected(d, $event)">
+                  <small *ngIf="pendingRowFileNames[d.id]">{{ pendingRowFileNames[d.id] }} ({{ pendingRowFileSizes[d.id] }})</small>
+                </div>
+              </td>
+              <td class="is-end">
+                <div class="salida-actions" *ngIf="!d.validated">
+                  <button type="button" (click)="viewGeneratedDoc(d)" title="Ver PDF generado" aria-label="Ver documento"><span class="material-symbols-outlined">visibility</span></button>
+                  <button type="button" (click)="downloadGeneratedDoc(d)" title="Descargar PDF" aria-label="Descargar PDF"><span class="material-symbols-outlined">download</span></button>
+                  <button type="button" (click)="editGeneratedDoc(d)" title="Corregir entrega" [disabled]="loading" aria-label="Editar acta"><span class="material-symbols-outlined">edit</span></button>
+                  <button type="button" class="salida-btn salida-btn--primary salida-btn--sm" (click)="uploadValidatedPdf(d)" [disabled]="loading || !pendingRowFiles[d.id] || d.id <= 0">
+                    <span class="material-symbols-outlined">upload_file</span> Subir firmado
+                  </button>
+                  <button type="button" class="is-danger" *ngIf="d.id > 0" (click)="deleteGeneratedDoc(d)" [disabled]="loading" title="Eliminar" aria-label="Eliminar registro"><span class="material-symbols-outlined">delete</span></button>
+                </div>
+                <div class="salida-actions" *ngIf="d.validated">
+                  <button type="button" (click)="viewValidatedDoc(d)" title="Ver PDF validado" aria-label="Ver documento"><span class="material-symbols-outlined">visibility</span></button>
+                </div>
+              </td>
+            </tr>
+            <tr *ngIf="!pagedGeneratedDocs.length">
+              <td colspan="5" class="salida-empty">No hay actas para este filtro.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="salida-pager" *ngIf="filteredGeneratedDocs.length > docsPageSize">
+        <span>Página {{ docsPage }} de {{ docsPageCount }} · {{ filteredGeneratedDocs.length }} documentos</span>
+        <div>
+          <button type="button" (click)="docsPrev()" [disabled]="docsPage <= 1">Anterior</button>
+          <button type="button" (click)="docsNext()" [disabled]="docsPage >= docsPageCount">Siguiente</button>
+        </div>
+      </div>
+    </section>
+  </main>
 </div>
 
 <!-- Área imprimible — Acta de Entrega EPP -->
@@ -619,7 +719,7 @@
       </div>
       <div class="acta-title">
         <span>Acta de Entrega</span>
-        <span class="acta-doc-number">{{ outputForm.value.outputNumber || '—' }}</span>
+        <span class="acta-doc-number">{{ outputSnapshot.outputNumber || '—' }}</span>
       </div>
     </header>
 
@@ -639,7 +739,7 @@
         </div>
         <div class="acta-row">
           <div class="acta-label">DEPARTAMENTO:</div>
-          <div class="acta-value">{{ getSelectedEmployee()?.departmentName || outputForm.value.area || '—' }}</div>
+          <div class="acta-value">{{ getSelectedEmployee()?.departmentName || outputSnapshot.area || '—' }}</div>
         </div>
         <div class="acta-row">
           <div class="acta-label">CARGO:</div>
@@ -647,7 +747,7 @@
         </div>
         <div class="acta-row">
           <div class="acta-label">FECHA DE ENTREGA:</div>
-          <div class="acta-value">{{ formatActaDate(outputForm.value.outputDate) }}</div>
+          <div class="acta-value">{{ formatActaDate(outputSnapshot.outputDate) }}</div>
         </div>
       </div>
     </section>
@@ -660,8 +760,7 @@
             <th>Cantidad</th>
             <th>Talla</th>
             <th>Descripcion</th>
-            <th>Especificaciones Generales</th>
-            <th>Proveedor</th>
+            <th class="col-specs">Especificaciones Generales</th>
             <th>Marca</th>
             <th>Tiempo minimo de uso</th>
           </tr>
@@ -672,16 +771,15 @@
             <td>{{ d.quantity }}</td>
             <td>{{ d.issuedSize || '—' }}</td>
             <td class="text-start">{{ d.productName || d.variantCode || '—' }}</td>
-            <td class="text-start">
+            <td class="text-start col-specs">
               {{ d.generalSpecs || '—' }}
               <span *ngIf="d.techSheetPdf"> · ADJUNTO: Ficha técnica</span>
             </td>
-            <td>{{ d.supplierName || '—' }}</td>
             <td>{{ d.brand || 'NA' }}</td>
-            <td>{{ d.minUseTime || '1 AÑO' }}</td>
+            <td>{{ d.minUseTime || '—' }}</td>
           </tr>
           <tr *ngIf="!details.length">
-            <td colspan="8">Sin ítems</td>
+            <td colspan="7">Sin ítems</td>
           </tr>
         </tbody>
       </table>
@@ -697,7 +795,7 @@
         </div>
       </div>
       <ng-template #noObs>
-        <p>{{ outputForm.value.notes || 'Sin observaciones adicionales.' }}</p>
+        <p>{{ outputSnapshot.notes || 'Sin observaciones adicionales.' }}</p>
       </ng-template>
     </section>
 
@@ -843,11 +941,13 @@
     <div class="signed-viewer__body">
       <p class="acta-opening" *ngIf="!actaCanvasReady && !actaPreviewError">Abriendo el acta…</p>
       <p class="acta-opening" *ngIf="actaPreviewError">{{ actaPreviewError }}</p>
-      <div #actaSheet class="acta-sheet"></div>
       <iframe
         id="acta-preview-frame"
+        *ngIf="actaPreviewUrl"
+        [src]="actaPreviewUrl"
+        (load)="onActaFrameLoad()"
         title="Acta de entrega"
-        class="acta-print-frame"></iframe>
+        class="acta-visible-frame"></iframe>
     </div>
   </div>
 </div>

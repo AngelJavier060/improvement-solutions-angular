@@ -1,4 +1,4 @@
-import { Component, ElementRef, NgZone, OnDestroy, OnInit, ViewChild } from '@angular/core';
+import { Component, HostBinding, NgZone, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -21,7 +21,8 @@ import {
   CambioEppSolicitudService
 } from '../../../../../services/cambio-epp-solicitud.service';
 import { CambioEppPdfService } from '../../../../../services/cambio-epp-pdf.service';
-import { firstValueFrom, forkJoin, of } from 'rxjs';
+import { Subscription, firstValueFrom, forkJoin, of } from 'rxjs';
+import { TalentoHumanoThemeService, ThTheme } from '../../../../dashboard/usuario/talento-humano/services/talento-humano-theme.service';
 import { catchError, map } from 'rxjs/operators';
 
 @Component({
@@ -32,7 +33,11 @@ import { catchError, map } from 'rxjs/operators';
   styleUrls: ['./nueva-salida.component.scss']
 })
 export class NuevaSalidaComponent implements OnInit, OnDestroy {
-  @ViewChild('actaSheet') actaSheet?: ElementRef<HTMLElement>;
+  theme: ThTheme = 'light';
+  private themeSub?: Subscription;
+  @HostBinding('class.th-theme-dark') get themeDark(): boolean { return this.theme === 'dark'; }
+  @HostBinding('class.th-theme-panel') get themePanel(): boolean { return this.theme === 'panel'; }
+
   ruc: string = '';
   outputForm: FormGroup;
   loading = false;
@@ -41,6 +46,9 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
 
   /** Pestaña: salida normal o solicitudes firmadas de cambio EPP */
   activeTab: 'salida' | 'solicitudes' = 'salida';
+  salidaModalOpen = false;
+  docsSearch = '';
+  docsFilter: 'all' | 'pending' | 'validated' = 'all';
   cambioSolicitudes: CambioEppSolicitud[] = [];
   activeCambioSolicitud: CambioEppSolicitud | null = null;
   showSignedViewer = false;
@@ -95,6 +103,11 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
   businessName: string = '';
   /** Color corporativo del Acta de Entrega */
   private readonly actaNavy = '#1b365d';
+  private pdfMakeReady: Promise<any> | null = null;
+  private pdfBuilding = false;
+  private readonly imageDataCache = new Map<string, string>();
+  private readonly brandCache = new Map<number, string>();
+  private entryFacts: { specs: Map<number, string>; sheets: Map<number, string> } | null = null;
   // PDFs generados en la sesión (pendientes de validación y firma)
   private outputsById = new Map<number, InventoryOutput>();
   docsPage = 1;
@@ -156,7 +169,8 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
     private cambioEppSolicitudService: CambioEppSolicitudService,
     private cambioEppPdfService: CambioEppPdfService,
     private sanitizer: DomSanitizer,
-    private zone: NgZone
+    private zone: NgZone,
+    private themeService: TalentoHumanoThemeService
   ) {
     const today = new Date().toISOString().split('T')[0];
     this.outputForm = this.fb.group({
@@ -262,15 +276,95 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
     });
   }
 
-  private hasSupplierName(name?: string): boolean {
-    const value = String(name || '').trim();
-    return !!value && value !== '—' && value !== '-';
+  private hasBrand(value?: string): boolean {
+    const text = String(value || '').trim();
+    return !!text && text !== 'NA' && text !== '—' && text !== '-';
   }
 
-  /** Completa especificaciones y proveedor desde el catálogo y la última entrada confirmada. */
-  private async fillActaLineFacts(lines: Array<{ variantId?: number; generalSpecs?: string; supplierName?: string; techSheetPdf?: string }>): Promise<void> {
-    const missing = lines.some(line => !String(line.generalSpecs || '').trim() || !this.hasSupplierName(line.supplierName));
-    if (!missing || !this.ruc) return;
+  private brandFromAttributes(attrs: Array<{ attributeName?: string; attributeValue?: string }> | null | undefined): string {
+    const marca = (attrs || []).find(a => (a.attributeName || '').trim().toLowerCase() === 'marca');
+    return String(marca?.attributeValue || '').trim();
+  }
+
+  /** Tiempo mínimo guardado en el producto. El texto "1 AÑO" suelto era un valor fijo, no el del catálogo. */
+  private registeredUseTime(productName?: string, product?: { minUseTime?: string; name?: string } | null): string {
+    const direct = String(product?.minUseTime || '').trim();
+    if (direct) return direct;
+    const name = String(productName || product?.name || '').trim().toLowerCase();
+    if (!name) return '';
+    const found = (this.allProducts || []).find(p => String(p.name || '').trim().toLowerCase() === name);
+    return String(found?.minUseTime || '').trim();
+  }
+
+  private applyRegisteredUseTime(line: { productName?: string; minUseTime?: string }): void {
+    const registered = this.registeredUseTime(line.productName);
+    if (registered) {
+      line.minUseTime = registered;
+      return;
+    }
+    const current = String(line.minUseTime || '').trim();
+    if (!current || current === '1 AÑO') line.minUseTime = '—';
+  }
+
+  private async ensureProducts(): Promise<void> {
+    if ((this.allProducts || []).length || !this.ruc) return;
+    try {
+      const data = await firstValueFrom(this.productService.list(this.ruc).pipe(catchError(() => of([] as InventoryProduct[]))));
+      this.allProducts = data || [];
+      this.applyProductFilter();
+    } catch {
+      this.allProducts = this.allProducts || [];
+    }
+  }
+
+  /** Completa especificaciones, la marca de la variante y el tiempo de uso del producto. */
+  private async fillActaLineFacts(lines: Array<{ variantId?: number; generalSpecs?: string; brand?: string; techSheetPdf?: string; productName?: string; minUseTime?: string }>): Promise<void> {
+    if (!lines.length || !this.ruc) return;
+    await this.ensureProducts();
+    for (const line of lines) this.applyRegisteredUseTime(line);
+    const needCatalog = lines.some(line => !String(line.generalSpecs || '').trim());
+    if (needCatalog) {
+      const facts = await this.loadEntryFacts();
+      for (const line of lines) {
+        const id = Number(line.variantId || 0);
+        if (!id) continue;
+        if (!String(line.generalSpecs || '').trim() && facts.specs.has(id)) line.generalSpecs = facts.specs.get(id);
+        if (!line.techSheetPdf && facts.sheets.has(id)) line.techSheetPdf = facts.sheets.get(id);
+      }
+    }
+    await this.fillBrands(lines);
+  }
+
+  /** La marca vive en Variantes de este producto, no en la salida. */
+  private async fillBrands(lines: Array<{ variantId?: number; brand?: string }>): Promise<void> {
+    const ids = [...new Set(
+      lines
+        .filter(line => !this.hasBrand(line.brand))
+        .map(line => Number(line.variantId || 0))
+        .filter(id => id > 0)
+    )];
+    for (const line of lines) {
+      const cached = this.brandCache.get(Number(line.variantId || 0));
+      if (cached && !this.hasBrand(line.brand)) line.brand = cached;
+    }
+    const missing = ids.filter(id => !this.brandCache.has(id));
+    if (!missing.length || !this.ruc) return;
+    const rows = await firstValueFrom(forkJoin(missing.map(id =>
+      this.attrService.list(this.ruc, id).pipe(
+        map(attrs => ({ id, brand: this.brandFromAttributes(attrs) })),
+        catchError(() => of({ id, brand: '' }))
+      )
+    )));
+    for (const row of rows) this.brandCache.set(row.id, row.brand || '');
+    for (const line of lines) {
+      const brand = this.brandCache.get(Number(line.variantId || 0));
+      if (brand && !this.hasBrand(line.brand)) line.brand = brand;
+    }
+  }
+
+  /** Una sola lectura de entradas por sesión. Evita bajar todo el historial en cada clic. */
+  private async loadEntryFacts(): Promise<{ specs: Map<number, string>; sheets: Map<number, string> }> {
+    if (this.entryFacts) return this.entryFacts;
     let entries: any[] = [];
     try {
       entries = await firstValueFrom(this.entryService.list(this.ruc).pipe(catchError(() => of([] as any[]))));
@@ -279,11 +373,9 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
     }
     const specs = new Map<number, string>();
     const sheets = new Map<number, string>();
-    const suppliers = new Map<number, string>();
     const sorted = [...(entries || [])].sort((a, b) => String(b?.entryDate || '').localeCompare(String(a?.entryDate || '')));
     for (const entry of sorted) {
       if (entry?.status === 'ANULADO') continue;
-      const supplier = String(entry?.supplier?.name || entry?.supplierName || entry?.origin || '').trim();
       for (const detail of entry?.details || []) {
         const variant = detail?.variant || {};
         const id = Number(detail?.variantId || variant?.id || 0);
@@ -292,21 +384,38 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
         if (spec && !specs.has(id)) specs.set(id, spec);
         const sheet = String(variant?.techSheetPdf || '').trim();
         if (sheet && !sheets.has(id)) sheets.set(id, sheet);
-        if (supplier && !suppliers.has(id)) suppliers.set(id, supplier);
       }
     }
-    for (const line of lines) {
-      const id = Number(line.variantId || 0);
-      if (!id) continue;
-      if (!String(line.generalSpecs || '').trim() && specs.has(id)) line.generalSpecs = specs.get(id);
-      if (!line.techSheetPdf && sheets.has(id)) line.techSheetPdf = sheets.get(id);
-      if (!this.hasSupplierName(line.supplierName) && suppliers.has(id)) line.supplierName = suppliers.get(id);
+    this.entryFacts = { specs, sheets };
+    return this.entryFacts;
+  }
+
+  private loadPdfMake(): Promise<any> {
+    if (!this.pdfMakeReady) {
+      this.pdfMakeReady = (async () => {
+        const pdfMakeImport: any = await import('pdfmake/build/pdfmake');
+        const pdfFontsImport: any = await import('pdfmake/build/vfs_fonts');
+        const pdfMake: any = pdfMakeImport?.default || pdfMakeImport;
+        const pdfFonts: any = pdfFontsImport?.default || pdfFontsImport;
+        const vfs = pdfFonts?.pdfMake?.vfs || pdfFonts?.vfs;
+        if (vfs) pdfMake.vfs = vfs;
+        return pdfMake;
+      })();
     }
+    return this.pdfMakeReady;
   }
 
   // Generar PDF Acta de Entrega EPP (diseño corporativo).
   // fromOutput: rearmar un acta ya guardada (la fila no tiene el archivo en memoria).
   async generatePdf(fromOutput?: InventoryOutput, mode: 'open' | 'download' = 'open'): Promise<void> {
+    if (this.pdfBuilding) return;
+    this.pdfBuilding = true;
+    if (mode === 'open') {
+      this.actaPreviewOpen = true;
+      this.actaCanvasReady = false;
+      this.actaPreviewError = '';
+      this.actaPreviewAllowDownload = true;
+    }
     try {
       const actaLines = fromOutput
         ? (fromOutput.details || []).map(d => ({
@@ -316,25 +425,20 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
             generalSpecs: d.generalSpecs || '',
             supplierName: d.supplierName || '—',
             brand: d.brand || 'NA',
-            minUseTime: d.minUseTime || '1 AÑO'
+            minUseTime: d.minUseTime || ''
           }))
         : this.details;
+      const pdfMakePromise = this.loadPdfMake();
       await this.fillActaLineFacts(actaLines);
       if (!actaLines.length) {
+        this.actaPreviewOpen = false;
         this.errorMessage = fromOutput
           ? 'Esta salida no tiene productos para rearmar el PDF.'
           : 'Agregue al menos un producto para generar el PDF.';
         window.scrollTo({ top: 0, behavior: 'smooth' });
         return;
       }
-      const pdfMakeImport: any = await import('pdfmake/build/pdfmake');
-      const pdfFontsImport: any = await import('pdfmake/build/vfs_fonts');
-      const pdfMake: any = pdfMakeImport?.default || pdfMakeImport;
-      const pdfFonts: any = pdfFontsImport?.default || pdfFontsImport;
-      const vfs = pdfFonts?.pdfMake?.vfs || pdfFonts?.vfs;
-      if (vfs) {
-        pdfMake.vfs = vfs;
-      }
+      const pdfMake: any = await pdfMakePromise;
 
       const storedEmp = fromOutput
         ? this.employees.find(e => Number(e.id) === Number(fromOutput.employeeId))
@@ -364,10 +468,13 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
       const companyLegal = companyName.toLowerCase().startsWith('la empresa')
         ? companyName
         : `la empresa ${companyName}`;
-      const actaPhoto = await this.pdfSafeImage(fromOutput
+      const rawPhoto = fromOutput
         ? await this.photoDataUrlFor(storedEmp)
-        : (await this.refreshEmployeePhotoDataUrl(), this.employeePhotoDataUrl));
-      const actaSign = fromOutput ? '' : await this.pdfSafeImage(this.signatureDataUrl);
+        : (await this.refreshEmployeePhotoDataUrl(), this.employeePhotoDataUrl);
+      const [actaPhoto, actaSign] = await Promise.all([
+        this.shrinkForPdf(await this.pdfSafeImage(rawPhoto), 180, 210),
+        fromOutput ? Promise.resolve('') : this.pdfSafeImage(this.signatureDataUrl)
+      ]);
       const actaNotes = String(v?.notes || '').replace(/\[[^\]]+\]/g, ' ').replace(/\s+/g, ' ').trim();
 
       const adminLabel = (t: string) => ({
@@ -386,7 +493,7 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
 
       // Precargar imágenes de productos para observaciones
       const detailImages = await Promise.all(
-        actaLines.map(async (d) => this.pdfSafeImage(await this.linePhotoDataUrl(d)))
+        actaLines.map(async (d) => this.shrinkForPdf(await this.pdfSafeImage(await this.linePhotoDataUrl(d)), 140, 140))
       );
 
       const borderLayout = {
@@ -430,16 +537,15 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
           bodyCell(String(d.quantity || 0)),
           bodyCell(d.issuedSize || '—'),
           bodyCell(d.productName || d.variantCode || '—', 'left'),
-          bodyCell(specs || '—', 'left', 6.5),
-          bodyCell(d.supplierName || '—'),
+          bodyCell(specs || '—', 'left', 8),
           bodyCell(d.brand || 'NA'),
-          bodyCell(d.minUseTime || '1 AÑO')
+          bodyCell(d.minUseTime || '—')
         ];
       });
       if (!eppRows.length) {
         eppRows.push([
           bodyCell('—'), bodyCell('—'), bodyCell('—'), bodyCell('Sin ítems', 'left'),
-          bodyCell('—', 'left'), bodyCell('—'), bodyCell('—'), bodyCell('—')
+          bodyCell('—', 'left'), bodyCell('—'), bodyCell('—')
         ]);
       }
 
@@ -483,7 +589,7 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
       if (!this.businessLogoDataUrl) {
         await this.ensureBusinessLogo();
       }
-      const actaLogo = await this.pdfSafeImage(this.businessLogoDataUrl);
+      const actaLogo = await this.shrinkForPdf(await this.pdfSafeImage(this.businessLogoDataUrl), 240, 96);
       const docDefinition: any = {
         pageSize: 'A4',
         pageMargins: [28, 22, 28, 20],
@@ -555,7 +661,7 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
           {
             table: {
               headerRows: 1,
-              widths: [22, 32, 34, 88, '*', 78, 42, 48],
+              widths: [22, 32, 36, 88, '*', 58, 52],
               body: [
                 [
                   headerCell('Item No.'),
@@ -563,7 +669,6 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
                   headerCell('Talla'),
                   headerCell('Descripcion'),
                   headerCell('Especificaciones Generales'),
-                  headerCell('Proveedor'),
                   headerCell('Marca'),
                   headerCell('Tiempo minimo de uso')
                 ],
@@ -732,8 +837,11 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
       });
       this.pdfGenerated = true;
     } catch (err) {
+      this.actaPreviewOpen = false;
       this.errorMessage = 'Para generar PDF se requiere instalar pdfmake. Use: npm i pdfmake';
       window.scrollTo({ top: 0, behavior: 'smooth' });
+    } finally {
+      this.pdfBuilding = false;
     }
   }
 
@@ -744,52 +852,47 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
     this.actaPreviewAllowDownload = allowDownload;
     this.actaCanvasReady = false;
     this.actaPreviewError = '';
+    this.actaPreviewUrl = this.sanitizer.bypassSecurityTrustResourceUrl(url);
     this.actaPreviewOpen = true;
-    setTimeout(() => this.paintActaSheet(url), 0);
   }
 
-  /** Dibuja la hoja al ancho de la ventana. El visor del navegador la dejaba chica. */
-  private async paintActaSheet(url: string): Promise<void> {
-    const host = this.actaSheet?.nativeElement;
-    if (!host || !this.actaPreviewOpen) return;
-    host.innerHTML = '';
-    try {
-      const pdfjsLib: any = await import('pdfjs-dist/build/pdf');
-      const lib = pdfjsLib?.default || pdfjsLib;
-      lib.GlobalWorkerOptions.workerSrc = this.pdfWorkerUrl();
-      const data = await (await fetch(url)).arrayBuffer();
-      const pdf = await lib.getDocument({ data }).promise;
-      const width = Math.max(host.clientWidth || 0, 860);
-      for (let i = 1; i <= pdf.numPages; i++) {
-        const page = await pdf.getPage(i);
-        const base = page.getViewport({ scale: 1 });
-        const viewport = page.getViewport({ scale: width / base.width });
+  onActaFrameLoad(): void {
+    if (!this.actaPreviewOpen || !this.actaPreviewRaw) return;
+    this.actaCanvasReady = true;
+    this.actaPreviewError = '';
+  }
+
+  /** Baja el peso de la foto antes de meterla en el PDF. */
+  private shrinkForPdf(dataUrl: string, maxW: number, maxH: number): Promise<string> {
+    const value = String(dataUrl || '');
+    if (!value.startsWith('data:image/')) return Promise.resolve('');
+    return new Promise(resolve => {
+      const img = new Image();
+      img.onload = () => {
+        const w = img.naturalWidth || 1;
+        const h = img.naturalHeight || 1;
+        const scale = Math.min(1, maxW / w, maxH / h);
+        if (scale >= 0.95 && /^data:image\/jpeg/i.test(value)) {
+          resolve(value);
+          return;
+        }
         const canvas = document.createElement('canvas');
-        canvas.width = Math.floor(viewport.width);
-        canvas.height = Math.floor(viewport.height);
-        canvas.className = 'acta-sheet-page';
-        host.appendChild(canvas);
+        canvas.width = Math.max(1, Math.round(w * scale));
+        canvas.height = Math.max(1, Math.round(h * scale));
         const ctx = canvas.getContext('2d');
-        if (!ctx) continue;
-        await page.render({ canvasContext: ctx, viewport }).promise;
-      }
-      this.zone.run(() => {
-        this.actaCanvasReady = pdf.numPages > 0;
-        this.actaPreviewError = this.actaCanvasReady ? '' : 'No se pudo mostrar la hoja.';
-      });
-    } catch {
-      this.zone.run(() => {
-        this.actaCanvasReady = false;
-        this.actaPreviewError = 'No se pudo mostrar la hoja.';
-        host.innerHTML = '';
-      });
-    }
-  }
-
-  private pdfWorkerUrl(): string {
-    const base = document.querySelector('base')?.getAttribute('href') || '/';
-    const prefix = base.endsWith('/') ? base : `${base}/`;
-    return `${prefix}assets/pdf.worker.min.js`;
+        if (!ctx) {
+          resolve(value);
+          return;
+        }
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const jpeg = canvas.toDataURL('image/jpeg', 0.72);
+        resolve(jpeg.startsWith('data:image/jpeg') ? jpeg : value);
+      };
+      img.onerror = () => resolve('');
+      img.src = value;
+    });
   }
 
   private async pdfSafeImage(raw: string): Promise<string> {
@@ -850,34 +953,34 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
   }
 
   viewGeneratedDoc(d: { id: number; generatedUrl?: string; name?: string }): void {
+    const cached = d?.generatedUrl || '';
+    if (cached) {
+      this.openActaPreview(cached, d.name || 'acta.pdf', true);
+      return;
+    }
     const output = this.outputsById.get(Number(d?.id));
     if (output) {
       this.generatePdf(output, 'open');
       return;
     }
-    const url = d?.generatedUrl || '';
-    if (!url) {
-      this.errorMessage = 'No se encontró la salida para volver a armar el PDF.';
-      return;
-    }
-    this.openActaPreview(url, d.name || 'acta.pdf', true);
+    this.errorMessage = 'No se encontró la salida para volver a armar el PDF.';
   }
 
   downloadGeneratedDoc(d: { id: number; generatedUrl?: string; name?: string }): void {
+    const cached = d?.generatedUrl || '';
+    if (cached) {
+      const a = document.createElement('a');
+      a.href = cached;
+      a.download = d.name || 'acta.pdf';
+      a.click();
+      return;
+    }
     const output = this.outputsById.get(Number(d?.id));
     if (output) {
       this.generatePdf(output, 'download');
       return;
     }
-    const url = d?.generatedUrl || '';
-    if (!url) {
-      this.errorMessage = 'No se encontró la salida para descargar el PDF.';
-      return;
-    }
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = d.name || 'acta.pdf';
-    a.click();
+    this.errorMessage = 'No se encontró la salida para descargar el PDF.';
   }
 
   viewValidatedDoc(d: { id: number; validatedUrl?: string; url?: string; name?: string }): void {
@@ -910,12 +1013,7 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
       frame.contentWindow?.focus();
       frame.contentWindow?.print();
     };
-    if (frame.getAttribute('src') === this.actaPreviewRaw) {
-      print();
-      return;
-    }
-    frame.onload = () => print();
-    frame.src = this.actaPreviewRaw;
+    print();
   }
 
   /** Fecha tipo 11-may-2026 para el Acta */
@@ -932,6 +1030,8 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
   }
 
   ngOnInit(): void {
+    this.theme = this.themeService.current;
+    this.themeSub = this.themeService.theme$.subscribe(theme => this.theme = theme);
     this.preloadPdfLibs();
     this.ruc = this.route.parent?.snapshot.params['ruc'] || '';
     this.loadEmployees();
@@ -1054,7 +1154,78 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
 
   setTab(tab: 'salida' | 'solicitudes'): void {
     this.activeTab = tab;
-    if (tab === 'solicitudes') this.loadCambioSolicitudes();
+    if (tab === 'solicitudes') {
+      this.salidaModalOpen = false;
+      this.loadCambioSolicitudes();
+    }
+  }
+
+  openSalidaModal(): void {
+    this.activeTab = 'salida';
+    this.salidaModalOpen = true;
+  }
+
+  closeSalidaModal(): void {
+    this.salidaModalOpen = false;
+  }
+
+  setDocsFilter(filter: 'all' | 'pending' | 'validated'): void {
+    this.docsFilter = filter;
+    this.docsPage = 1;
+  }
+
+  onDocsSearch(value: string): void {
+    this.docsSearch = value;
+    this.docsPage = 1;
+  }
+
+  get filteredGeneratedDocs(): typeof this.generatedDocs {
+    const q = this.docsSearch.trim().toLowerCase();
+    return (this.generatedDocs || []).filter(d => {
+      if (this.docsFilter === 'pending' && d.validated) return false;
+      if (this.docsFilter === 'validated' && !d.validated) return false;
+      if (!q) return true;
+      return `${d.employeeName || ''} ${d.cedula || ''} ${d.name || ''}`.toLowerCase().includes(q);
+    });
+  }
+
+  get docsValidatedCount(): number {
+    return (this.generatedDocs || []).filter(d => d.validated).length;
+  }
+
+  get docsPendingCount(): number {
+    return Math.max(0, (this.generatedDocs || []).length - this.docsValidatedCount);
+  }
+
+  get docsValidatedPct(): number {
+    const total = (this.generatedDocs || []).length;
+    return total ? Math.round((this.docsValidatedCount / total) * 100) : 0;
+  }
+
+  get salidaPeriodLabel(): string {
+    const months = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+    const now = new Date();
+    const company = this.businessName || 'Inventario';
+    return `${company} · Bodega · ${months[now.getMonth()]} ${now.getFullYear()}`;
+  }
+
+  get salidaWeekBars(): Array<{ label: string; pct: number }> {
+    const names = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+    const today = new Date();
+    const bars: Array<{ label: string; count: number }> = [];
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(today);
+      d.setDate(today.getDate() - i);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      let count = 0;
+      for (const doc of this.generatedDocs || []) {
+        const date = String(this.outputsById.get(doc.id)?.outputDate || '').slice(0, 10);
+        if (date === key) count += 1;
+      }
+      bars.push({ label: names[d.getDay()], count });
+    }
+    const max = Math.max(1, ...bars.map(b => b.count));
+    return bars.map(b => ({ label: b.label, pct: b.count ? Math.max(8, Math.round((b.count / max) * 100)) : 0 }));
   }
 
   prepareCambioEntrega(s: CambioEppSolicitud): void {
@@ -1062,6 +1233,7 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
     this.successMessage = '';
     this.activeCambioSolicitud = s;
     this.activeTab = 'salida';
+    this.salidaModalOpen = true;
     this.createdOutputId = null;
     this.documentUploaded = false;
     this.pdfGenerated = false;
@@ -1416,6 +1588,7 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.themeSub?.unsubscribe();
     this.closeSignedViewer();
   }
 
@@ -1664,14 +1837,14 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
     // Solo activos para nuevas entregas/préstamos (los inactivos quedan en historial/auditoría).
     this.employeeService.getActiveEmployeesByBusinessRuc(this.ruc).subscribe({
       next: (data) => {
-        this.employees = (data || []).filter(e => EmployeeService.isEmployeeActive(e));
+        this.employees = this.sortEmployees((data || []).filter(e => EmployeeService.isEmployeeActive(e)));
         this.refreshGeneratedDocsFromBackend();
       },
       error: () => {
         // Fallback: lista completa filtrada en cliente
         this.employeeService.getEmployeesByBusinessRuc(this.ruc).subscribe({
           next: (all) => {
-            this.employees = (all || []).filter(e => EmployeeService.isEmployeeActive(e));
+            this.employees = this.sortEmployees((all || []).filter(e => EmployeeService.isEmployeeActive(e)));
             this.refreshGeneratedDocsFromBackend();
           },
           error: () => {
@@ -1906,7 +2079,7 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
       techSheetPdf: variant.techSheetPdf || '',
       brand: 'NA',
       supplierName: '—',
-      minUseTime: '1 AÑO'
+      minUseTime: this.registeredUseTime(product.name, product) || '—'
     };
 
     this.details.push(detail);
@@ -2086,7 +2259,6 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
           this.successMessage = 'Salida registrada en BORRADOR. PDF generado automáticamente para impresión.';
           // Generar PDF automáticamente antes de bloquear/limpiar
           this.generatePdf().finally(() => this.lockAfterCreate());
-          window.scrollTo({ top: 0, behavior: 'smooth' });
         } else {
           this.onSuccessFinal();
         }
@@ -2105,6 +2277,8 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
 
   editGeneratedDoc(d: { id: number; validated?: boolean; employeeName?: string; cedula?: string }): void {
     if (d?.validated) return;
+    this.salidaModalOpen = true;
+    this.activeTab = 'salida';
     const output = this.outputsById.get(Number(d?.id));
     if (!output?.id) {
       this.errorMessage = 'No se encontró la entrega para corregirla.';
@@ -2144,10 +2318,11 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
       generalSpecs: line.generalSpecs || '',
       brand: line.brand || 'NA',
       supplierName: line.supplierName || '—',
-      minUseTime: line.minUseTime || '1 AÑO',
+      minUseTime: line.minUseTime || '',
       itemCondition: line.itemCondition || 'NUEVO'
     }));
     this.lotOptions = {};
+    void this.fillActaLineFacts(this.details);
     this.errorMessage = '';
     this.successMessage = `Corrigiendo ${output.outputNumber}. El número no cambia. Al guardar se actualiza el PDF.`;
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -2237,18 +2412,16 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
   }
 
   private lockAfterCreate(): void {
-    // Bloquear el formulario y limpiar campos para iniciar solo la subida de PDF
+    // Deja la entrega a la vista: el trabajador no se borra.
+    // Solo se bloquea para que no se cambie mientras se imprime o se adjunta el PDF.
     this.editingDraftId = null;
-    try { this.outputForm.reset(); } catch {}
-    try { this.outputForm.disable({ emitEvent: false }); } catch {}
-    this.details = [];
-    this.lotOptions = {};
     this.formLocked = true;
-    // Mantener estados de documento para permitir la subida
+    try { this.outputForm.disable({ emitEvent: false }); } catch {}
     this.selectedFile = null;
     this.documentFileName = '';
     this.documentFileSize = '';
     this.pdfGenerated = false;
+    this.refreshGeneratedDocsFromBackend();
   }
 
   newProcess(): void {
@@ -2345,8 +2518,20 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
     return `/api/files/${imagePath}`;
   }
 
+  /** Incluye campos desactivados. form.value los omite y el trabajador desaparecía al guardar. */
+  get outputSnapshot(): any {
+    if (!this.outputForm) return {};
+    return this.outputForm.getRawValue();
+  }
+
+  employeeOptionLabel(e: EmployeeResponse): string {
+    const raw = `${e?.nombres || ''} ${e?.apellidos || ''}`.trim() || (e?.name || '').trim() || 'Sin nombre';
+    const name = raw.toLocaleUpperCase('es');
+    return e?.cedula ? `${name} · ${e.cedula}` : name;
+  }
+
   getSelectedEmployee(): EmployeeResponse | null {
-    const id = this.outputForm?.value?.employeeId;
+    const id = this.outputSnapshot?.employeeId;
     if (!id) return null;
     return this.employees.find(e => Number(e.id) === Number(id)) || null;
   }
@@ -2358,6 +2543,19 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
     const apellidos = (e.apellidos || '').toString().trim();
     if (nombres || apellidos) return `${nombres} ${apellidos}`.trim();
     return e.name || '';
+  }
+
+  private sortEmployees(list: EmployeeResponse[]): EmployeeResponse[] {
+    return [...(list || [])].sort((a, b) => this.employeeOptionLabel(a).localeCompare(this.employeeOptionLabel(b), 'es'));
+  }
+
+  private workerFromNotes(notes?: string): { name: string; cedula: string } {
+    const match = String(notes || '').match(/\[TRABAJADOR:([^\]]+)\]/);
+    if (!match) return { name: '', cedula: '' };
+    const body = match[1].trim();
+    const cedula = body.match(/CED:([^\s|]+)/i)?.[1] || '';
+    const name = body.replace(/\|\s*CED:.*/i, '').trim();
+    return { name, cedula };
   }
 
   // === Documentos Generados persistentes (desde backend) ===
@@ -2399,8 +2597,11 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
     validated: boolean; employeeName: string; cedula: string; description: string;
   } {
     const emp = this.employees.find(e => Number(e.id) === Number(o.employeeId));
-    const employeeName = emp ? `${(emp.nombres || '').toString().trim()} ${(emp.apellidos || '').toString().trim()}`.trim() || (emp.name || '') : '';
-    const cedula = emp?.cedula || '';
+    const fromNotes = this.workerFromNotes(o.notes);
+    const employeeName = emp
+      ? `${(emp.nombres || '').toString().trim()} ${(emp.apellidos || '').toString().trim()}`.trim() || (emp.name || '')
+      : fromNotes.name;
+    const cedula = emp?.cedula || fromNotes.cedula;
     const name = `Acta-Entrega-EPP-${o.outputNumber}.pdf`;
     const validated = !!o.documentImage;
     const validatedUrl = validated ? this.resolveStoredFileUrl(o.documentImage || '') : '';
@@ -2457,9 +2658,7 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
   }
 
   private preloadPdfLibs(): void {
-    void import('pdfmake/build/pdfmake');
-    void import('pdfmake/build/vfs_fonts');
-    void import('pdfjs-dist/build/pdf');
+    void this.loadPdfMake();
   }
 
   private async imageMime(blob: Blob): Promise<string> {
@@ -2538,35 +2737,36 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
   }
 
   private async linePhotoDataUrl(line: { productImage?: string; productName?: string }): Promise<string> {
-    const path = this.lineImagePath(line);
-    if (!path) return '';
-    const clean = path.replace(/^\/+/, '');
-    const fileOnly = clean.split('/').pop() || clean;
-    const candidates = [
-      /^https?:\/\//i.test(path) ? path : '',
-      path.startsWith('/api/') ? path : '',
-      this.fileService.getFileUrl(clean),
-      `/api/files/${clean}`,
-      this.fileService.getFileDirectoryUrl('products', fileOnly, false),
-      `/api/files/products/${fileOnly}`
-    ].filter(Boolean);
-    for (const url of candidates) {
-      const data = await this.toDataUrlWithAuth(url);
-      if (data.startsWith('data:image')) return data;
-    }
-    return '';
+    return this.cachedFileImage(this.lineImagePath(line), 'products');
   }
 
   private async photoDataUrlFor(emp: EmployeeResponse | null | undefined): Promise<string> {
     const imagePath = (emp as any)?.imagePath || (emp as any)?.profile_picture || (emp as any)?.photo || (emp as any)?.foto || '';
     if (!imagePath || typeof imagePath !== 'string') return '';
-    const clean = String(imagePath).replace(/^\/+/, '').replace(/\\/g, '/');
+    return this.cachedFileImage(imagePath, 'profiles');
+  }
+
+  /** Una descarga por archivo. Los clics siguientes reutilizan la imagen. */
+  private async cachedFileImage(path: string, folder: string): Promise<string> {
+    const clean = String(path || '').trim().replace(/^\/+/, '').replace(/\\/g, '/');
+    if (!clean) return '';
+    const key = `${folder}|${clean}`;
+    if (this.imageDataCache.has(key)) return this.imageDataCache.get(key) || '';
     const fileOnly = clean.split('/').pop() || clean;
-    const url = /^https?:\/\//i.test(clean)
-      ? clean
-      : this.fileService.getFileDirectoryUrl('profiles', fileOnly, false);
-    const data = await this.toDataUrlWithAuth(url);
-    return data && data.startsWith('data:image') ? data : '';
+    const urls = /^https?:\/\//i.test(clean) || clean.startsWith('api/')
+      ? [clean.startsWith('api/') ? `/${clean}` : clean]
+      : [
+          clean.includes('/') ? this.fileService.getFileUrl(clean) : '',
+          this.fileService.getFileDirectoryUrl(folder, fileOnly, false)
+        ].filter(Boolean);
+    let data = '';
+    for (const url of urls) {
+      data = await this.toDataUrlWithAuth(url);
+      if (data.startsWith('data:image')) break;
+      data = '';
+    }
+    this.imageDataCache.set(key, data);
+    return data;
   }
 
   private async refreshEmployeePhotoDataUrl(): Promise<void> {
@@ -2576,29 +2776,7 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
       this.employeePhotoDataUrl = '';
       return;
     }
-    const clean = String(imagePath).replace(/^\/+/, '').replace(/\\/g, '/');
-    const candidates: string[] = [];
-    if (/^https?:\/\//i.test(clean)) {
-      candidates.push(clean);
-    } else {
-      const fileOnly = clean.split('/')?.pop() || clean;
-      candidates.push(this.fileService.getFileDirectoryUrl('profiles', fileOnly, false));
-      candidates.push(this.employeeService.getEmployeePhotoUrl(fileOnly));
-      if (clean.includes('/')) {
-        candidates.push(this.fileService.getFileUrl(clean));
-      }
-      // Rutas típicas del backend
-      candidates.push(`/api/files/profiles/${fileOnly}`);
-      candidates.push(`/api/files/download/profiles/${fileOnly}`);
-    }
-    let dataUrl = '';
-    for (const url of candidates) {
-      if (!url) continue;
-      dataUrl = await this.toDataUrlWithAuth(url);
-      if (dataUrl && dataUrl.startsWith('data:image')) break;
-      dataUrl = '';
-    }
-    this.employeePhotoDataUrl = dataUrl;
+    this.employeePhotoDataUrl = await this.cachedFileImage(imagePath, 'profiles');
   }
 
   // === Firma en canvas (mouse/touch) ===
@@ -2752,12 +2930,12 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
   }
 
   get docsPageCount(): number {
-    return Math.max(1, Math.ceil((this.generatedDocs || []).length / this.docsPageSize));
+    return Math.max(1, Math.ceil(this.filteredGeneratedDocs.length / this.docsPageSize));
   }
 
   get pagedGeneratedDocs(): typeof this.generatedDocs {
     const start = (this.docsPage - 1) * this.docsPageSize;
-    return (this.generatedDocs || []).slice(start, start + this.docsPageSize);
+    return this.filteredGeneratedDocs.slice(start, start + this.docsPageSize);
   }
 
   docsPrev(): void {

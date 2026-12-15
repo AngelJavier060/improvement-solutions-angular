@@ -457,6 +457,15 @@ $font: 'Inter', sans-serif;
 }
 
 // ── Inline Cells ─────────────────────────────────────────────────────
+.cat-use {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: $on-surface;
+}
+
 .cat-code {
   font-family: 'Courier New', monospace;
   font-size: 0.75rem;

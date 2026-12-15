@@ -8,6 +8,7 @@ import { InventoryVariantAttributeService, VariantAttribute } from '../../../../
 import { InventorySupplierService, InventorySupplier } from '../../../../../services/inventory-supplier.service';
 import { InventoryCategoryService, InventoryCategory } from '../../../../../services/inventory-category.service';
 import { InventoryEntryService, InventoryEntry } from '../../../../../services/inventory-entry.service';
+import { InventoryOutputService, InventoryOutput } from '../../../../../services/inventory-output.service';
 import { FileService } from '../../../../../services/file.service';
 import { AuthService } from '../../../../../core/services/auth.service';
 import {
@@ -124,6 +125,7 @@ export class CatalogoProductosComponent implements OnInit {
     private supplierService: InventorySupplierService,
     private categoryService: InventoryCategoryService,
     private entryService: InventoryEntryService,
+    private outputService: InventoryOutputService,
     private fileService: FileService,
     private auth: AuthService
   ) {}
@@ -923,7 +925,8 @@ export class CatalogoProductosComponent implements OnInit {
       subcategoryPrefix: section,
       unitOfMeasure: 'UND',
       status: 'ACTIVO',
-      name: this.sectionLabelForPrefix(section)
+      name: this.sectionLabelForPrefix(section),
+      minUseTime: ''
     });
     this.nameAutoFromSection = true;
     this.onProductKindChange();
@@ -1023,6 +1026,7 @@ export class CatalogoProductosComponent implements OnInit {
       minQty: 0,
       initialQty: null,
       initialUnitCost: 0,
+      stockQty: null,
       generalSpecs: ''
     });
   }
@@ -1041,6 +1045,7 @@ export class CatalogoProductosComponent implements OnInit {
       minQty: variant.minQty || 0,
       initialQty: null,
       initialUnitCost: 0,
+      stockQty: this.toNum((variant as any).currentQty),
       generalSpecs: (variant as any).generalSpecs || ''
     });
     if (variant.id) {
@@ -1161,7 +1166,8 @@ export class CatalogoProductosComponent implements OnInit {
       subcategoryPrefix: [firstSec],
       unitOfMeasure: ['UND'],
       status: ['ACTIVO', Validators.required],
-      description: ['']
+      description: [''],
+      minUseTime: ['', [Validators.maxLength(80)]]
     });
     this.productForm.get('familyCode')?.valueChanges.subscribe((code: string) => {
       if (this.fillingForm) return;
@@ -1200,6 +1206,7 @@ export class CatalogoProductosComponent implements OnInit {
       /** Solo al crear: ingreso inicial a bodega (genera entrada confirmada). */
       initialQty: [null as number | null],
       initialUnitCost: [0],
+      stockQty: [null as number | null],
       generalSpecs: ['', [Validators.maxLength(500)]]
     });
   }
@@ -1224,6 +1231,7 @@ export class CatalogoProductosComponent implements OnInit {
         minQty: 0,
         initialQty: null,
         initialUnitCost: 0,
+        stockQty: null,
         generalSpecs: ''
       });
     }
@@ -1284,6 +1292,69 @@ export class CatalogoProductosComponent implements OnInit {
     const d = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
     return `ING-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+  }
+
+  /** Deja el stock de la variante en el número escrito: suma si sube, baja si baja. */
+  private applyStockDelta(variantId: number, delta: number, onDone?: (ok: boolean) => void): void {
+    if (!this.canWrite || !variantId || Math.abs(delta) < 0.001) {
+      onDone?.(false);
+      return;
+    }
+    const user = this.auth.getCurrentUser();
+    const who = (user?.name || user?.username || 'Sistema') as string;
+    const qty = Math.abs(delta);
+    if (delta > 0) {
+      const entry: InventoryEntry = {
+        entryNumber: this.buildEntryNumber(),
+        entryDate: new Date().toISOString().slice(0, 10),
+        entryType: 'AJUSTE',
+        receivedBy: who,
+        authorizedBy: who,
+        notes: `Ajuste de stock desde el catálogo · ${this.selectedProduct?.name || ''}`,
+        status: 'BORRADOR',
+        details: [{
+          variantId,
+          quantity: qty,
+          unitCost: 0,
+          taxPercentage: 0,
+          taxAmount: 0,
+          totalCost: 0,
+          itemCondition: 'NUEVO'
+        }]
+      };
+      this.entryService.create(this.ruc, entry).subscribe({
+        next: (created) => {
+          const id = Number(created?.id);
+          if (!id) { onDone?.(true); return; }
+          this.entryService.confirm(this.ruc, id).subscribe({
+            next: () => onDone?.(true),
+            error: () => onDone?.(false)
+          });
+        },
+        error: () => onDone?.(false)
+      });
+      return;
+    }
+    const output: InventoryOutput = {
+      outputNumber: `AJ-BAJA-${Date.now()}`,
+      outputDate: new Date().toISOString().slice(0, 10),
+      outputType: 'BAJA',
+      authorizedBy: who,
+      notes: `Ajuste de stock desde el catálogo · ${this.selectedProduct?.name || ''}`,
+      status: 'BORRADOR',
+      details: [{ variantId, quantity: qty, unitCost: 0, totalCost: 0 }]
+    };
+    this.outputService.create(this.ruc, output).subscribe({
+      next: (created) => {
+        const id = Number(created?.id);
+        if (!id) { onDone?.(true); return; }
+        this.outputService.confirm(this.ruc, id).subscribe({
+          next: () => onDone?.(true),
+          error: () => onDone?.(false)
+        });
+      },
+      error: () => onDone?.(false)
+    });
   }
 
   /** Ingreso a bodega (entrada confirmada) sin salir del catálogo. */
@@ -1430,6 +1501,10 @@ export class CatalogoProductosComponent implements OnInit {
       this.errorMessage = 'Las especificaciones generales no pueden superar 500 caracteres.';
       return;
     }
+    if (this.editingVariant && this.toNum(raw.stockQty) < 0) {
+      this.errorMessage = 'El stock de bodega no puede ser negativo.';
+      return;
+    }
 
     const buildPayload = (techSheetPdf?: string | null) => {
       const payload: any = {
@@ -1480,13 +1555,28 @@ export class CatalogoProductosComponent implements OnInit {
     const persist = (techSheetPdf?: string | null) => {
       const payload = buildPayload(techSheetPdf);
       if (this.editingVariant?.id) {
-        this.variantService.update(this.ruc, this.editingVariant.id!, payload).subscribe({
+        const variantId = this.editingVariant.id;
+        const previousQty = this.toNum((this.editingVariant as any).currentQty);
+        const wantedQty = this.toNum(raw.stockQty);
+        const delta = Math.round((wantedQty - previousQty) * 100) / 100;
+        this.variantService.update(this.ruc, variantId, payload).subscribe({
           next: (updated) => {
             saveAttributes(updated.id!);
-            this.successMessage = 'Variante actualizada correctamente';
-            this.loadVariants(this.selectedProduct!.id!);
-            this.refreshCategoryTotalForSelectedProduct();
-            this.cancelVariantEdit();
+            const finish = (message: string) => {
+              this.successMessage = message;
+              this.loadVariants(this.selectedProduct!.id!);
+              this.refreshCategoryTotalForSelectedProduct();
+              this.cancelVariantEdit();
+            };
+            if (Math.abs(delta) < 0.001) {
+              finish('Variante actualizada correctamente');
+              return;
+            }
+            this.applyStockDelta(variantId, delta, (ok) => {
+              finish(ok
+                ? `Variante actualizada. Stock bodega: ${wantedQty}`
+                : 'La variante se guardó, pero el stock de bodega no se pudo cambiar.');
+            });
           },
           error: (err) => this.errorMessage = err?.error?.message || 'Error al actualizar la variante'
         });
@@ -1654,7 +1744,8 @@ export class CatalogoProductosComponent implements OnInit {
       subcategoryPrefix: sectionOk,
       unitOfMeasure: 'UND',
       status: p.status || 'ACTIVO',
-      description: p.description || ''
+      description: p.description || '',
+      minUseTime: p.minUseTime || ''
     }, { emitEvent: false });
     // Mostrar imagen actual si existe
     if (p.image) {
@@ -1701,7 +1792,8 @@ export class CatalogoProductosComponent implements OnInit {
       subcategoryPrefix: section,
       unitOfMeasure: 'UND',
       status: 'ACTIVO',
-      description: ''
+      description: '',
+      minUseTime: ''
     });
     this.selectedImageFile = null;
     this.imagePreviewUrl = null;
@@ -1847,7 +1939,8 @@ export class CatalogoProductosComponent implements OnInit {
       categoryRef,
       unitOfMeasure: 'UND',
       status: raw.status,
-      description: raw.description || undefined
+      description: raw.description || undefined,
+      minUseTime: (raw.minUseTime || '').toString().trim() || undefined
     };
 
     if (this.editingProductId) {
@@ -1863,6 +1956,7 @@ export class CatalogoProductosComponent implements OnInit {
         unitOfMeasure: 'UND',
         status: raw.status,
         description: raw.description || existing.description,
+        minUseTime: (raw.minUseTime || '').toString().trim() || undefined,
         image: (existing as InventoryProduct).image
       };
       this.productService.update(this.ruc, this.editingProductId, payloadFull).subscribe({

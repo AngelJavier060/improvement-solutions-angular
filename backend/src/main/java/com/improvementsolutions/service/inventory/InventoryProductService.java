@@ -167,7 +167,7 @@ public class InventoryProductService {
 
     @SuppressWarnings("unchecked")
     private List<InventoryProduct> listLightWithKind(Long businessId) {
-        String sql = "SELECT id, code, category, name, description, unit_of_measure, image, status, product_kind, section_code, section_label "
+        String sql = "SELECT id, code, category, name, description, unit_of_measure, image, status, product_kind, section_code, section_label, min_use_time "
                    + "FROM inventory_products WHERE business_id = :bid ORDER BY id DESC";
         List<?> rows = em.createNativeQuery(sql)
             .setParameter("bid", businessId)
@@ -218,6 +218,7 @@ public class InventoryProductService {
             if (row.length > 10) {
                 if (row[9] != null) p.setSectionCode(String.valueOf(row[9]));
                 if (row[10] != null) p.setSectionLabel(String.valueOf(row[10]));
+                if (row.length > 11 && row[11] != null) p.setMinUseTime(String.valueOf(row[11]));
             }
         } else {
             p.setProductKind(inferKindFromCategory(p.getCategory(), p.getCode()));
@@ -335,6 +336,7 @@ public class InventoryProductService {
         assertSectionAssigned(business.getId(), entity.getSectionCode());
         applyCategory(business, entity, input);
         entity.setDescription(input.getDescription());
+        entity.setMinUseTime(trimToNull(input.getMinUseTime()));
         entity.setUnitOfMeasure(
                 input.getUnitOfMeasure() != null && !input.getUnitOfMeasure().isBlank()
                         ? input.getUnitOfMeasure().trim()
@@ -390,6 +392,7 @@ public class InventoryProductService {
         }
         applyCategory(business, entity, input);
         entity.setDescription(input.getDescription());
+        entity.setMinUseTime(trimToNull(input.getMinUseTime()));
         if (input.getUnitOfMeasure() != null && !input.getUnitOfMeasure().isBlank()) {
             entity.setUnitOfMeasure(input.getUnitOfMeasure().trim());
         } else if (entity.getUnitOfMeasure() == null || entity.getUnitOfMeasure().isBlank()) {
@@ -625,6 +628,7 @@ public class InventoryProductService {
             dto.sectionLabel = p.getSectionLabel();
             dto.name = p.getName();
             dto.description = p.getDescription();
+            dto.minUseTime = p.getMinUseTime();
             dto.unitOfMeasure = p.getUnitOfMeasure();
             dto.image = p.getImage();
             dto.status = p.getStatus() != null ? p.getStatus().name() : "ACTIVO";
@@ -644,6 +648,13 @@ public class InventoryProductService {
             log.warn("[InventoryProduct] No se pudo mapear producto id={}: {}", p.getId(), e.getMessage());
             return null;
         }
+    }
+
+    private String trimToNull(String value) {
+        if (value == null) return null;
+        String text = value.trim();
+        if (text.isEmpty()) return null;
+        return text.length() > 80 ? text.substring(0, 80) : text;
     }
 
     private String friendlyIntegrityMessage(DataIntegrityViolationException ex) {
