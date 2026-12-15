@@ -26,6 +26,7 @@ public class InventoryOutputTypeSchemaGuard implements CommandLineRunner {
         seedIfEmpty();
         ensureBusinessJoin();
         relaxInventoryOutputsOutputTypeColumn();
+        ensureOutputNumberUniquePerBusiness();
     }
 
     private void ensureCatalogTable() {
@@ -130,6 +131,49 @@ public class InventoryOutputTypeSchemaGuard implements CommandLineRunner {
             log.info("[InventoryOutputTypeSchemaGuard] output_type liberado de CHECK de enum.");
         } catch (Exception e) {
             log.warn("[InventoryOutputTypeSchemaGuard] relaxInventoryOutputsOutputTypeColumn: {}", e.getMessage());
+        }
+    }
+
+    /**
+     * El alta original dejó output_number UNIQUE en toda la tabla.
+     * Dos empresas no pueden compartir SAL-2026-0001 y el alta responde 409.
+     * Hibernate ddl-auto=update no quita ese índice; hay que soltarlo aquí.
+     */
+    private void ensureOutputNumberUniquePerBusiness() {
+        try {
+            if (!Boolean.TRUE.equals(tableExists("inventory_outputs"))) {
+                return;
+            }
+            jdbc.query(
+                    "SELECT c.conname FROM pg_constraint c " +
+                            "JOIN pg_class t ON c.conrelid = t.oid " +
+                            "WHERE t.relname = 'inventory_outputs' AND c.contype = 'u' " +
+                            "AND pg_get_constraintdef(c.oid) = 'UNIQUE (output_number)'",
+                    (rs, rowNum) -> rs.getString(1)
+            ).forEach(name -> {
+                if (name == null || !name.matches("[A-Za-z0-9_]+")) return;
+                jdbc.execute("ALTER TABLE inventory_outputs DROP CONSTRAINT IF EXISTS " + name);
+                log.info("[InventoryOutputTypeSchemaGuard] Unicidad global de output_number eliminada: {}", name);
+            });
+            jdbc.query(
+                    "SELECT i.relname FROM pg_index ix " +
+                            "JOIN pg_class t ON t.oid = ix.indrelid " +
+                            "JOIN pg_class i ON i.oid = ix.indexrelid " +
+                            "JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = ix.indkey[0] " +
+                            "WHERE t.relname = 'inventory_outputs' AND ix.indisunique " +
+                            "AND ix.indnkeyatts = 1 AND NOT ix.indisprimary AND a.attname = 'output_number'",
+                    (rs, rowNum) -> rs.getString(1)
+            ).forEach(name -> {
+                if (name == null || !name.matches("[A-Za-z0-9_]+")) return;
+                jdbc.execute("DROP INDEX IF EXISTS " + name);
+                log.info("[InventoryOutputTypeSchemaGuard] Índice global de output_number eliminado: {}", name);
+            });
+            jdbc.execute("""
+                    CREATE UNIQUE INDEX IF NOT EXISTS uk_inventory_outputs_business_number
+                    ON inventory_outputs (business_id, output_number)
+                    """);
+        } catch (Exception e) {
+            log.warn("[InventoryOutputTypeSchemaGuard] ensureOutputNumberUniquePerBusiness: {}", e.getMessage());
         }
     }
 

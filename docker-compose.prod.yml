@@ -26,7 +26,7 @@ services:
       SMTP_USERNAME: ${SMTP_USERNAME:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM_NAME: ${SMTP_FROM_NAME:-Improvement Solutions}
-      JAVA_OPTS: "${JAVA_OPTS:--Xms256m -Xmx512m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom}"
+      JAVA_OPTS: "${JAVA_OPTS:--Xms512m -Xmx2048m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom}"
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8082}:8081"
     volumes:

@@ -25,7 +25,8 @@ public class InventoryOutput {
     @JoinColumn(name = "business_id", nullable = false)
     private Business business;
 
-    @Column(name = "output_number", nullable = false, unique = true, length = 50)
+    /** Único por empresa, no en toda la base. Cada compañía arranca en SAL-AAAA-0001. */
+    @Column(name = "output_number", nullable = false, length = 50)
     private String outputNumber;
 
     @Column(name = "output_date", nullable = false)
