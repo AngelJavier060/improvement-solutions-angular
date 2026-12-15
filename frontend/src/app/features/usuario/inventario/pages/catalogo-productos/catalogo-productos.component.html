@@ -244,9 +244,15 @@
       <div class="cat-field cat-field--span2">
         <label class="cat-label">Sección <span class="cat-req">*</span></label>
         <select class="cat-input" formControlName="sectionCode">
+          <option *ngIf="!subcategoryOptions.length" [ngValue]="''">Sin secciones de esta familia</option>
           <option *ngFor="let sc of subcategoryOptions" [ngValue]="sc.prefix">{{ sc.label }} ({{ sc.prefix }})</option>
         </select>
-        <span class="cat-field-note">Secciones asignadas a la empresa (código para SKU)</span>
+        <span class="cat-field-note" *ngIf="subcategoryOptions.length">
+          Secciones de {{ kindLabel(familySkuCode()) }} asignadas a esta empresa
+        </span>
+        <span class="cat-field-note" *ngIf="!subcategoryOptions.length">
+          Esta empresa no tiene secciones de {{ kindLabel(familySkuCode()) }}. Asígnelas en Inventario-Bodega.
+        </span>
       </div>
     </div>
 

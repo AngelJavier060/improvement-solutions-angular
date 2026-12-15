@@ -80,15 +80,23 @@ public class InventoryProductService {
         }
         try {
             sections.addAll(jdbc.query(
-                    "SELECT s.id, s.name, s.code, s.description FROM epp_sections s " +
+                    "SELECT s.id, s.name, s.code, s.description, s.epp_family_id, f.code AS family_code, f.name AS family_name " +
+                    "FROM epp_sections s " +
                     "INNER JOIN business_epp_section x ON x.epp_section_id = s.id " +
-                    "WHERE x.business_id = ? AND COALESCE(s.active, TRUE) = TRUE ORDER BY s.name",
+                    "LEFT JOIN epp_families f ON f.id = s.epp_family_id " +
+                    "WHERE x.business_id = ? AND COALESCE(s.active, TRUE) = TRUE ORDER BY f.name, s.name",
                     (rs, i) -> {
                         Map<String, Object> m = new HashMap<>();
                         m.put("id", rs.getLong("id"));
                         m.put("name", rs.getString("name"));
                         m.put("code", rs.getString("code"));
                         m.put("description", rs.getString("description"));
+                        long familyId = rs.getLong("epp_family_id");
+                        if (!rs.wasNull()) {
+                            m.put("familyId", familyId);
+                        }
+                        m.put("familyCode", rs.getString("family_code"));
+                        m.put("familyName", rs.getString("family_name"));
                         return m;
                     },
                     bid

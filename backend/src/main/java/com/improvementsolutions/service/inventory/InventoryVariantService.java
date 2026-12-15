@@ -11,6 +11,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.improvementsolutions.dto.inventory.InventoryStockRowDto;
 import com.improvementsolutions.dto.inventory.InventoryVariantListDto;
 import com.improvementsolutions.model.Business;
 import com.improvementsolutions.model.inventory.InventoryProduct;
@@ -66,6 +67,43 @@ public class InventoryVariantService {
             log.error("[InventoryVariant] JPA list falló, SQL nativo: {}", e.getMessage(), e);
             return listNativeSafe(productId, business.getId());
         }
+    }
+
+    /**
+     * Saldo de bodega de la empresa en una sola lectura.
+     * El total es la suma de current_qty de cada variante, el mismo saldo que mueven entradas y salidas.
+     */
+    public List<InventoryStockRowDto> stockSnapshot(String ruc) {
+        Business business = authService.requireBusinessForRucAndCurrentUser(ruc);
+        return jdbc.query(
+                "SELECT p.id AS product_id, p.code AS product_code, p.name AS product_name, p.category, p.image, " +
+                "v.id AS variant_id, v.code AS variant_code, v.size_label, v.current_qty, v.min_qty, v.location, " +
+                "(SELECT a.attribute_value FROM inventory_variant_attributes a " +
+                "  WHERE a.variant_id = v.id AND lower(a.attribute_name) = 'marca' " +
+                "  ORDER BY a.id LIMIT 1) AS brand " +
+                "FROM inventory_variants v " +
+                "INNER JOIN inventory_products p ON p.id = v.product_id " +
+                "WHERE p.business_id = ? " +
+                "ORDER BY p.name, v.code",
+                (rs, i) -> {
+                    InventoryStockRowDto row = new InventoryStockRowDto();
+                    row.productId = rs.getLong("product_id");
+                    row.productCode = rs.getString("product_code");
+                    row.productName = rs.getString("product_name");
+                    row.category = rs.getString("category");
+                    row.productImage = rs.getString("image");
+                    row.variantId = rs.getLong("variant_id");
+                    row.variantCode = rs.getString("variant_code");
+                    row.sizeLabel = rs.getString("size_label");
+                    row.currentQty = rs.getBigDecimal("current_qty");
+                    if (row.currentQty == null) row.currentQty = BigDecimal.ZERO;
+                    row.minQty = rs.getBigDecimal("min_qty");
+                    row.location = rs.getString("location");
+                    row.brand = rs.getString("brand");
+                    return row;
+                },
+                business.getId()
+        );
     }
 
     @Transactional(readOnly = true)

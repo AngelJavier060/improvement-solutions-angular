@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpContext } from '@angular/common/http';
+import { SKIP_AUTH_REDIRECT } from '../core/interceptors/auth.interceptor';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { Business } from '../models/business.model';
@@ -341,7 +342,9 @@ export class BusinessService {
   }
 
   inboxExpiryAlerts(businessId: number): Observable<any> {
-    return this.http.get<any>(`${this.apiUrl}/${businessId}/expiry-alerts/inbox`);
+    return this.http.get<any>(`${this.apiUrl}/${businessId}/expiry-alerts/inbox`, {
+      context: new HttpContext().set(SKIP_AUTH_REDIRECT, true)
+    });
   }
 
   testExpiryAlerts(businessId: number): Observable<any> {

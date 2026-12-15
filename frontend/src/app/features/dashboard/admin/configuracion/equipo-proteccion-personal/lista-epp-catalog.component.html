@@ -66,6 +66,7 @@
           <tr>
             <th>ID</th>
             <th *ngIf="showCode">Código</th>
+            <th *ngIf="catalogKey === 'seccion'">Familia</th>
             <th>Nombre</th>
             <th>Descripción</th>
             <th>Acciones</th>
@@ -75,6 +76,7 @@
           <tr *ngFor="let item of items">
             <td>{{ item.id }}</td>
             <td *ngIf="showCode"><span class="code-badge">{{ item.code || '—' }}</span></td>
+            <td *ngIf="catalogKey === 'seccion'">{{ item.familyName || item.familyCode || '—' }}</td>
             <td>{{ item.name }}</td>
             <td>{{ item.description || '—' }}</td>
             <td class="actions">

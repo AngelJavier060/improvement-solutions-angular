@@ -1,0 +1,10 @@
+---
+description: Los cambios del sistema van solo al servidor nuevo
+alwaysApply: true
+---
+
+# Servidor de trabajo
+
+La dirección del sistema en uso es `169.58.84.112` (no `168`). El dominio `https://www.improvement-solution.com` ya apunta ahí.
+
+Los cambios y ajustes se publican solo en ese servidor, en `/opt/improvement-solutions-angular`. No modificar el servidor viejo `75.119.128.166`: queda de respaldo, con el programa anterior en el puerto 8001. No borrarlo hasta que el usuario lo pida, después de una semana de prueba.

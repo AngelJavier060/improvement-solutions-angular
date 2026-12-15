@@ -11,6 +11,9 @@ export interface EppCatalogItem {
   /** Código corto (familia/sección). Catálogos nombre-only no usan código. */
   code: string;
   description?: string;
+  familyId?: number;
+  familyCode?: string;
+  familyName?: string;
   active?: boolean;
   createdAt?: string;
   updatedAt?: string;
@@ -20,6 +23,7 @@ export interface EppCatalogPayload {
   name: string;
   code: string;
   description?: string;
+  familyId?: number | null;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -54,6 +58,9 @@ export class EppCatalogService {
     if (!this.isNameOnly(key)) {
       body.code = (payload.code || '').toString().trim().toUpperCase();
     }
+    if (key === 'seccion') {
+      body.familyId = payload.familyId;
+    }
     return this.http.post<EppCatalogItem>(this.base(key), body);
   }
 
@@ -64,6 +71,9 @@ export class EppCatalogService {
     };
     if (!this.isNameOnly(key)) {
       body.code = (payload.code || '').toString().trim().toUpperCase();
+    }
+    if (key === 'seccion') {
+      body.familyId = payload.familyId;
     }
     return this.http.put<EppCatalogItem>(`${this.base(key)}/${id}`, body);
   }

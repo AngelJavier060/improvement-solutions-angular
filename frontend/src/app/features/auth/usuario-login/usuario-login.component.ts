@@ -39,11 +39,13 @@ export class UsuarioLoginComponent implements OnInit {
   ngOnInit(): void {
     console.log('[UsuarioLoginComponent] ngOnInit - Componente inicializado');
 
-    // Limpiar cualquier sesión anterior cuando se accede al login de usuario
-    // Esto asegura que siempre se muestre el formulario de login
+    // Si ya hay sesión, no se borra: volver al módulo. Otra persona en otro equipo no la afecta.
     if (this.authService.isAuthenticated()) {
-      console.log('[UsuarioLoginComponent] Limpiando sesión anterior para mostrar login');
-      this.authService.clearSession();
+      const dest = this.authService.resolvePostLoginUrl();
+      if (dest && dest !== '__FORBIDDEN_ADMIN_ENTRY__') {
+        this.router.navigateByUrl(dest);
+        return;
+      }
     }
 
     console.log('[UsuarioLoginComponent] Componente listo para recibir input del usuario');

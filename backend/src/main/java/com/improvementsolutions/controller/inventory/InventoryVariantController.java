@@ -37,6 +37,21 @@ public class InventoryVariantController {
         this.variantRepository = variantRepository;
     }
 
+    @GetMapping("/stock")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN','ADMIN','MANAGER','USER')")
+    public ResponseEntity<?> stock(@PathVariable String ruc) {
+        try {
+            return ResponseEntity.ok(variantService.stockSnapshot(ruc));
+        } catch (AccessDeniedException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(new ErrorResponse(e.getMessage(), "FORBIDDEN", 403));
+        } catch (Exception e) {
+            logger.error("[InventoryVariants] stock: {}", e.getMessage(), e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(new ErrorResponse("No se pudo leer el stock de la empresa", "INTERNAL_SERVER_ERROR", 500));
+        }
+    }
+
     @GetMapping("/products/{productId}/variants")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN','ADMIN','MANAGER','USER')")
     public ResponseEntity<?> listByProduct(@PathVariable String ruc, @PathVariable Long productId) {

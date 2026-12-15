@@ -1,7 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { EppCatalogKey, EppCatalogService } from '../../../../../services/epp-catalog.service';
+import { EppCatalogItem, EppCatalogKey, EppCatalogService } from '../../../../../services/epp-catalog.service';
 import { EppCatalogRouteData } from './lista-epp-catalog.component';
 
 @Component({
@@ -22,6 +22,7 @@ export class NuevoEppCatalogComponent implements OnInit {
   codePlaceholder = 'Ej. EPP';
   namePlaceholder = 'Ingrese el nombre';
   descriptionPlaceholder = 'Ingrese una descripción';
+  families: EppCatalogItem[] = [];
 
   constructor(
     private readonly fb: FormBuilder,
@@ -30,6 +31,7 @@ export class NuevoEppCatalogComponent implements OnInit {
     readonly catalogApi: EppCatalogService
   ) {
     this.form = this.fb.group({
+      familyId: [null],
       name: ['', [Validators.required, Validators.maxLength(80)]],
       code: ['', [Validators.required, Validators.pattern(/^[A-Za-z0-9_]{2,20}$/)]],
       description: ['', Validators.maxLength(255)]
@@ -79,6 +81,14 @@ export class NuevoEppCatalogComponent implements OnInit {
         this.form.get('code')?.setValidators([Validators.required, Validators.pattern(/^[A-Za-z0-9]{2,4}$/)]);
         this.form.get('code')?.updateValueAndValidity({ emitEvent: false });
       }
+      if (this.catalogKey === 'seccion') {
+        this.form.get('familyId')?.setValidators([Validators.required]);
+        this.form.get('familyId')?.updateValueAndValidity({ emitEvent: false });
+        this.catalogApi.getAll('familia').subscribe({
+          next: rows => this.families = rows || [],
+          error: () => this.families = []
+        });
+      }
     }
   }
 
@@ -105,7 +115,9 @@ export class NuevoEppCatalogComponent implements OnInit {
     if (this.catalogKey === 'familia') {
       return `${code}-XXX-001`;
     }
-    return `EPP-${code}-001`;
+    const family = this.families.find(f => Number(f.id) === Number(this.form.get('familyId')?.value));
+    const familyCode = (family?.code || 'FAM').toUpperCase();
+    return `${familyCode}-${code}-001`;
   }
 
   listaUrl(): string[] {

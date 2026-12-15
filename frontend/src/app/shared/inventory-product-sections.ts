@@ -7,6 +7,8 @@ export type InventoryProductKind = 'EPP' | 'HERRAMIENTA' | 'PIEZA';
 export interface InventoryProductSection {
   prefix: string;
   label: string;
+  /** Código de la familia dueña (EPP, ARL…). */
+  familyCode?: string;
 }
 
 export const INVENTORY_SECTIONS_BY_KIND: Record<InventoryProductKind, InventoryProductSection[]> = {

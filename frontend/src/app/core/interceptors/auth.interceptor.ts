@@ -105,19 +105,17 @@ export class AuthInterceptor implements HttpInterceptor {  // Lista de rutas pú
         
         if (error.status === 401) {
           if (!isPublicRoute) {
-            // Permite fallback local (p. ej. sync de documentación) sin matar la sesión.
             const skipRedirect = request.context.get(SKIP_AUTH_REDIRECT);
-            if (skipRedirect) {
-              console.warn('[AuthInterceptor] 401 en lectura opcional — no se cierra sesión');
+            const tokenRejected = (error.headers?.get('X-Auth-Error') || '') === 'invalid-token';
+            if (skipRedirect || !tokenRejected) {
+              console.warn('[AuthInterceptor] 401 sin invalidar la sesión:', request.url);
             } else {
-              console.log('[AuthInterceptor] Error 401 en ruta protegida - redirigiendo a login');
+              console.log('[AuthInterceptor] Token inválido - redirigiendo a login');
               this.authService.clearSession();
               this.router.navigate(['/auth/usuario-login'], {
                 queryParams: { returnUrl: this.router.url }
               });
             }
-          } else {
-            console.log('[AuthInterceptor] Error 401 en ruta pública - continuando...');
           }
         }
         

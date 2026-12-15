@@ -52,23 +52,37 @@ public class JwtAuthenticationFilter extends org.springframework.web.filter.Once
             if (jwt != null && jwtTokenProvider.validateToken(jwt)) {
                 String username = jwtTokenProvider.getUsernameFromToken(jwt);
                 logger.debug("Usuario del token: {}", username);
-
-                UserDetails userDetails = userDetailsService.loadUserByUsername(username);
-                UsernamePasswordAuthenticationToken authentication = 
-                    new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
-                authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
-
-                SecurityContextHolder.getContext().setAuthentication(authentication);
-                logger.debug("Usuario autenticado correctamente: {}", username);
+                try {
+                    UserDetails userDetails = userDetailsService.loadUserByUsername(username);
+                    UsernamePasswordAuthenticationToken authentication =
+                        new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
+                    authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
+                    SecurityContextHolder.getContext().setAuthentication(authentication);
+                    logger.debug("Usuario autenticado correctamente: {}", username);
+                } catch (Exception loadError) {
+                    // El token es válido. Un fallo al leer el usuario (carga, base) no debe
+                    // cerrar la sesión de nadie: se responde como servicio no disponible.
+                    logger.error("No se pudo cargar el usuario del token: {}", loadError.getMessage());
+                    response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
+                    response.setContentType("application/json;charset=UTF-8");
+                    response.getWriter().write("{\"message\":\"Servicio ocupado. Reintente.\"}");
+                    return;
+                }
             } else if (jwt != null) {
-                // Token presente pero inválido
                 logger.debug("Token JWT inválido");
-                response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Token JWT inválido");
+                response.setHeader("X-Auth-Error", "invalid-token");
+                response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                response.setContentType("application/json;charset=UTF-8");
+                response.getWriter().write("{\"message\":\"Token JWT inválido\"}");
                 return;
             }
         } catch (Exception e) {
             logger.error("Error procesando autenticación JWT: {}", e.getMessage());
             SecurityContextHolder.clearContext();
+            if (parseJwt(request) != null) {
+                response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
+                return;
+            }
         }
 
         // Asegurar que siempre se continúe con la cadena de filtros

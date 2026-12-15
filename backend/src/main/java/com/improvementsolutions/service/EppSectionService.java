@@ -1,7 +1,9 @@
 package com.improvementsolutions.service;
 
 import com.improvementsolutions.dto.EppCatalogDto;
+import com.improvementsolutions.model.EppFamily;
 import com.improvementsolutions.model.EppSection;
+import com.improvementsolutions.repository.EppFamilyRepository;
 import com.improvementsolutions.repository.EppSectionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -18,6 +20,7 @@ import java.util.stream.Collectors;
 public class EppSectionService {
 
     private final EppSectionRepository repository;
+    private final EppFamilyRepository familyRepository;
 
     private EppCatalogDto toDto(EppSection entity) {
         EppCatalogDto dto = new EppCatalogDto();
@@ -28,34 +31,42 @@ public class EppSectionService {
         dto.setActive(entity.getActive());
         dto.setCreatedAt(entity.getCreatedAt());
         dto.setUpdatedAt(entity.getUpdatedAt());
+        EppFamily family = entity.getFamily();
+        if (family != null) {
+            dto.setFamilyId(family.getId());
+            dto.setFamilyCode(family.getCode());
+            dto.setFamilyName(family.getName());
+        }
         return dto;
     }
 
     @Transactional(readOnly = true)
     public List<EppCatalogDto> findAll() {
-        return repository.findAllByOrderByNameAsc().stream()
+        return repository.findAllWithFamily().stream()
                 .map(this::toDto)
                 .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
     public Optional<EppCatalogDto> findById(Long id) {
-        return repository.findById(id).map(this::toDto);
+        return repository.findByIdWithFamily(id).map(this::toDto);
     }
 
     @Transactional
     public EppCatalogDto create(EppCatalogDto input) {
         String name = requireName(input);
         String code = requireCode(input);
-        if (repository.existsByNameIgnoreCaseExcludingId(name, null)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe un registro con ese nombre");
+        EppFamily family = requireFamily(input);
+        if (repository.existsByFamilyAndName(family.getId(), name, null)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe una sección con ese nombre en esa familia");
         }
-        if (repository.existsByCodeIgnoreCaseExcludingId(code, null)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe un registro con ese código");
+        if (repository.existsByFamilyAndCode(family.getId(), code, null)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe una sección con ese código en esa familia");
         }
         EppSection entity = new EppSection();
         entity.setName(name);
         entity.setCode(code);
+        entity.setFamily(family);
         entity.setDescription(trimToNull(input.getDescription()));
         entity.setActive(input.getActive() != null ? input.getActive() : true);
         return toDto(repository.save(entity));
@@ -66,14 +77,16 @@ public class EppSectionService {
         return repository.findById(id).map(entity -> {
             String name = requireName(input);
             String code = requireCode(input);
-            if (repository.existsByNameIgnoreCaseExcludingId(name, id)) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe un registro con ese nombre");
+            EppFamily family = requireFamily(input);
+            if (repository.existsByFamilyAndName(family.getId(), name, id)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe una sección con ese nombre en esa familia");
             }
-            if (repository.existsByCodeIgnoreCaseExcludingId(code, id)) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe un registro con ese código");
+            if (repository.existsByFamilyAndCode(family.getId(), code, id)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya existe una sección con ese código en esa familia");
             }
             entity.setName(name);
             entity.setCode(code);
+            entity.setFamily(family);
             entity.setDescription(trimToNull(input.getDescription()));
             if (input.getActive() != null) {
                 entity.setActive(input.getActive());
@@ -89,6 +102,15 @@ public class EppSectionService {
         }
         repository.deleteById(id);
         return true;
+    }
+
+    private EppFamily requireFamily(EppCatalogDto input) {
+        Long familyId = input != null ? input.getFamilyId() : null;
+        if (familyId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La familia es obligatoria");
+        }
+        return familyRepository.findById(familyId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "La familia no existe"));
     }
 
     private String requireName(EppCatalogDto input) {

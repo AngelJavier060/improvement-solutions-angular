@@ -28,9 +28,9 @@ public class EppCatalogSchemaGuard implements CommandLineRunner {
         backfillFamilyCodes();
         backfillSectionCodes();
         ensureUniqueIndex("epp_families", "uk_epp_families_code");
-        ensureUniqueIndex("epp_sections", "uk_epp_sections_code");
         seedFamiliesIfEmpty();
         seedSectionsIfEmpty();
+        ensureSectionFamily();
     }
 
     private void ensureTableFamilies() {
@@ -221,6 +221,54 @@ public class EppCatalogSchemaGuard implements CommandLineRunner {
             }
         } catch (Exception e) {
             log.warn("[EppCatalogSchemaGuard] seedSectionsIfEmpty: {}", e.getMessage());
+        }
+    }
+
+    /** Cada sección pertenece a una familia. El código es único dentro de esa familia. */
+    private void ensureSectionFamily() {
+        try {
+            Boolean hasFamily = jdbc.queryForObject(
+                    "SELECT EXISTS (" +
+                            " SELECT 1 FROM information_schema.columns" +
+                            " WHERE table_schema = 'public'" +
+                            "   AND table_name = 'epp_sections'" +
+                            "   AND column_name = 'epp_family_id'" +
+                            ")",
+                    Boolean.class
+            );
+            if (!Boolean.TRUE.equals(hasFamily)) {
+                jdbc.execute("ALTER TABLE epp_sections ADD COLUMN epp_family_id BIGINT REFERENCES epp_families(id)");
+                log.info("[EppCatalogSchemaGuard] Columna epp_family_id agregada a epp_sections.");
+            }
+            jdbc.update("""
+                UPDATE epp_sections
+                SET epp_family_id = (
+                    SELECT f.id FROM epp_families f
+                    WHERE UPPER(TRIM(f.code)) = 'EPP'
+                    ORDER BY f.id
+                    LIMIT 1
+                )
+                WHERE epp_family_id IS NULL
+                """);
+            jdbc.update("""
+                UPDATE epp_sections
+                SET epp_family_id = (SELECT f.id FROM epp_families f ORDER BY f.id LIMIT 1)
+                WHERE epp_family_id IS NULL
+                """);
+            jdbc.execute("DROP INDEX IF EXISTS uk_epp_sections_code");
+            jdbc.execute("DROP INDEX IF EXISTS uk_epp_sections_name_ci");
+            jdbc.execute("""
+                CREATE UNIQUE INDEX IF NOT EXISTS uk_epp_sections_family_code
+                ON epp_sections (epp_family_id, code)
+                WHERE epp_family_id IS NOT NULL AND code IS NOT NULL
+                """);
+            jdbc.execute("""
+                CREATE UNIQUE INDEX IF NOT EXISTS uk_epp_sections_family_name
+                ON epp_sections (epp_family_id, LOWER(TRIM(name)))
+                WHERE epp_family_id IS NOT NULL
+                """);
+        } catch (Exception e) {
+            log.warn("[EppCatalogSchemaGuard] ensureSectionFamily: {}", e.getMessage());
         }
     }
 

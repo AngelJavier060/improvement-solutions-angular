@@ -33,6 +33,9 @@ export interface InventoryBodegaSection {
   name: string;
   code: string;
   description?: string;
+  familyId?: number;
+  familyCode?: string;
+  familyName?: string;
 }
 
 export interface InventoryBodegaParams {

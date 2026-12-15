@@ -16,4 +16,8 @@ public class EppCatalogDto extends BaseDto {
     /** Código corto 2–4 caracteres (ej. EPP, CAS). */
     private String code;
     private String description;
+    /** Familia de la sección. Solo lo usa el catálogo de secciones. */
+    private Long familyId;
+    private String familyCode;
+    private String familyName;
 }

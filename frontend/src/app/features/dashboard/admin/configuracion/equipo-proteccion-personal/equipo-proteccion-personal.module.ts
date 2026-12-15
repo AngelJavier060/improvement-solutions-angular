@@ -36,7 +36,7 @@ const routes: Routes = [
   ...catalogRoutes('seccion', {
     catalogKey: 'seccion',
     listaTitulo: 'Sección',
-    listaSubtitulo: 'Inventario-Bodega — catálogo de secciones (nombre, código y descripción).',
+    listaSubtitulo: 'Inventario-Bodega — cada sección pertenece a una familia. La empresa solo usa las que se le asignen.',
     nombreItemPlural: 'secciones'
   }),
   ...catalogRoutes('tipo-entrada', {

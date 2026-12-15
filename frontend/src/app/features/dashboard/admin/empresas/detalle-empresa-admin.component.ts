@@ -3754,7 +3754,7 @@ export class DetalleEmpresaAdminComponent implements OnInit {
   }
 
   // === Inventario-Bodega por empresa (Familia / Sección / Proveedores desde Configuración) ===
-  getInventarioBodegaItems(catalogKey: 'familia' | 'seccion' | 'tipo-entrada' | 'tipo-salida' | 'tipo-acontecimiento' | 'estado-epi' | 'proveedores'): Array<{ id: number; name: string; code?: string; description?: string; ruc?: string; phone?: string; email?: string; address?: string }> {
+  getInventarioBodegaItems(catalogKey: 'familia' | 'seccion' | 'tipo-entrada' | 'tipo-salida' | 'tipo-acontecimiento' | 'estado-epi' | 'proveedores'): Array<{ id: number; name: string; code?: string; description?: string; ruc?: string; phone?: string; email?: string; address?: string; familyCode?: string; familyName?: string }> {
     if (catalogKey === 'familia') {
       return (((this.empresa as any)?.eppFamilies as any[]) || []);
     }

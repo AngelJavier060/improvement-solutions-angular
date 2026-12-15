@@ -1,4 +1,4 @@
-import { Component, OnInit, HostListener } from '@angular/core';
+import { Component, HostBinding, HostListener, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
@@ -16,7 +16,8 @@ import {
   InventoryProductSection,
   inventorySectionLabel
 } from '../../../../../shared/inventory-product-sections';
-import { forkJoin, of } from 'rxjs';
+import { forkJoin, of, Subscription } from 'rxjs';
+import { TalentoHumanoThemeService, ThTheme } from '../../../../dashboard/usuario/talento-humano/services/talento-humano-theme.service';
 import { catchError } from 'rxjs/operators';
 
 @Component({
@@ -26,7 +27,12 @@ import { catchError } from 'rxjs/operators';
   templateUrl: './catalogo-productos.component.html',
   styleUrls: ['./catalogo-productos.component.scss']
 })
-export class CatalogoProductosComponent implements OnInit {
+export class CatalogoProductosComponent implements OnInit, OnDestroy {
+  theme: ThTheme = 'light';
+  private themeSub?: Subscription;
+  @HostBinding('class.th-theme-dark') get themeDark(): boolean { return this.theme === 'dark'; }
+  @HostBinding('class.th-theme-panel') get themePanel(): boolean { return this.theme === 'panel'; }
+
   ruc: string = '';
   products: InventoryProduct[] = [];
   loading = false;
@@ -127,10 +133,16 @@ export class CatalogoProductosComponent implements OnInit {
     private entryService: InventoryEntryService,
     private outputService: InventoryOutputService,
     private fileService: FileService,
-    private auth: AuthService
+    private auth: AuthService,
+    private themeService: TalentoHumanoThemeService
   ) {}
 
+  ngOnDestroy(): void {
+    this.themeSub?.unsubscribe();
+  }
+
   ngOnInit(): void {
+    this.themeSub = this.themeService.theme$.subscribe(theme => this.theme = theme);
     this.ruc = this.route.parent?.snapshot.params['ruc'] || '';
     this.canWrite = this.auth.canWrite();
     this.initForm();
@@ -210,7 +222,7 @@ export class CatalogoProductosComponent implements OnInit {
 
   private applyBodegaParams(
     families: { id?: number; name?: string; code?: string }[],
-    sections: { id?: number; name?: string; code?: string }[]
+    sections: { id?: number; name?: string; code?: string; familyCode?: string }[]
   ): void {
     // Todas las familias de la empresa (sin colapsar a 3 tipos).
     const mappedFamilies: { code: string; label: string; productKind: InventoryProductKind }[] = [];
@@ -235,7 +247,8 @@ export class CatalogoProductosComponent implements OnInit {
     const companySecs: InventoryProductSection[] = (sections || [])
       .map(s => ({
         prefix: (s.code || '').toString().trim().toUpperCase(),
-        label: (s.name || s.code || '').toString().trim()
+        label: (s.name || s.code || '').toString().trim(),
+        familyCode: (s.familyCode || '').toString().trim().toUpperCase()
       }))
       .filter(s => !!s.prefix);
 
@@ -247,9 +260,9 @@ export class CatalogoProductosComponent implements OnInit {
       return true;
     });
 
-    this.subcategoryOptions = this.companySectionsFlat.length
-      ? [...this.companySectionsFlat]
-      : [];
+    this.subcategoryOptions = this.sectionsForFamily(
+      (this.productForm?.get('familyCode')?.value || this.companyFamilyOptions[0]?.code || '')
+    );
 
     if (this.productForm && !this.fillingForm) {
       const currentFamily = (this.productForm.get('familyCode')?.value || '').toString().toUpperCase();
@@ -257,7 +270,7 @@ export class CatalogoProductosComponent implements OnInit {
       const familyOk = this.companyFamilyOptions.some(f => f.code === currentFamily) ? currentFamily : firstFamily;
       const kind = this.productKindByFamilyCode[familyOk] || 'EPP';
       const sec = (this.productForm.get('sectionCode')?.value || '').toString();
-      const firstSec = this.subcategoryOptions[0]?.prefix || 'OTR';
+      const firstSec = this.subcategoryOptions[0]?.prefix || '';
       const secOk = this.subcategoryOptions.some(s => s.prefix === sec) ? sec : firstSec;
       this.productForm.patchValue({
         familyCode: familyOk,
@@ -562,18 +575,23 @@ export class CatalogoProductosComponent implements OnInit {
     }
   }
 
+  /** Secciones de esta empresa que pertenecen a la familia elegida. */
+  private sectionsForFamily(familyCode: string): InventoryProductSection[] {
+    const code = (familyCode || '').toString().trim().toUpperCase();
+    if (!code) return [];
+    return (this.companySectionsFlat || []).filter(s => (s.familyCode || '').toUpperCase() === code);
+  }
+
   onProductKindChange(): void {
-    // Secciones son las de la empresa (todas), no dependen de la familia.
-    this.subcategoryOptions = this.companySectionsFlat.length
-      ? [...this.companySectionsFlat]
-      : [];
     const familyCode = this.familySkuCode();
+    this.subcategoryOptions = this.sectionsForFamily(familyCode);
     const kind = this.productKindForFamily(familyCode);
     const current = (this.productForm.get('sectionCode')?.value || this.productForm.get('subcategoryPrefix')?.value || '').toString();
     if (!this.subcategoryOptions.some(s => s.prefix === current)) {
+      const next = this.subcategoryOptions[0]?.prefix || '';
       this.productForm.patchValue({
-        sectionCode: this.subcategoryOptions[0]?.prefix || 'OTR',
-        subcategoryPrefix: this.subcategoryOptions[0]?.prefix || 'OTR'
+        sectionCode: next,
+        subcategoryPrefix: next
       }, { emitEvent: false });
     }
     this.productForm.patchValue({ productKind: kind, familyCode }, { emitEvent: false });
@@ -913,10 +931,8 @@ export class CatalogoProductosComponent implements OnInit {
     const kind = family?.productKind || this.productKindForFamily(familyCode);
     const cat = this.resolveCategoryNameForKind(kind);
     this.ensureCategoryOption(cat);
-    this.subcategoryOptions = this.companySectionsFlat.length
-      ? [...this.companySectionsFlat]
-      : [];
-    const section = this.subcategoryOptions[0]?.prefix || 'OTR';
+    this.subcategoryOptions = this.sectionsForFamily(familyCode);
+    const section = this.subcategoryOptions[0]?.prefix || '';
     this.productForm.patchValue({
       familyCode,
       productKind: kind,
@@ -990,10 +1006,16 @@ export class CatalogoProductosComponent implements OnInit {
     }
     if (!catName) catName = this.resolveCategoryNameForKind(kind);
     this.ensureCategoryOption(catName);
-    this.subcategoryOptions = this.companySectionsFlat.length
-      ? [...this.companySectionsFlat]
-      : [];
-    const section = this.getProductSectionCode(p) || this.subcategoryOptions[0]?.prefix || 'OTR';
+    this.subcategoryOptions = this.sectionsForFamily(familyCode);
+    const savedSection = this.getProductSectionCode(p);
+    if (savedSection && !this.subcategoryOptions.some(s => s.prefix === savedSection)) {
+      const known = (this.companySectionsFlat || []).find(s => s.prefix === savedSection);
+      this.subcategoryOptions = [
+        known || { prefix: savedSection, label: this.getProductSectionLabel(p), familyCode },
+        ...this.subcategoryOptions
+      ];
+    }
+    const section = savedSection || this.subcategoryOptions[0]?.prefix || '';
     this.fillingForm = true;
     this.productForm.patchValue({
       familyCode,
@@ -1727,13 +1749,18 @@ export class CatalogoProductosComponent implements OnInit {
     const familyCode = this.getProductFamilyCode(p);
     if (!catName) catName = this.resolveCategoryNameForKind(kind);
     this.ensureCategoryOption(catName);
-    this.subcategoryOptions = this.companySectionsFlat.length
-      ? [...this.companySectionsFlat]
-      : [];
-    const sectionCode = (p.sectionCode || this.extractSubPrefixFromCode(p.code || '') || this.subcategoryOptions[0]?.prefix || 'OTR').toString().toUpperCase();
+    const sectionCode = (p.sectionCode || this.extractSubPrefixFromCode(p.code || '') || '').toString().toUpperCase();
+    this.subcategoryOptions = this.sectionsForFamily(familyCode);
+    if (sectionCode && !this.subcategoryOptions.some(s => s.prefix === sectionCode)) {
+      const known = (this.companySectionsFlat || []).find(s => s.prefix === sectionCode);
+      this.subcategoryOptions = [
+        known || { prefix: sectionCode, label: this.getProductSectionLabel(p), familyCode },
+        ...this.subcategoryOptions
+      ];
+    }
     const sectionOk = this.subcategoryOptions.some(s => s.prefix === sectionCode)
       ? sectionCode
-      : (this.subcategoryOptions[0]?.prefix || 'OTR');
+      : (this.subcategoryOptions[0]?.prefix || '');
     this.productForm.reset({
       code: p.code,
       name: p.name,
@@ -1778,10 +1805,8 @@ export class CatalogoProductosComponent implements OnInit {
     const family = this.companyFamilyOptions[0];
     const familyCode = family?.code || 'EPP';
     const kind = family?.productKind || 'EPP';
-    this.subcategoryOptions = this.companySectionsFlat.length
-      ? [...this.companySectionsFlat]
-      : [];
-    const section = this.subcategoryOptions[0]?.prefix || 'OTR';
+    this.subcategoryOptions = this.sectionsForFamily(familyCode);
+    const section = this.subcategoryOptions[0]?.prefix || '';
     this.productForm.reset({
       code: '',
       name: '',

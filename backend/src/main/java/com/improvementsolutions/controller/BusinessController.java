@@ -422,6 +422,11 @@ public class BusinessController {
             m.put("name", it.getName());
             m.put("code", it.getCode());
             m.put("description", it.getDescription());
+            if (it.getFamily() != null) {
+                m.put("familyId", it.getFamily().getId());
+                m.put("familyCode", it.getFamily().getCode());
+                m.put("familyName", it.getFamily().getName());
+            }
             return m;
         };
         response.put("eppFamilies", business.getEppFamilies().stream().map(eppFamilyDto).collect(Collectors.toList()));
@@ -701,6 +706,11 @@ public class BusinessController {
             m.put("name", it.getName());
             m.put("code", it.getCode());
             m.put("description", it.getDescription());
+            if (it.getFamily() != null) {
+                m.put("familyId", it.getFamily().getId());
+                m.put("familyCode", it.getFamily().getCode());
+                m.put("familyName", it.getFamily().getName());
+            }
             return m;
         };
         response.put("eppFamilies", safeStream(business.getEppFamilies()).map(eppFamilyDetailsDto).collect(Collectors.toList()));
