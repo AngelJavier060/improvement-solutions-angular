@@ -3,13 +3,12 @@ package com.improvementsolutions.service;
 import com.improvementsolutions.repository.BusinessRepository;
 import com.improvementsolutions.storage.StorageService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.Resource;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.ArrayList;
@@ -21,6 +20,7 @@ import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class GreetingCardService {
 
     private static final String DIRECTORY = "greeting-cards";
@@ -29,65 +29,22 @@ public class GreetingCardService {
     private final BusinessRepository businessRepository;
     private final StorageService storageService;
     private final JdbcTemplate jdbc;
-    private final PlatformTransactionManager transactionManager;
-    private volatile boolean schemaReady;
-
-    public void ensureColumns() {
-        if (schemaReady) return;
-        synchronized (this) {
-            if (schemaReady) return;
-            TransactionTemplate tx = new TransactionTemplate(transactionManager);
-            tx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
-            tx.executeWithoutResult(status -> {
-                if (!columnExists("businesses", "anniversary_greeting_enabled")) {
-                    jdbc.execute("ALTER TABLE businesses ADD COLUMN anniversary_greeting_enabled BOOLEAN DEFAULT FALSE");
-                }
-                if (!tableExists("business_greeting_cards")) {
-                    jdbc.execute(
-                            "CREATE TABLE business_greeting_cards (" +
-                                    " id BIGSERIAL PRIMARY KEY," +
-                                    " business_id BIGINT NOT NULL," +
-                                    " kind VARCHAR(20) NOT NULL," +
-                                    " slot INT NOT NULL," +
-                                    " file_path VARCHAR(255)," +
-                                    " placement TEXT," +
-                                    " active BOOLEAN NOT NULL DEFAULT FALSE," +
-                                    " CONSTRAINT uk_greeting_card UNIQUE (business_id, kind, slot)" +
-                                    ")"
-                    );
-                }
-            });
-            schemaReady = true;
-        }
-    }
-
-    private boolean columnExists(String table, String column) {
-        Boolean exists = jdbc.queryForObject(
-                "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = ? AND column_name = ?)",
-                Boolean.class,
-                table,
-                column
-        );
-        return Boolean.TRUE.equals(exists);
-    }
-
-    private boolean tableExists(String table) {
-        Boolean exists = jdbc.queryForObject(
-                "SELECT EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = ?)",
-                Boolean.class,
-                table
-        );
-        return Boolean.TRUE.equals(exists);
-    }
 
     @Transactional(readOnly = true)
     public Map<String, Object> get(Long businessId) {
         requireBusiness(businessId);
-        ensureColumns();
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("birthday", pack(businessId, "birthday"));
-        body.put("anniversary", pack(businessId, "anniversary"));
-        return body;
+        try {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("birthday", pack(businessId, "birthday"));
+            body.put("anniversary", pack(businessId, "anniversary"));
+            return body;
+        } catch (DataAccessException e) {
+            log.warn("[GreetingCard] No se leyeron las tarjetas de la empresa {}: {}", businessId, e.getMostSpecificCause().getMessage());
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("birthday", emptyKind("birthday"));
+            body.put("anniversary", emptyKind("anniversary"));
+            return body;
+        }
     }
 
     @Transactional
@@ -95,7 +52,6 @@ public class GreetingCardService {
         requireBusiness(businessId);
         requireKind(kind);
         requireSlot(slot);
-        ensureColumns();
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("Selecciona una imagen PNG o JPG.");
         }
@@ -132,7 +88,6 @@ public class GreetingCardService {
         requireBusiness(businessId);
         requireKind(kind);
         requireSlot(slot);
-        ensureColumns();
         if (json == null || json.length() > 20000 || !json.trim().startsWith("[")) {
             throw new IllegalArgumentException("La distribución de la plantilla no es válida.");
         }
@@ -156,7 +111,6 @@ public class GreetingCardService {
         requireBusiness(businessId);
         requireKind(kind);
         requireSlot(slot);
-        ensureColumns();
         Map<String, Object> current = find(businessId, kind, slot);
         if (current == null || string(current.get("file_path")) == null) {
             throw new IllegalArgumentException("Ese diseño todavía no tiene imagen.");
@@ -169,14 +123,17 @@ public class GreetingCardService {
     @Transactional
     public Map<String, Object> setAnniversaryEnabled(Long businessId, boolean enabled) {
         requireBusiness(businessId);
-        ensureColumns();
         jdbc.update("UPDATE businesses SET anniversary_greeting_enabled = ? WHERE id = ?", enabled, businessId);
         return pack(businessId, "anniversary");
     }
 
     public Resource loadFile(Long businessId, String kind, int slot) {
-        ensureColumns();
-        Map<String, Object> row = find(businessId, kind, slot);
+        Map<String, Object> row;
+        try {
+            row = find(businessId, kind, slot);
+        } catch (DataAccessException e) {
+            throw new IllegalArgumentException("Todavía no hay fondo.");
+        }
         String path = row == null ? null : string(row.get("file_path"));
         if (path == null) throw new IllegalArgumentException("Todavía no hay fondo.");
         return storageService.loadAsResource(path);
@@ -201,7 +158,6 @@ public class GreetingCardService {
     }
 
     public boolean anniversaryEnabled(Long businessId) {
-        ensureColumns();
         try {
             Boolean value = jdbc.queryForObject(
                     "SELECT anniversary_greeting_enabled FROM businesses WHERE id = ?",
@@ -232,8 +188,23 @@ public class GreetingCardService {
         return body;
     }
 
+    private Map<String, Object> emptyKind(String kind) {
+        List<Map<String, Object>> slots = new ArrayList<>();
+        for (int slot = 1; slot <= 2; slot++) {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("slot", slot);
+            item.put("hasImage", false);
+            item.put("placement", null);
+            item.put("active", false);
+            slots.add(item);
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("slots", slots);
+        if ("anniversary".equals(kind)) body.put("enabled", false);
+        return body;
+    }
+
     private Map<String, Object> activeRow(Long businessId, String kind) {
-        ensureColumns();
         List<Map<String, Object>> list = rows(businessId, kind);
         for (Map<String, Object> row : list) {
             if (bool(row.get("active")) && string(row.get("file_path")) != null) return row;

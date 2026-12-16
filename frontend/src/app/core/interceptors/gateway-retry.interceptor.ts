@@ -10,8 +10,9 @@ import { Observable, timer, throwError } from 'rxjs';
 import { retry } from 'rxjs/operators';
 
 /**
- * Reintenta llamadas al API cuando el gateway/backend está caído o reiniciando
- * (0, 502, 503, 504). No toca POST de negocio para no duplicar escrituras.
+ * Reintenta llamadas al API cuando el gateway está caído o reiniciando
+ * (0, 502, 503). Un 504 es una consulta que ya esperó demasiado: repetirla
+ * solo alarga el bloqueo. No toca POST de negocio para no duplicar escrituras.
  */
 @Injectable()
 export class GatewayRetryInterceptor implements HttpInterceptor {
@@ -58,6 +59,6 @@ export class GatewayRetryInterceptor implements HttpInterceptor {
     if (!(error instanceof HttpErrorResponse)) {
       return true;
     }
-    return error.status === 0 || error.status === 502 || error.status === 503 || error.status === 504;
+    return error.status === 0 || error.status === 502 || error.status === 503;
   }
 }

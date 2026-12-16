@@ -37,8 +37,6 @@ public class InventoryEntryTypeSchemaGuard implements CommandLineRunner {
             if (!Boolean.TRUE.equals(tableExists("inventory_entries"))) {
                 return;
             }
-            jdbc.execute("ALTER TABLE inventory_entries DROP CONSTRAINT IF EXISTS inventory_entries_entry_type_check");
-            // Por si Hibernate o PG nombraron el check de otra forma
             try {
                 jdbc.query(
                         "SELECT c.conname FROM pg_constraint c " +
@@ -54,10 +52,8 @@ public class InventoryEntryTypeSchemaGuard implements CommandLineRunner {
                 });
             } catch (Exception ignore) {}
 
-            try {
+            if (!columnWideEnough("inventory_entries", "entry_type", 80)) {
                 jdbc.execute("ALTER TABLE inventory_entries ALTER COLUMN entry_type TYPE VARCHAR(80)");
-            } catch (Exception e) {
-                log.warn("[InventoryEntryTypeSchemaGuard] widen entry_type: {}", e.getMessage());
             }
             log.info("[InventoryEntryTypeSchemaGuard] entry_type liberado de CHECK de enum.");
         } catch (Exception e) {
@@ -158,6 +154,17 @@ public class InventoryEntryTypeSchemaGuard implements CommandLineRunner {
         } catch (Exception e) {
             log.warn("[InventoryEntryTypeSchemaGuard] ensureBusinessJoin: {}", e.getMessage());
         }
+    }
+
+    private boolean columnWideEnough(String table, String column, int minLength) {
+        Integer length = jdbc.queryForObject(
+                "SELECT character_maximum_length FROM information_schema.columns " +
+                        "WHERE table_schema = 'public' AND table_name = ? AND column_name = ?",
+                Integer.class,
+                table,
+                column
+        );
+        return length != null && length >= minLength;
     }
 
     private Boolean tableExists(String table) {

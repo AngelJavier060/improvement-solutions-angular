@@ -33,10 +33,10 @@ public class BusinessCredentialDesignSchemaGuard implements CommandLineRunner {
                     "CREATE INDEX IF NOT EXISTS idx_business_credential_design_biz " +
                             "ON business_credential_designs (business_id)"
             );
-            jdbc.execute("ALTER TABLE businesses ADD COLUMN IF NOT EXISTS credential_primary_color VARCHAR(20)");
-            jdbc.execute("ALTER TABLE businesses ADD COLUMN IF NOT EXISTS credential_accent_color VARCHAR(20)");
-            jdbc.execute("ALTER TABLE business_credential_designs ADD COLUMN IF NOT EXISTS layout VARCHAR(20)");
-            jdbc.execute("ALTER TABLE business_credential_designs ADD COLUMN IF NOT EXISTS placement TEXT");
+            ensureColumn("businesses", "credential_primary_color", "VARCHAR(20)");
+            ensureColumn("businesses", "credential_accent_color", "VARCHAR(20)");
+            ensureColumn("business_credential_designs", "layout", "VARCHAR(20)");
+            ensureColumn("business_credential_designs", "placement", "TEXT");
             jdbc.execute(
                     "UPDATE business_credential_designs SET layout = CASE slot " +
                             "WHEN 2 THEN 'BANDA' WHEN 3 THEN 'OSCURA' ELSE 'CORPORATIVA' END " +
@@ -45,6 +45,19 @@ public class BusinessCredentialDesignSchemaGuard implements CommandLineRunner {
             log.info("[CredentialDesign] Tabla business_credential_designs lista.");
         } catch (Exception e) {
             log.warn("[CredentialDesign] No se pudo asegurar el esquema: {}", e.getMessage());
+        }
+    }
+
+    private void ensureColumn(String table, String column, String type) {
+        Boolean exists = jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM information_schema.columns " +
+                        "WHERE table_schema = 'public' AND table_name = ? AND column_name = ?)",
+                Boolean.class,
+                table,
+                column
+        );
+        if (!Boolean.TRUE.equals(exists)) {
+            jdbc.execute("ALTER TABLE " + table + " ADD COLUMN " + column + " " + type);
         }
     }
 }

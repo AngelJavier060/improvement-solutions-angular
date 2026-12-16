@@ -60,8 +60,6 @@ public class BusinessCredentialDesignService {
         requireBusiness(businessId);
         String primaryColor = normalizeColor(primary, DEFAULT_PRIMARY);
         String accentColor = normalizeColor(accent, DEFAULT_ACCENT);
-        jdbc.execute("ALTER TABLE businesses ADD COLUMN IF NOT EXISTS credential_primary_color VARCHAR(20)");
-        jdbc.execute("ALTER TABLE businesses ADD COLUMN IF NOT EXISTS credential_accent_color VARCHAR(20)");
         jdbc.update(
                 "UPDATE businesses SET credential_primary_color = ?, credential_accent_color = ? WHERE id = ?",
                 primaryColor, accentColor, businessId

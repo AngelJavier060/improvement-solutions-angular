@@ -55,9 +55,9 @@ public class InventoryProductSchemaService {
             try {
                 if (!columnExists("product_kind")) {
                     jdbc.execute("ALTER TABLE inventory_products ADD COLUMN product_kind VARCHAR(20) DEFAULT 'EPP'");
+                    jdbc.execute("UPDATE inventory_products SET product_kind = 'EPP' WHERE product_kind IS NULL");
                     log.info("[InventoryProduct] Columna product_kind creada on-demand.");
                 }
-                jdbc.execute("UPDATE inventory_products SET product_kind = 'EPP' WHERE product_kind IS NULL");
                 productKindEnsured = true;
             } catch (Exception e) {
                 log.warn("[InventoryProduct] No se pudo asegurar product_kind: {}", e.getMessage());

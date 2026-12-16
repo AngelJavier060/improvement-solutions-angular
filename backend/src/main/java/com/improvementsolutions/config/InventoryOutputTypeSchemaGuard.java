@@ -107,7 +107,6 @@ public class InventoryOutputTypeSchemaGuard implements CommandLineRunner {
             if (!Boolean.TRUE.equals(tableExists("inventory_outputs"))) {
                 return;
             }
-            jdbc.execute("ALTER TABLE inventory_outputs DROP CONSTRAINT IF EXISTS inventory_outputs_output_type_check");
             try {
                 jdbc.query(
                         "SELECT c.conname FROM pg_constraint c " +
@@ -123,10 +122,8 @@ public class InventoryOutputTypeSchemaGuard implements CommandLineRunner {
                 });
             } catch (Exception ignore) {}
 
-            try {
+            if (!columnWideEnough("inventory_outputs", "output_type", 80)) {
                 jdbc.execute("ALTER TABLE inventory_outputs ALTER COLUMN output_type TYPE VARCHAR(80)");
-            } catch (Exception e) {
-                log.warn("[InventoryOutputTypeSchemaGuard] widen output_type: {}", e.getMessage());
             }
             log.info("[InventoryOutputTypeSchemaGuard] output_type liberado de CHECK de enum.");
         } catch (Exception e) {
@@ -176,6 +173,17 @@ public class InventoryOutputTypeSchemaGuard implements CommandLineRunner {
         } catch (Exception e) {
             log.warn("[InventoryOutputTypeSchemaGuard] ensureOutputNumberUniquePerBusiness: {}", e.getMessage());
         }
+    }
+
+    private boolean columnWideEnough(String table, String column, int minLength) {
+        Integer length = jdbc.queryForObject(
+                "SELECT character_maximum_length FROM information_schema.columns " +
+                        "WHERE table_schema = 'public' AND table_name = ? AND column_name = ?",
+                Integer.class,
+                table,
+                column
+        );
+        return length != null && length >= minLength;
     }
 
     private Boolean tableExists(String table) {
