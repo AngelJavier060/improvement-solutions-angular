@@ -119,7 +119,7 @@ public class BirthdayGreetingNotificationService {
             items.add(row);
         }
         items.sort(Comparator.comparingInt(BirthdayUpcomingItemDto::getDaysLeft)
-                .thenComparing(BirthdayUpcomingItemDto::getFullName, String.CASE_INSENSITIVE_ORDER));
+                .thenComparing(BirthdayUpcomingItemDto::getFullName, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)));
         out.setItems(items);
         out.setInfo(items.isEmpty()
                 ? "No hay cumpleaños en los próximos " + UPCOMING_DAYS + " días."
@@ -139,7 +139,7 @@ public class BirthdayGreetingNotificationService {
             row.setId(e.getId());
             row.setFullName(fullName(e));
             row.setEmail(e.getEmail());
-            row.setPosition(roleOf(e));
+            row.setPosition(e.getPosition() == null ? "" : e.getPosition().trim());
             row.setPhoto(e.getImagePath() != null && !e.getImagePath().isBlank() ? e.getImagePath() : e.getImage());
             row.setBirthDayMonth(e.getFechaIngreso().format(DM));
             row.setNextDate(next.format(FULL));
@@ -153,7 +153,7 @@ public class BirthdayGreetingNotificationService {
             anniversaries.add(row);
         }
         anniversaries.sort(Comparator.comparingInt(BirthdayUpcomingItemDto::getDaysLeft)
-                .thenComparing(BirthdayUpcomingItemDto::getFullName, String.CASE_INSENSITIVE_ORDER));
+                .thenComparing(BirthdayUpcomingItemDto::getFullName, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)));
         out.setAnniversaries(anniversaries);
         out.setAnniversaryInfo(anniversaries.isEmpty()
                 ? "No hay aniversarios de servicio en los próximos " + UPCOMING_DAYS + " días."

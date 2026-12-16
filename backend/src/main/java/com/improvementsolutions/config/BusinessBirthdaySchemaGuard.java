@@ -98,9 +98,10 @@ public class BusinessBirthdaySchemaGuard implements CommandLineRunner {
                         " business_id BIGINT NOT NULL," +
                         " kind VARCHAR(20) NOT NULL," +
                         " slot INT NOT NULL," +
-                        " file_path VARCHAR(255)," +
+                        " file_path VARCHAR(500)," +
                         " placement TEXT," +
                         " active BOOLEAN NOT NULL DEFAULT FALSE," +
+                        " updated_at TIMESTAMP," +
                         " CONSTRAINT uk_greeting_card UNIQUE (business_id, kind, slot)" +
                         ")"
         );

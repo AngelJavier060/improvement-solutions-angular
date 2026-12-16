@@ -91,6 +91,10 @@ public class Business {
 
     @Column(name = "birthday_greeting_show_photo")
     private Boolean birthdayGreetingShowPhoto = Boolean.TRUE;
+
+    /** Felicitación de aniversario de ingreso. Por defecto apagado. */
+    @Column(name = "anniversary_greeting_enabled")
+    private Boolean anniversaryGreetingEnabled = Boolean.FALSE;
     
     private boolean active = true;
     

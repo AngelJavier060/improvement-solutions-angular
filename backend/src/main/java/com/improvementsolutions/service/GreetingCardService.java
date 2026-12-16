@@ -1,18 +1,18 @@
 package com.improvementsolutions.service;
 
+import com.improvementsolutions.model.Business;
+import com.improvementsolutions.model.BusinessGreetingCard;
+import com.improvementsolutions.repository.BusinessGreetingCardRepository;
 import com.improvementsolutions.repository.BusinessRepository;
 import com.improvementsolutions.storage.StorageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.core.io.Resource;
-import org.springframework.dao.DataAccessException;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -28,29 +28,22 @@ public class GreetingCardService {
     private static final String DIRECTORY = "greeting-cards";
     private static final long MAX_BYTES = 8L * 1024 * 1024;
 
+    private final BusinessGreetingCardRepository repository;
     private final BusinessRepository businessRepository;
     private final StorageService storageService;
-    private final JdbcTemplate jdbc;
-    private final PlatformTransactionManager transactionManager;
 
     @Transactional(readOnly = true)
     public Map<String, Object> get(Long businessId) {
         requireBusiness(businessId);
-        try {
-            Map<String, Object> body = new LinkedHashMap<>();
-            body.put("birthday", pack(businessId, "birthday"));
-            body.put("anniversary", pack(businessId, "anniversary"));
-            return body;
-        } catch (DataAccessException e) {
-            log.warn("[GreetingCard] No se leyeron las tarjetas de la empresa {}: {}", businessId, e.getMostSpecificCause().getMessage());
-            Map<String, Object> body = new LinkedHashMap<>();
-            body.put("birthday", emptyKind("birthday"));
-            body.put("anniversary", emptyKind("anniversary"));
-            return body;
-        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("birthday", pack(businessId, "birthday"));
+        body.put("anniversary", pack(businessId, "anniversary"));
+        return body;
     }
 
+    @Transactional
     public Map<String, Object> upload(Long businessId, String kind, int slot, MultipartFile file) {
+        requireBusiness(businessId);
         requireKind(kind);
         requireSlot(slot);
         if (file == null || file.isEmpty()) {
@@ -66,32 +59,20 @@ public class GreetingCardService {
         } catch (Exception e) {
             throw new IllegalArgumentException("No se pudo guardar la imagen.");
         }
-        TransactionTemplate tx = new TransactionTemplate(transactionManager);
-        tx.setTimeout(10);
-        try {
-            return tx.execute(status -> saveUploadedFile(businessId, kind, slot, stored));
-        } catch (RuntimeException e) {
-            deleteQuiet(stored);
-            throw e;
+        BusinessGreetingCard row = repository.findByBusinessIdAndKindAndSlot(businessId, kind, slot)
+                .orElseGet(BusinessGreetingCard::new);
+        String previous = row.getFilePath();
+        boolean anyActive = repository.findByBusinessIdAndKindOrderBySlotAsc(businessId, kind).stream()
+                .anyMatch(item -> item.isActive() && item.getFilePath() != null && !item.getFilePath().isBlank());
+        row.setBusinessId(businessId);
+        row.setKind(kind);
+        row.setSlot(slot);
+        row.setFilePath(stored);
+        row.setUpdatedAt(LocalDateTime.now());
+        if (!anyActive) {
+            row.setActive(true);
         }
-    }
-
-    private Map<String, Object> saveUploadedFile(Long businessId, String kind, int slot, String stored) {
-        requireBusiness(businessId);
-        Map<String, Object> current = find(businessId, kind, slot);
-        String previous = current == null ? null : string(current.get("file_path"));
-        boolean anyActive = rows(businessId, kind).stream().anyMatch(row -> bool(row.get("active")) && string(row.get("file_path")) != null);
-        if (current == null) {
-            jdbc.update(
-                    "INSERT INTO business_greeting_cards (business_id, kind, slot, file_path, active) VALUES (?,?,?,?,?)",
-                    businessId, kind, slot, stored, !anyActive
-            );
-        } else {
-            jdbc.update(
-                    "UPDATE business_greeting_cards SET file_path = ?, active = ? WHERE business_id = ? AND kind = ? AND slot = ?",
-                    stored, bool(current.get("active")) || !anyActive, businessId, kind, slot
-            );
-        }
+        repository.save(row);
         deleteQuiet(previous);
         return pack(businessId, kind);
     }
@@ -104,18 +85,14 @@ public class GreetingCardService {
         if (json == null || json.length() > 20000 || !json.trim().startsWith("[")) {
             throw new IllegalArgumentException("La distribución de la plantilla no es válida.");
         }
-        Map<String, Object> current = find(businessId, kind, slot);
-        if (current == null) {
-            jdbc.update(
-                    "INSERT INTO business_greeting_cards (business_id, kind, slot, placement, active) VALUES (?,?,?,?,FALSE)",
-                    businessId, kind, slot, json
-            );
-        } else {
-            jdbc.update(
-                    "UPDATE business_greeting_cards SET placement = ? WHERE business_id = ? AND kind = ? AND slot = ?",
-                    json, businessId, kind, slot
-            );
-        }
+        BusinessGreetingCard row = repository.findByBusinessIdAndKindAndSlot(businessId, kind, slot)
+                .orElseGet(BusinessGreetingCard::new);
+        row.setBusinessId(businessId);
+        row.setKind(kind);
+        row.setSlot(slot);
+        row.setPlacement(json);
+        row.setUpdatedAt(LocalDateTime.now());
+        repository.save(row);
         return pack(businessId, kind);
     }
 
@@ -124,44 +101,52 @@ public class GreetingCardService {
         requireBusiness(businessId);
         requireKind(kind);
         requireSlot(slot);
-        Map<String, Object> current = find(businessId, kind, slot);
-        if (current == null || string(current.get("file_path")) == null) {
+        BusinessGreetingCard row = repository.findByBusinessIdAndKindAndSlot(businessId, kind, slot)
+                .orElseThrow(() -> new IllegalArgumentException("Ese diseño todavía no tiene imagen."));
+        if (row.getFilePath() == null || row.getFilePath().isBlank()) {
             throw new IllegalArgumentException("Ese diseño todavía no tiene imagen.");
         }
-        jdbc.update("UPDATE business_greeting_cards SET active = FALSE WHERE business_id = ? AND kind = ?", businessId, kind);
-        jdbc.update("UPDATE business_greeting_cards SET active = TRUE WHERE business_id = ? AND kind = ? AND slot = ?", businessId, kind, slot);
+        for (BusinessGreetingCard item : repository.findByBusinessIdAndKindOrderBySlotAsc(businessId, kind)) {
+            item.setActive(item.getId() != null && item.getId().equals(row.getId()));
+        }
+        row.setActive(true);
+        row.setUpdatedAt(LocalDateTime.now());
+        repository.save(row);
         return pack(businessId, kind);
     }
 
     @Transactional
     public Map<String, Object> setAnniversaryEnabled(Long businessId, boolean enabled) {
-        requireBusiness(businessId);
-        jdbc.update("UPDATE businesses SET anniversary_greeting_enabled = ? WHERE id = ?", enabled, businessId);
+        Business business = businessRepository.findById(businessId)
+                .orElseThrow(() -> new IllegalArgumentException("Empresa no encontrada."));
+        business.setAnniversaryGreetingEnabled(enabled);
+        businessRepository.save(business);
         return pack(businessId, "anniversary");
     }
 
+    @Transactional(readOnly = true)
     public Resource loadFile(Long businessId, String kind, int slot) {
-        Map<String, Object> row;
-        try {
-            row = find(businessId, kind, slot);
-        } catch (DataAccessException e) {
+        BusinessGreetingCard row = repository.findByBusinessIdAndKindAndSlot(businessId, kind, slot).orElse(null);
+        String path = row == null ? null : row.getFilePath();
+        if (path == null || path.isBlank()) {
             throw new IllegalArgumentException("Todavía no hay fondo.");
         }
-        String path = row == null ? null : string(row.get("file_path"));
-        if (path == null) throw new IllegalArgumentException("Todavía no hay fondo.");
         return storageService.loadAsResource(path);
     }
 
+    @Transactional(readOnly = true)
     public String placement(Long businessId, String kind) {
-        Map<String, Object> row = activeRow(businessId, kind);
-        return row == null ? null : string(row.get("placement"));
+        BusinessGreetingCard row = activeRow(businessId, kind);
+        return row == null ? null : row.getPlacement();
     }
 
+    @Transactional(readOnly = true)
     public String filePath(Long businessId, String kind) {
-        Map<String, Object> row = activeRow(businessId, kind);
-        return row == null ? null : string(row.get("file_path"));
+        BusinessGreetingCard row = activeRow(businessId, kind);
+        return row == null ? null : row.getFilePath();
     }
 
+    @Transactional(readOnly = true)
     public Resource loadActiveFile(Long businessId, String kind) {
         String path = filePath(businessId, kind);
         if (path == null || path.isBlank()) {
@@ -170,30 +155,21 @@ public class GreetingCardService {
         return storageService.loadAsResource(path);
     }
 
+    @Transactional(readOnly = true)
     public boolean anniversaryEnabled(Long businessId) {
-        try {
-            Boolean value = jdbc.queryForObject(
-                    "SELECT anniversary_greeting_enabled FROM businesses WHERE id = ?",
-                    Boolean.class,
-                    businessId
-            );
-            return Boolean.TRUE.equals(value);
-        } catch (Exception e) {
-            return false;
-        }
+        return businessRepository.findById(businessId)
+                .map(business -> Boolean.TRUE.equals(business.getAnniversaryGreetingEnabled()))
+                .orElse(false);
     }
 
     private Map<String, Object> pack(Long businessId, String kind) {
+        Map<Integer, BusinessGreetingCard> bySlot = new LinkedHashMap<>();
+        for (BusinessGreetingCard row : repository.findByBusinessIdAndKindOrderBySlotAsc(businessId, kind)) {
+            bySlot.put(row.getSlot(), row);
+        }
         List<Map<String, Object>> slots = new ArrayList<>();
         for (int slot = 1; slot <= 2; slot++) {
-            Map<String, Object> row = find(businessId, kind, slot);
-            Map<String, Object> item = new LinkedHashMap<>();
-            item.put("slot", slot);
-            String file = row == null ? null : string(row.get("file_path"));
-            item.put("hasImage", file != null && !file.isBlank());
-            item.put("placement", row == null ? null : string(row.get("placement")));
-            item.put("active", row != null && bool(row.get("active")) && file != null);
-            slots.add(item);
+            slots.add(toSlot(slot, bySlot.get(slot)));
         }
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("slots", slots);
@@ -201,46 +177,26 @@ public class GreetingCardService {
         return body;
     }
 
-    private Map<String, Object> emptyKind(String kind) {
-        List<Map<String, Object>> slots = new ArrayList<>();
-        for (int slot = 1; slot <= 2; slot++) {
-            Map<String, Object> item = new LinkedHashMap<>();
-            item.put("slot", slot);
-            item.put("hasImage", false);
-            item.put("placement", null);
-            item.put("active", false);
-            slots.add(item);
-        }
-        Map<String, Object> body = new LinkedHashMap<>();
-        body.put("slots", slots);
-        if ("anniversary".equals(kind)) body.put("enabled", false);
-        return body;
+    private Map<String, Object> toSlot(int slot, BusinessGreetingCard row) {
+        Map<String, Object> item = new LinkedHashMap<>();
+        item.put("slot", slot);
+        String file = row == null ? null : row.getFilePath();
+        boolean hasImage = file != null && !file.isBlank();
+        item.put("hasImage", hasImage);
+        item.put("placement", row == null ? null : row.getPlacement());
+        item.put("active", row != null && row.isActive() && hasImage);
+        return item;
     }
 
-    private Map<String, Object> activeRow(Long businessId, String kind) {
-        List<Map<String, Object>> list = rows(businessId, kind);
-        for (Map<String, Object> row : list) {
-            if (bool(row.get("active")) && string(row.get("file_path")) != null) return row;
+    private BusinessGreetingCard activeRow(Long businessId, String kind) {
+        List<BusinessGreetingCard> list = repository.findByBusinessIdAndKindOrderBySlotAsc(businessId, kind);
+        for (BusinessGreetingCard row : list) {
+            if (row.isActive() && row.getFilePath() != null && !row.getFilePath().isBlank()) return row;
         }
-        for (Map<String, Object> row : list) {
-            if (string(row.get("file_path")) != null || string(row.get("placement")) != null) return row;
+        for (BusinessGreetingCard row : list) {
+            if ((row.getFilePath() != null && !row.getFilePath().isBlank()) || row.getPlacement() != null) return row;
         }
         return null;
-    }
-
-    private List<Map<String, Object>> rows(Long businessId, String kind) {
-        return jdbc.queryForList(
-                "SELECT slot, file_path, placement, active FROM business_greeting_cards WHERE business_id = ? AND kind = ? ORDER BY slot",
-                businessId, kind
-        );
-    }
-
-    private Map<String, Object> find(Long businessId, String kind, int slot) {
-        List<Map<String, Object>> list = jdbc.queryForList(
-                "SELECT slot, file_path, placement, active FROM business_greeting_cards WHERE business_id = ? AND kind = ? AND slot = ?",
-                businessId, kind, slot
-        );
-        return list.isEmpty() ? null : list.get(0);
     }
 
     private void requireBusiness(Long businessId) {
@@ -259,17 +215,6 @@ public class GreetingCardService {
         if (slot < 1 || slot > 2) {
             throw new IllegalArgumentException("Solo hay dos diseños.");
         }
-    }
-
-    private String string(Object value) {
-        if (value == null) return null;
-        String text = String.valueOf(value);
-        return text.isBlank() ? null : text;
-    }
-
-    private boolean bool(Object value) {
-        if (value instanceof Boolean b) return b;
-        return value != null && ("t".equalsIgnoreCase(String.valueOf(value)) || "true".equalsIgnoreCase(String.valueOf(value)) || "1".equals(String.valueOf(value)));
     }
 
     private String extensionOf(MultipartFile file) {

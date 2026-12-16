@@ -1525,7 +1525,16 @@ public class BusinessController {
     @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
     public ResponseEntity<com.improvementsolutions.dto.birthday.BirthdayUpcomingDto> upcomingBirthdays(
             @PathVariable Long businessId) {
-        return ResponseEntity.ok(birthdayGreetingNotificationService.upcoming(businessId));
+        try {
+            return ResponseEntity.ok(birthdayGreetingNotificationService.upcoming(businessId));
+        } catch (Exception e) {
+            log.warn("[BirthdayUpcoming] Empresa {}: {}", businessId, e.getMessage());
+            com.improvementsolutions.dto.birthday.BirthdayUpcomingDto empty =
+                    new com.improvementsolutions.dto.birthday.BirthdayUpcomingDto();
+            empty.setInfo("No hay cumpleaños en los próximos 10 días.");
+            empty.setAnniversaryInfo("No hay aniversarios de servicio en los próximos 10 días.");
+            return ResponseEntity.ok(empty);
+        }
     }
 
     @PostMapping("/{businessId}/birthday-greeting/send-now")
