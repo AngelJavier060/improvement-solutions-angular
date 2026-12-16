@@ -1489,6 +1489,9 @@
       [profile]="designEditorProfile"
       [imageUrl]="designEditorImage"
       [placement]="designEditorPlacement"
+      [companyName]="empresa?.nameShort || empresa?.name || ''"
+      [logoUrl]="getLogoUrl()"
+      [website]="empresa?.website || ''"
       (saved)="saveDesignPlacement($event)"
       (previewRequested)="previewGreetingLive($event)"
       (closed)="designEditorOpen = false">

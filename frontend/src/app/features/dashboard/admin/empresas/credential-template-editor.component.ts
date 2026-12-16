@@ -9,6 +9,9 @@ import { GreetingKind, defaultGreetingBoxes, greetingPalette, parseGreetingBoxes
 })
 export class CredentialTemplateEditorComponent implements OnDestroy, OnChanges {
   @Input() imageUrl = '';
+  @Input() companyName = '';
+  @Input() logoUrl = '';
+  @Input() website = '';
   @Input() profile: 'credential' | GreetingKind = 'credential';
   private placementRaw = '';
   @Input() set placement(value: string | null) {
@@ -24,6 +27,7 @@ export class CredentialTemplateEditorComponent implements OnDestroy, OnChanges {
   fields: CredentialBox[] = defaultCredentialBoxes();
   selected: CredentialBox | null = this.fields[0];
   saving = false;
+  previewOpen = false;
 
   private drag: { field: CredentialBox; mode: 'move' | 'resize'; ox: number; oy: number; startX: number; startY: number; startW: number; startH: number } | null = null;
   private readonly onMove = (event: MouseEvent) => this.move(event);
@@ -172,7 +176,72 @@ export class CredentialTemplateEditorComponent implements OnDestroy, OnChanges {
   }
 
   requestPreview(): void {
+    if (this.profile === 'credential') {
+      this.previewOpen = true;
+      return;
+    }
     this.previewRequested.emit(JSON.stringify(this.fields));
+  }
+
+  previewText(field: CredentialBox): string {
+    if (field.key === 'excelencia') return 'EXCELENCIA';
+    if (field.key === 'name') return 'Nombre del trabajador';
+    if (field.key === 'role') return 'Cargo';
+    if (field.key === 'idNumber') return 'ID: 0102030405';
+    if (field.key === 'company') return (this.companyName || 'EMPRESA').trim();
+    if (field.key === 'website') return (this.website || 'www.empresa.com').trim();
+    return field.sample || field.label;
+  }
+
+  finishedStyle(field: CredentialBox): Record<string, string> {
+    const justify = field.align === 'left' ? 'flex-start' : field.align === 'right' ? 'flex-end' : 'center';
+    const style: Record<string, string> = {
+      left: field.x + '%',
+      top: field.y + '%',
+      width: field.w + '%',
+      height: field.h + '%',
+      color: field.color,
+      fontSize: field.fontSize + 'px',
+      fontWeight: field.bold ? '800' : '600',
+      fontFamily: field.fontFamily || '"Montserrat", sans-serif',
+      textAlign: field.align,
+      justifyContent: justify,
+      background: 'transparent',
+      border: 'none',
+      boxSizing: 'border-box'
+    };
+    if (field.key === 'photo') {
+      const side = Math.min(field.w * 3.4, field.h * 5.4);
+      const w = side / 3.4;
+      const h = side / 5.4;
+      style['width'] = w + '%';
+      style['height'] = h + '%';
+      style['left'] = (field.x + (field.w - w) / 2) + '%';
+      style['top'] = (field.y + (field.h - h) / 2) + '%';
+      style['borderRadius'] = field.shape === 'square' ? '0' : field.shape === 'rounded' ? '18px' : '50%';
+      style['overflow'] = 'hidden';
+      style['background'] = '#e2e8f0';
+      style['color'] = '#64748b';
+    }
+    if (field.kind === 'text') {
+      const filled = !!field.backgroundColor && field.backgroundColor !== 'transparent';
+      if (filled) style['background'] = field.backgroundColor;
+      if (field.framed) style['border'] = '2px solid ' + (field.borderColor || '#ffffff');
+      if (filled || field.framed) {
+        style['borderRadius'] = field.frame === 'pill' ? '999px' : field.frame === 'square' ? '0' : '12px';
+      }
+      if (field.key !== 'excelencia') style['overflow'] = 'hidden';
+    }
+    if (field.key === 'name' || field.key === 'company') {
+      style['height'] = 'auto';
+      style['minHeight'] = field.h + '%';
+      style['whiteSpace'] = 'normal';
+    }
+    if (field.key === 'qr') {
+      style['background'] = '#fff';
+      style['borderRadius'] = '4px';
+    }
+    return style;
   }
 
   private move(event: MouseEvent): void {
