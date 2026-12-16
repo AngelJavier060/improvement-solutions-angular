@@ -8,7 +8,9 @@ import org.springframework.core.io.Resource;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.ArrayList;
@@ -29,6 +31,7 @@ public class GreetingCardService {
     private final BusinessRepository businessRepository;
     private final StorageService storageService;
     private final JdbcTemplate jdbc;
+    private final PlatformTransactionManager transactionManager;
 
     @Transactional(readOnly = true)
     public Map<String, Object> get(Long businessId) {
@@ -47,9 +50,7 @@ public class GreetingCardService {
         }
     }
 
-    @Transactional
     public Map<String, Object> upload(Long businessId, String kind, int slot, MultipartFile file) {
-        requireBusiness(businessId);
         requireKind(kind);
         requireSlot(slot);
         if (file == null || file.isEmpty()) {
@@ -65,6 +66,18 @@ public class GreetingCardService {
         } catch (Exception e) {
             throw new IllegalArgumentException("No se pudo guardar la imagen.");
         }
+        TransactionTemplate tx = new TransactionTemplate(transactionManager);
+        tx.setTimeout(10);
+        try {
+            return tx.execute(status -> saveUploadedFile(businessId, kind, slot, stored));
+        } catch (RuntimeException e) {
+            deleteQuiet(stored);
+            throw e;
+        }
+    }
+
+    private Map<String, Object> saveUploadedFile(Long businessId, String kind, int slot, String stored) {
+        requireBusiness(businessId);
         Map<String, Object> current = find(businessId, kind, slot);
         String previous = current == null ? null : string(current.get("file_path"));
         boolean anyActive = rows(businessId, kind).stream().anyMatch(row -> bool(row.get("active")) && string(row.get("file_path")) != null);
