@@ -70,7 +70,9 @@ public class CorsConfig {
             "Cache-Control",
             "Content-Language",
             "Expires",
-            "X-Auth-Error"
+            "X-Auth-Error",
+            "X-Greeting-Person",
+            "X-Greeting-Borrowed"
         ));
         
         // Permitir credenciales como cookies

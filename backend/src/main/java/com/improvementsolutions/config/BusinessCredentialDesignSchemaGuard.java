@@ -1,0 +1,50 @@
+package com.improvementsolutions.config;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.core.annotation.Order;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+
+@Component
+@Order(6)
+@RequiredArgsConstructor
+@Slf4j
+public class BusinessCredentialDesignSchemaGuard implements CommandLineRunner {
+
+    private final JdbcTemplate jdbc;
+
+    @Override
+    public void run(String... args) {
+        try {
+            jdbc.execute(
+                    "CREATE TABLE IF NOT EXISTS business_credential_designs (" +
+                            " id BIGSERIAL PRIMARY KEY," +
+                            " business_id BIGINT NOT NULL REFERENCES businesses(id)," +
+                            " slot INTEGER NOT NULL," +
+                            " file_path VARCHAR(500)," +
+                            " active BOOLEAN NOT NULL DEFAULT FALSE," +
+                            " updated_at TIMESTAMP," +
+                            " CONSTRAINT uk_business_credential_design_slot UNIQUE (business_id, slot)" +
+                            ")"
+            );
+            jdbc.execute(
+                    "CREATE INDEX IF NOT EXISTS idx_business_credential_design_biz " +
+                            "ON business_credential_designs (business_id)"
+            );
+            jdbc.execute("ALTER TABLE businesses ADD COLUMN IF NOT EXISTS credential_primary_color VARCHAR(20)");
+            jdbc.execute("ALTER TABLE businesses ADD COLUMN IF NOT EXISTS credential_accent_color VARCHAR(20)");
+            jdbc.execute("ALTER TABLE business_credential_designs ADD COLUMN IF NOT EXISTS layout VARCHAR(20)");
+            jdbc.execute("ALTER TABLE business_credential_designs ADD COLUMN IF NOT EXISTS placement TEXT");
+            jdbc.execute(
+                    "UPDATE business_credential_designs SET layout = CASE slot " +
+                            "WHEN 2 THEN 'BANDA' WHEN 3 THEN 'OSCURA' ELSE 'CORPORATIVA' END " +
+                            "WHERE layout IS NULL OR btrim(layout) = ''"
+            );
+            log.info("[CredentialDesign] Tabla business_credential_designs lista.");
+        } catch (Exception e) {
+            log.warn("[CredentialDesign] No se pudo asegurar el esquema: {}", e.getMessage());
+        }
+    }
+}

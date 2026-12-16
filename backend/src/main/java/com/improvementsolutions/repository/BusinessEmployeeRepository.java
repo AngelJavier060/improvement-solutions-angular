@@ -115,5 +115,20 @@ public interface BusinessEmployeeRepository extends JpaRepository<BusinessEmploy
             "AND (e.status IS NULL OR UPPER(e.status) <> 'INACTIVO') " +
             "AND e.dateBirth IS NOT NULL")
     List<BusinessEmployee> findActiveWithBirthDate(@Param("businessId") Long businessId);
+
+    @Query(value =
+            "SELECT e.* FROM business_employees e " +
+            "WHERE e.business_id = :businessId " +
+            "AND COALESCE(e.active, TRUE) = TRUE " +
+            "AND (e.status IS NULL OR UPPER(e.status) <> 'INACTIVO') " +
+            "AND e.fecha_ingreso IS NOT NULL " +
+            "AND EXTRACT(MONTH FROM e.fecha_ingreso) = :month " +
+            "AND EXTRACT(DAY FROM e.fecha_ingreso) = :day " +
+            "ORDER BY e.nombres, e.apellidos",
+            nativeQuery = true)
+    List<BusinessEmployee> findActiveAnniversariesOnDay(
+            @Param("businessId") Long businessId,
+            @Param("month") int month,
+            @Param("day") int day);
 }
 

@@ -232,6 +232,27 @@ export class DetalleEmpresaAdminComponent implements OnInit {
 
   // Administradores de esta empresa
   isSuperAdmin = false;
+  canManageCredential = false;
+  credentialSlots: Array<{ slot: number; active: boolean; hasImage: boolean; layout: string; placement: string | null; previewUrl: string | null; uploading: boolean }> =
+    [1, 2, 3, 4, 5].map(slot => ({ slot, active: false, hasImage: false, layout: slot === 2 ? 'BANDA' : slot === 3 ? 'OSCURA' : 'CORPORATIVA', placement: null, previewUrl: null, uploading: false }));
+  designEditorOpen = false;
+  designEditorSlot = 1;
+  designEditorImage = '';
+  designEditorPlacement = '';
+  credentialDesignError = '';
+  credentialDesignMsg = '';
+  credentialPrimary = '#1d4ed8';
+  credentialAccent = '#f59e0b';
+  credentialPalettes = [
+    { name: 'Azul y naranja', primary: '#1d4ed8', accent: '#f59e0b' },
+    { name: 'Marino', primary: '#0b2a55', accent: '#38bdf8' },
+    { name: 'Verde', primary: '#047857', accent: '#84cc16' },
+    { name: 'Rojo y oro', primary: '#b91c1c', accent: '#fbbf24' },
+    { name: 'Negro y dorado', primary: '#111827', accent: '#d4a017' },
+    { name: 'Morado', primary: '#6d28d9', accent: '#f472b6' },
+    { name: 'Petróleo', primary: '#0f766e', accent: '#e8b86d' },
+    { name: 'Gris y celeste', primary: '#334155', accent: '#38bdf8' }
+  ];
   businessAdmins: User[] = [];
   allSystemUsers: User[] = [];
   showAssignAdminModal = false;
@@ -309,9 +330,19 @@ export class DetalleEmpresaAdminComponent implements OnInit {
   birthdayGreetingWarn = '';
   birthdayUpcoming: any = null;
   loadingBirthdayUpcoming = false;
+  greetingCardError = '';
+  greetingSlots: Record<'birthday' | 'anniversary', Array<{ slot: number; hasImage: boolean; placement: string | null; active: boolean; previewUrl: string | null }>> = {
+    birthday: [1, 2].map(slot => ({ slot, hasImage: false, placement: null, active: false, previewUrl: null })),
+    anniversary: [1, 2].map(slot => ({ slot, hasImage: false, placement: null, active: false, previewUrl: null }))
+  };
+  anniversaryGreetingEnabled = false;
+  designEditorProfile: 'credential' | 'birthday' | 'anniversary' = 'credential';
   birthdayPreviewOpen = false;
+  birthdayCardPreviewUrl = '';
+  birthdayPreviewNote = '';
   birthdayPreviewPerson: any = null;
   birthdayPreviewEmail: string | null = null;
+  previewMailItem: any = null;
 
   // Tipos de Combustible
   tipoCombustibles: any[] = [];
@@ -561,6 +592,7 @@ export class DetalleEmpresaAdminComponent implements OnInit {
 
   ngOnInit(): void {
     this.isSuperAdmin = this.authService.hasRole('ROLE_SUPER_ADMIN');
+    this.canManageCredential = this.isSuperAdmin || this.authService.hasRole('ROLE_ADMIN');
     this.route.params.subscribe(params => {
       if (params['id']) {
         const nextId = +params['id'];
@@ -571,6 +603,8 @@ export class DetalleEmpresaAdminComponent implements OnInit {
         this.loadData();
         this.loadApprovals();
         this.loadBusinessAdmins();
+        this.loadCredentialDesigns();
+        this.loadGreetingCards();
       }
     });
   }
@@ -724,6 +758,302 @@ export class DetalleEmpresaAdminComponent implements OnInit {
     return Array.from(map.values());
   }
 
+  loadCredentialDesigns(): void {
+    if (!this.empresaId || !this.canManageCredential) return;
+    this.credentialDesignError = '';
+    this.businessService.getCredentialDesigns(this.empresaId).subscribe({
+      next: (res) => {
+        this.credentialPrimary = res?.primaryColor || '#1d4ed8';
+        this.credentialAccent = res?.accentColor || '#f59e0b';
+        const incoming = Array.isArray(res?.slots) ? res.slots : [];
+        this.credentialSlots = [1, 2, 3, 4, 5].map(slot => {
+          const found = incoming.find(item => Number(item.slot) === slot);
+          const current = this.credentialSlots.find(item => item.slot === slot);
+          return {
+            slot,
+            active: !!found?.active,
+            hasImage: !!found?.hasImage,
+            layout: found?.layout || (slot === 2 ? 'BANDA' : slot === 3 ? 'OSCURA' : 'CORPORATIVA'),
+            placement: found?.placement || null,
+            previewUrl: current?.previewUrl || null,
+            uploading: false
+          };
+        });
+        this.credentialSlots.forEach(slot => {
+          if (!slot.hasImage) {
+            slot.previewUrl = null;
+            return;
+          }
+          this.businessService.getCredentialDesignFile(this.empresaId, slot.slot).subscribe({
+            next: (blob) => {
+              const reader = new FileReader();
+              reader.onload = () => {
+                slot.previewUrl = typeof reader.result === 'string' ? reader.result : null;
+              };
+              reader.readAsDataURL(blob);
+            },
+            error: () => { slot.previewUrl = null; }
+          });
+        });
+      },
+      error: () => {
+        this.credentialDesignError = 'No se pudieron cargar los diseños de la credencial.';
+      }
+    });
+  }
+
+  uploadCredentialDesign(slot: number, event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files && input.files[0];
+    input.value = '';
+    if (!file || !this.empresaId || !this.canManageCredential) return;
+    const name = (file.name || '').toLowerCase();
+    if (!name.endsWith('.png') && !name.endsWith('.jpg') && !name.endsWith('.jpeg')) {
+      this.credentialDesignError = 'Solo se acepta PNG o JPG.';
+      this.credentialDesignMsg = '';
+      return;
+    }
+    const target = this.credentialSlots.find(item => item.slot === slot);
+    if (target) target.uploading = true;
+    this.credentialDesignError = '';
+    this.credentialDesignMsg = '';
+    this.businessService.uploadCredentialDesign(this.empresaId, slot, file).subscribe({
+      next: () => {
+        this.credentialDesignMsg = `Diseño ${slot} subido.`;
+        this.loadCredentialDesigns();
+      },
+      error: (err) => {
+        if (target) target.uploading = false;
+        this.credentialDesignError = err?.error?.message || 'No se pudo subir el diseño.';
+      }
+    });
+  }
+
+  pickCredentialPalette(palette: { primary: string; accent: string }): void {
+    this.credentialPrimary = palette.primary;
+    this.credentialAccent = palette.accent;
+    this.saveCredentialColors();
+  }
+
+  saveCredentialColors(): void {
+    if (!this.empresaId || !this.canManageCredential) return;
+    this.credentialDesignError = '';
+    this.credentialDesignMsg = '';
+    this.businessService.updateCredentialColors(this.empresaId, this.credentialPrimary, this.credentialAccent).subscribe({
+      next: () => {
+        this.credentialDesignMsg = 'Colores de la credencial guardados para esta empresa.';
+      },
+      error: () => {
+        this.credentialDesignError = 'No se pudieron guardar los colores.';
+      }
+    });
+  }
+
+  loadGreetingCards(): void {
+    if (!this.empresaId) return;
+    this.businessService.getGreetingCards(this.empresaId).subscribe({
+      next: (res) => {
+        this.greetingCardError = '';
+        this.anniversaryGreetingEnabled = !!res?.anniversary?.enabled;
+        (['birthday', 'anniversary'] as const).forEach(kind => {
+          const incoming = Array.isArray(res?.[kind]?.slots) ? res[kind].slots : [];
+          this.greetingSlots[kind] = [1, 2].map(slot => {
+            const found = incoming.find((item: any) => Number(item.slot) === slot);
+            const current = this.greetingSlots[kind].find(item => item.slot === slot);
+            const row = {
+              slot,
+              hasImage: !!found?.hasImage,
+              placement: found?.placement || null,
+              active: !!found?.active,
+              previewUrl: current?.previewUrl || null
+            };
+            if (row.hasImage) {
+              this.businessService.getGreetingCardFile(this.empresaId, kind, slot).subscribe({
+                next: (blob) => {
+                  const reader = new FileReader();
+                  reader.onload = () => {
+                    const target = this.greetingSlots[kind].find(item => item.slot === slot);
+                    if (target && typeof reader.result === 'string') target.previewUrl = reader.result;
+                  };
+                  reader.readAsDataURL(blob);
+                }
+              });
+            } else if (!row.previewUrl) {
+              row.previewUrl = null;
+            }
+            return row;
+          });
+        });
+      },
+      error: () => {
+        this.greetingCardError = 'No se pudieron cargar los fondos. Vuelve a elegir la imagen.';
+      }
+    });
+  }
+
+  uploadGreetingCard(kind: 'birthday' | 'anniversary', slot: number, event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file || !this.empresaId) return;
+    const name = (file.name || '').toLowerCase();
+    if (!name.endsWith('.png') && !name.endsWith('.jpg') && !name.endsWith('.jpeg')) {
+      this.greetingCardError = 'Solo se acepta PNG o JPG.';
+      return;
+    }
+    const target = this.greetingSlots[kind].find(item => item.slot === slot);
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (target && typeof reader.result === 'string') target.previewUrl = reader.result;
+    };
+    reader.readAsDataURL(file);
+    this.greetingCardError = '';
+    this.businessService.uploadGreetingCard(this.empresaId, kind, slot, file).subscribe({
+      next: () => {
+        if (target) target.hasImage = true;
+        this.credentialDesignMsg = 'Fondo guardado. Márcalo en uso si es el que debe salir en el correo.';
+        this.loadGreetingCards();
+      },
+      error: (err) => {
+        this.greetingCardError = err?.error?.message || 'No se pudo subir el fondo.';
+      }
+    });
+  }
+
+  useGreetingCard(kind: 'birthday' | 'anniversary', slot: number): void {
+    if (!this.empresaId) return;
+    this.businessService.activateGreetingCard(this.empresaId, kind, slot).subscribe({
+      next: () => {
+        this.credentialDesignMsg = 'Ese diseño queda en uso para el correo.';
+        this.loadGreetingCards();
+      },
+      error: () => {
+        this.credentialDesignError = 'No se pudo marcar ese diseño.';
+      }
+    });
+  }
+
+  openGreetingDesigner(kind: 'birthday' | 'anniversary', slot: { slot: number; placement: string | null; previewUrl: string | null }): void {
+    this.designEditorProfile = kind;
+    this.designEditorSlot = slot.slot;
+    const start = (image: string) => {
+      this.designEditorImage = image;
+      this.designEditorPlacement = slot.placement || '';
+      this.designEditorOpen = true;
+    };
+    start(slot.previewUrl || '');
+  }
+
+  saveAnniversaryEnabled(enabled: boolean): void {
+    if (!this.empresaId) return;
+    this.anniversaryGreetingEnabled = enabled;
+    this.businessService.setAnniversaryGreetingEnabled(this.empresaId, enabled).subscribe({
+      next: () => {
+        this.credentialDesignMsg = enabled
+          ? 'Aniversario de servicio activado. El día del ingreso sale al trabajador y a la empresa.'
+          : 'Aniversario de servicio desactivado.';
+      },
+      error: () => {
+        this.anniversaryGreetingEnabled = !enabled;
+        this.credentialDesignError = 'No se pudo guardar el aniversario.';
+      }
+    });
+  }
+
+  openCredentialDesigner(slot: { slot: number; hasImage: boolean; placement: string | null; previewUrl: string | null }): void {
+    this.designEditorProfile = 'credential';
+    if (!slot.hasImage) return;
+    const start = (image: string) => {
+      this.designEditorSlot = slot.slot;
+      this.designEditorImage = image;
+      this.designEditorPlacement = slot.placement || '';
+      this.designEditorOpen = true;
+    };
+    if (slot.previewUrl) {
+      start(slot.previewUrl);
+      return;
+    }
+    this.businessService.getCredentialDesignFile(this.empresaId, slot.slot).subscribe({
+      next: (blob) => {
+        const reader = new FileReader();
+        reader.onload = () => start(typeof reader.result === 'string' ? reader.result : '');
+        reader.readAsDataURL(blob);
+      }
+    });
+  }
+
+  saveDesignPlacement(placement: string): void {
+    if (!this.empresaId) return;
+    if (this.designEditorProfile === 'birthday' || this.designEditorProfile === 'anniversary') {
+      const kind = this.designEditorProfile;
+      this.businessService.saveGreetingPlacement(this.empresaId, kind, this.designEditorSlot, placement).subscribe({
+        next: () => {
+          const target = this.greetingSlots[kind].find(item => item.slot === this.designEditorSlot);
+          if (target) target.placement = placement;
+          this.designEditorOpen = false;
+          this.credentialDesignMsg = kind === 'birthday'
+            ? 'Diseño de cumpleaños guardado para esta empresa.'
+            : 'Diseño de aniversario guardado para esta empresa.';
+          if (kind === 'birthday') {
+            try {
+              const message = (JSON.parse(placement) as Array<{ key?: string; sample?: string }>)
+                .find(item => item.key === 'message')?.sample || '';
+              if (message) {
+                this.birthdayGreeting.message = message;
+                this.saveBirthdayGreetingConfig();
+              }
+            } catch { /* la frase de la tarjeta sigue en el diseño */ }
+          }
+        },
+        error: () => {
+          this.credentialDesignError = 'No se pudo guardar el diseño de la felicitación.';
+        }
+      });
+      return;
+    }
+    this.credentialDesignError = '';
+    this.businessService.saveCredentialPlacement(this.empresaId, this.designEditorSlot, placement).subscribe({
+      next: () => {
+        const target = this.credentialSlots.find(item => item.slot === this.designEditorSlot);
+        if (target) target.placement = placement;
+        this.designEditorOpen = false;
+        this.credentialDesignMsg = `Distribución del diseño ${this.designEditorSlot} guardada. Solo esa plantilla usa estas posiciones.`;
+      },
+      error: (err) => {
+        this.credentialDesignError = err?.error?.message || 'No se pudo guardar la distribución.';
+      }
+    });
+  }
+
+  useCredentialDesign(slot: number): void {
+    if (!this.empresaId || !this.canManageCredential) return;
+    this.credentialDesignError = '';
+    this.credentialDesignMsg = '';
+    this.businessService.activateCredentialDesign(this.empresaId, slot).subscribe({
+      next: () => {
+        this.credentialDesignMsg = `La credencial de esta empresa usa el diseño ${slot}.`;
+        this.loadCredentialDesigns();
+      },
+      error: (err) => {
+        this.credentialDesignError = err?.error?.message || 'No se pudo elegir ese diseño.';
+      }
+    });
+  }
+
+  removeCredentialDesign(slot: number): void {
+    if (!this.empresaId || !this.canManageCredential) return;
+    this.credentialDesignError = '';
+    this.credentialDesignMsg = '';
+    this.businessService.deleteCredentialDesign(this.empresaId, slot).subscribe({
+      next: () => {
+        this.credentialDesignMsg = `Diseño ${slot} quitado. Si no queda otro en uso, la credencial vuelve al diseño del sistema.`;
+        this.loadCredentialDesigns();
+      },
+      error: () => {
+        this.credentialDesignError = 'No se pudo quitar el diseño.';
+      }
+    });
+  }
+
   loadExpiryAlertConfig(): void {
     if (!this.empresaId) return;
     this.businessService.getExpiryAlertConfig(this.empresaId).subscribe({
@@ -875,8 +1205,44 @@ export class DetalleEmpresaAdminComponent implements OnInit {
       .replace(/\[empresa\]/gi, company);
   }
 
-  openBirthdayPreview(item?: any): void {
-    const it = item || this.birthdayUpcoming?.items?.[0];
+  previewGreetingLive(placement: string): void {
+    if (!this.empresaId || (this.designEditorProfile !== 'birthday' && this.designEditorProfile !== 'anniversary')) return;
+    const kind = this.designEditorProfile;
+    this.birthdayCardPreviewUrl = '';
+    this.birthdayPreviewNote = 'Armando la vista con este diseño…';
+    this.birthdayPreviewOpen = true;
+    this.businessService.previewGreetingDraft(this.empresaId, kind, placement, this.designEditorSlot).subscribe({
+      next: (res) => this.showGreetingPreview(res),
+      error: () => {
+        this.birthdayPreviewNote = 'No se pudo armar la vista previa.';
+      }
+    });
+  }
+
+  private showGreetingPreview(res: { body: Blob | null; headers: { get(name: string): string | null } }): void {
+    const blob = res.body;
+    const hasPerson = res.headers.get('X-Greeting-Person') === '1';
+    const borrowed = res.headers.get('X-Greeting-Borrowed') === '1';
+    if (!blob || blob.size < 80 || (blob.type && blob.type.indexOf('image') < 0 && blob.type.indexOf('octet-stream') < 0)) {
+      this.birthdayPreviewNote = 'Sube el fondo de la tarjeta para ver cómo queda.';
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      this.birthdayCardPreviewUrl = typeof reader.result === 'string' ? reader.result : '';
+      const card = borrowed
+        ? 'Así queda, sin los recuadros de guía. Esta empresa no tiene personal, así que el nombre, la foto y la fecha son del cumpleaños más próximo de la base.'
+        : hasPerson
+        ? 'Así queda, sin los recuadros de guía. Nombre, foto y fecha salen de la ficha.'
+        : 'Así queda el diseño. No hay un trabajador con fecha para llenar el nombre y el día.';
+      this.birthdayPreviewNote = card + ' ' + this.greetingMailLine() + ' No se envió correo.';
+    };
+    reader.readAsDataURL(blob);
+  }
+
+  openBirthdayPreview(item?: any, kind: 'birthday' | 'anniversary' = 'birthday'): void {
+    const list = kind === 'anniversary' ? this.birthdayUpcoming?.anniversaries : this.birthdayUpcoming?.items;
+    const it = item || list?.[0];
     const fullName = it?.fullName || 'Nombre del trabajador';
     this.birthdayPreviewPerson = {
       id: it?.id || 0,
@@ -886,13 +1252,36 @@ export class DetalleEmpresaAdminComponent implements OnInit {
       position: it?.position || ''
     };
     this.birthdayPreviewEmail = it?.hasEmail ? it.email : null;
+    this.previewMailItem = it || null;
+    this.birthdayCardPreviewUrl = '';
+    this.birthdayPreviewNote = 'Armando la tarjeta con la foto y el logotipo de la base…';
     this.birthdayPreviewOpen = true;
+    if (!this.empresaId) return;
+    this.businessService.previewGreetingCard(this.empresaId, kind, it?.id || undefined).subscribe({
+      next: (res) => this.showGreetingPreview(res),
+      error: () => {
+        this.birthdayPreviewNote = 'No se pudo armar la vista. Revisa que el diseño esté en uso.';
+      }
+    });
+  }
+
+  greetingMailLine(): string {
+    const worker = this.previewMailItem?.hasEmail
+      ? this.previewMailItem.email
+      : 'sin correo del trabajador';
+    const company = this.birthdayUpcoming?.companyHasEmail
+      ? this.birthdayUpcoming.companyEmail
+      : 'sin correo de la empresa';
+    return `Trabajador: ${worker}. Empresa: ${company}.`;
   }
 
   closeBirthdayPreview(): void {
     this.birthdayPreviewOpen = false;
     this.birthdayPreviewPerson = null;
     this.birthdayPreviewEmail = null;
+    this.previewMailItem = null;
+    this.birthdayCardPreviewUrl = '';
+    this.birthdayPreviewNote = '';
   }
 
   saveBirthdayGreetingConfig(): void {

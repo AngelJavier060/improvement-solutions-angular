@@ -10,6 +10,7 @@ import { NuevaEmpresaComponent } from './nueva-empresa.component';
 import { EditarEmpresaComponent } from './editar-empresa.component';
 import { DetalleEmpresaComponent } from './detalle-empresa.component';
 import { DetalleEmpresaAdminComponent } from './detalle-empresa-admin.component';
+import { CredentialTemplateEditorComponent } from './credential-template-editor.component';
 import { DashboardEmpresasComponent } from './dashboard-empresas.component';
 import { UserModalComponent } from './user-modal/user-modal.component';
 import { EmpresasRoutingModule } from './empresas-routing.module';
@@ -30,6 +31,7 @@ import { AulaVirtualAdminComponent } from './aula-virtual/aula-virtual-admin.com
     EditarEmpresaComponent,
     DetalleEmpresaComponent,
     DetalleEmpresaAdminComponent,
+    CredentialTemplateEditorComponent,
     DashboardEmpresasComponent,
     UserModalComponent,
     ApprovalsListComponent,

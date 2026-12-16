@@ -39,8 +39,9 @@ export class UsuarioLoginComponent implements OnInit {
   ngOnInit(): void {
     console.log('[UsuarioLoginComponent] ngOnInit - Componente inicializado');
 
-    // Si ya hay sesión, no se borra: volver al módulo. Otra persona en otro equipo no la afecta.
-    if (this.authService.isAuthenticated()) {
+    // Solo vuelve al módulo si en esta pestaña ya pasó por el formulario.
+    // Un enlace /usuario/{ruc}/welcome no abre la empresa por sí solo.
+    if (this.authService.isAuthenticated() && this.authService.hasPortalEntry()) {
       const dest = this.authService.resolvePostLoginUrl();
       if (dest && dest !== '__FORBIDDEN_ADMIN_ENTRY__') {
         this.router.navigateByUrl(dest);
@@ -96,7 +97,12 @@ export class UsuarioLoginComponent implements OnInit {
             return;
           }
 
-          if (this.returnUrl && roles.includes('ROLE_ADMIN') && this.returnUrl.startsWith('/usuario/')) {
+          const returnRuc = this.returnUrl?.match(/\/usuario\/([^/?]+)/)?.[1] || '';
+          const returnAllowed = !!this.returnUrl
+            && this.returnUrl.startsWith('/usuario/')
+            && roles.includes('ROLE_ADMIN')
+            && this.authService.userCanAccessRuc(decodeURIComponent(returnRuc));
+          if (returnAllowed && this.returnUrl) {
             this.router.navigateByUrl(this.returnUrl);
           } else {
             const dest = this.authService.resolvePostLoginUrl(roles, businesses, 'user');

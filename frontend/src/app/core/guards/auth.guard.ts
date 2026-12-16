@@ -20,6 +20,18 @@ export class AuthGuard implements CanActivate {
       return false;
     }
 
+    const companyRuc = this.companyRucFromUrl(state.url || '');
+    if (companyRuc) {
+      if (!this.authService.hasPortalEntry()) {
+        this.router.navigate(['/auth/usuario-login'], { replaceUrl: true });
+        return false;
+      }
+      if (!this.authService.userCanAccessRuc(companyRuc)) {
+        this.router.navigate(['/auth/usuario-login'], { replaceUrl: true });
+        return false;
+      }
+    }
+
     // Fase D: trabajador solo puede usar su portal (no /usuario ni /dashboard/admin)
     const isEmployeeOnly = this.authService.hasRole('ROLE_EMPLOYEE')
       && !this.authService.hasRole('ROLE_ADMIN')
@@ -45,6 +57,16 @@ export class AuthGuard implements CanActivate {
     }
 
     return true;
+  }
+
+  private companyRucFromUrl(url: string): string | null {
+    const match = url.split('?')[0].match(/\/usuario\/([^/]+)/);
+    if (!match) return null;
+    try {
+      return decodeURIComponent(match[1]);
+    } catch {
+      return match[1];
+    }
   }
 
   private resolveRequiredRoles(route: ActivatedRouteSnapshot): string[] {

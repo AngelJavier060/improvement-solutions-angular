@@ -596,12 +596,70 @@
         <button type="button" class="btn-close" (click)="closeCredentialsModal()"></button>
       </div>
       <div class="modal-body">
+        <div class="credential-card credential-placed credential-print-target" *ngIf="credentialDesignUrl; else credentialOther">
+          <img class="credential-bg" [src]="credentialDesignUrl" alt="" />
+          <div class="placed-field" *ngFor="let field of placedFields" [ngStyle]="fieldStyle(field)">
+            <img *ngIf="field.key === 'logo' && businessLogo" [src]="businessLogo" alt="" (error)="businessLogo = null" />
+            <ng-container *ngIf="field.key === 'photo'">
+              <img class="fit-cover" [class.is-circle]="field.shape === 'circle'" [class.is-square]="field.shape === 'square'" *ngIf="selectedEmployee && getEmployeeImageUrl(selectedEmployee); else placedPhotoEmpty" [src]="getEmployeeImageUrl(selectedEmployee)" alt="Foto" />
+              <ng-template #placedPhotoEmpty><span>FOTO</span></ng-template>
+            </ng-container>
+            <span class="placed-turn is-motto" *ngIf="field.key === 'excelencia'" [style.transform]="'rotate(' + field.rotate + 'deg)'">EXCELENCIA</span>
+            <span class="placed-turn" *ngIf="field.key === 'name'" [style.transform]="'rotate(' + field.rotate + 'deg)'">{{ selectedEmployee ? (getFullName(selectedEmployee) | capitalize) : '' }}</span>
+            <span class="placed-turn" *ngIf="field.key === 'role'" [style.transform]="'rotate(' + field.rotate + 'deg)'">{{ selectedEmployee ? (getEmployeePosition(selectedEmployee) || 'Sin cargo') : '' }}</span>
+            <span class="placed-turn" *ngIf="field.key === 'idNumber'" [style.transform]="'rotate(' + field.rotate + 'deg)'">ID: {{ selectedEmployee?.cedula || '' }}</span>
+            <span class="placed-turn" *ngIf="field.key === 'company'" [style.transform]="'rotate(' + field.rotate + 'deg)'">{{ getBusinessShortUpper() || 'EMPRESA' }}</span>
+            <span class="placed-turn" *ngIf="field.key === 'website'" [style.transform]="'rotate(' + field.rotate + 'deg)'">www.improvement-solution.com/en-US/</span>
+            <img class="fit-qr" *ngIf="field.key === 'qr' && selectedEmployee" [src]="getEmployeeQrUrl(selectedEmployee)" alt="QR" />
+          </div>
+        </div>
+        <ng-template #credentialOther>
+        <div class="credential-card credential-card--png credential-print-target" *ngIf="credentialDesignUrl; else programmedCredential" [ngClass]="'layout-' + credentialLayout">
+          <img class="credential-bg" [src]="credentialDesignUrl" alt="" />
+          <div class="credential-overlay">
+            <div class="company-logo png-logo" *ngIf="businessLogo">
+              <img [src]="businessLogo" [alt]="getBusinessShortUpper() || 'Logo de la empresa'" (error)="businessLogo = null" />
+            </div>
+            <div class="photo-wrapper">
+              <div class="photo-ring">
+                <div class="photo">
+                  <ng-container *ngIf="selectedEmployee && getEmployeeImageUrl(selectedEmployee); else photoPlaceholderPng">
+                    <img [src]="getEmployeeImageUrl(selectedEmployee)" alt="Foto" />
+                  </ng-container>
+                  <ng-template #photoPlaceholderPng>
+                    <div class="photo-placeholder"><span>FOTO</span></div>
+                  </ng-template>
+                </div>
+              </div>
+            </div>
+            <div class="holder-info text-center">
+              <h1 class="holder-name">{{ selectedEmployee ? (getFullName(selectedEmployee) | capitalize) : '' }}</h1>
+              <p class="holder-role">{{ selectedEmployee ? (getEmployeePosition(selectedEmployee) || 'Sin cargo') : '' }}</p>
+              <div class="holder-id">
+                <p>ID: <span>{{ selectedEmployee?.cedula || '' }}</span></p>
+              </div>
+            </div>
+            <div class="credential-footer png-footer">
+              <div class="png-excelencia-foot" *ngIf="credentialLayout === 'OSCURA'">EXCELENCIA</div>
+              <div class="ensign" [ngClass]="companyNameSizeClass()">
+                <span>{{ getBusinessShortUpper() || 'EMPRESA' }}</span>
+              </div>
+              <div class="qr-box" *ngIf="selectedEmployee">
+                <img [src]="getEmployeeQrUrl(selectedEmployee)" alt="QR" />
+              </div>
+            </div>
+          </div>
+        </div>
+        <ng-template #programmedCredential>
         <div class="credential-card credential-print-target">
           <div class="credential-side">
             <div class="rotate-text">EXCELENCIA</div>
           </div>
 
           <div class="credential-content">
+            <div class="company-logo" *ngIf="businessLogo">
+              <img [src]="businessLogo" [alt]="getBusinessShortUpper() || 'Logo de la empresa'" (error)="businessLogo = null" />
+            </div>
             <div class="decorative-orbit">
               <div class="orbit-circle"></div>
               <div class="orbit-circle dashed"></div>
@@ -627,7 +685,7 @@
               <h1 class="holder-name">{{ selectedEmployee ? (getFullName(selectedEmployee) | capitalize) : '' }}</h1>
               <p class="holder-role">{{ selectedEmployee ? (getEmployeePosition(selectedEmployee) || '—') : '' }}</p>
               <div class="holder-id">
-                <p>Número ID: <span>{{ selectedEmployee ? getEmployeeCode(selectedEmployee) : '' }}</span></p>
+                <p>ID: <span>{{ selectedEmployee?.cedula || '' }}</span></p>
               </div>
             </div>
 
@@ -643,6 +701,8 @@
             </div>
           </div>
         </div>
+        </ng-template>
+        </ng-template>
       </div>
       <div class="modal-footer">
         <button type="button" class="btn btn-secondary" (click)="printCredential()">

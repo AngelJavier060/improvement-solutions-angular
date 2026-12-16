@@ -118,6 +118,7 @@ export class AuthService {
             if (response.userDetail) {
               localStorage.setItem(this.userKey, JSON.stringify(response.userDetail));
             }
+            this.markPortalEntry();
           }
         }),
         catchError((error: any) => {
@@ -149,6 +150,7 @@ export class AuthService {
   }
 
   logout(): void {
+    this.clearPortalEntry();
     localStorage.removeItem(this.tokenKey);
     localStorage.removeItem(this.userKey);
     this.router.navigate(['/']);
@@ -159,8 +161,35 @@ export class AuthService {
    * to ensure a clean state without bouncing the user to Home.
    */
   clearSession(): void {
+    this.clearPortalEntry();
     localStorage.removeItem(this.tokenKey);
     localStorage.removeItem(this.userKey);
+  }
+
+  /** La empresa solo se abre después de escribir usuario y contraseña en esta pestaña. */
+  markPortalEntry(): void {
+    try { sessionStorage.setItem('portal_entry', '1'); } catch { /* ignore */ }
+  }
+
+  hasPortalEntry(): boolean {
+    try { return sessionStorage.getItem('portal_entry') === '1'; } catch { return false; }
+  }
+
+  clearPortalEntry(): void {
+    try { sessionStorage.removeItem('portal_entry'); } catch { /* ignore */ }
+  }
+
+  /** El RUC de la dirección tiene que ser de las empresas de quien inició sesión. */
+  userCanAccessRuc(ruc: string | null | undefined): boolean {
+    const wanted = String(ruc || '').trim();
+    if (!wanted) return false;
+    if (this.hasRole('ROLE_SUPER_ADMIN')) return true;
+    const user = this.getCurrentUser();
+    const list = [
+      ...(Array.isArray(user?.businesses) ? user.businesses : []),
+      ...(user?.business ? [user.business] : [])
+    ];
+    return list.some((b: any) => String(b?.ruc || '').trim() === wanted);
   }
 
   getToken(): string | null {

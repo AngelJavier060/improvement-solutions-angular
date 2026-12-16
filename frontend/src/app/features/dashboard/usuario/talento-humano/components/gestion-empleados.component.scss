@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Libre+Baskerville:wght@400;700&family=Montserrat:wght@500;600;700;800&family=Oswald:wght@500;600;700&family=Playfair+Display:wght@600;700&family=Poppins:wght@500;600;700;800&display=swap');
+
 .gestion-empleados-container {
   padding: 0 0 2rem;
   background: #f8fafc;
@@ -192,9 +194,11 @@
 @media print {
   .credential-card,
   .credential-side,
+  .placed-turn,
   .credential-content,
   .photo-ring,
   .photo,
+  .company-logo img,
   .ensign span,
   .holder-id,
   .qr-box img {
@@ -256,7 +260,413 @@
 .orbit-circle:first-child { width: 160px; height: 160px; }
 .orbit-circle:last-child { width: 100px; height: 100px; top: 30px; }
 
-.photo-wrapper { margin-top: 32px; display: flex; justify-content: center; }
+.credential-placed {
+  width: 340px;
+  height: 540px;
+  max-width: 340px;
+  margin: 0 auto;
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #0f172a;
+}
+.credential-placed .credential-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+.placed-turn {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: break-word;
+  letter-spacing: 0;
+  line-height: 1.2;
+}
+.placed-turn.is-motto {
+  display: inline-block;
+  width: auto;
+  white-space: nowrap;
+  letter-spacing: 0.22em;
+  font-weight: 800;
+}
+.placed-field {
+  position: absolute;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  overflow: visible;
+  line-height: 1.15;
+  box-sizing: border-box;
+}
+.placed-field img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: transparent;
+}
+.placed-field img.fit-cover {
+  object-fit: cover;
+  background: transparent;
+  border-radius: 18px;
+}
+.placed-field img.fit-cover.is-circle { border-radius: 50%; }
+.placed-field img.fit-cover.is-square { border-radius: 0; }
+.placed-field img.fit-qr { background: #fff; padding: 3px; border-radius: 6px; }
+.placed-field span { width: 100%; }
+.placed-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #f59e0b;
+  display: inline-block;
+  margin-right: 6px;
+  flex: 0 0 auto;
+}
+
+.credential-pro {
+  display: block;
+  background: #f4f7fb;
+  color: #0f172a;
+}
+.credential-pro .credential-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+}
+.credential-pro .pro-side {
+  display: none;
+}
+.credential-pro .pro-side span {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  color: #fff;
+  font-weight: 800;
+  letter-spacing: 3px;
+  font-size: 13px;
+}
+.credential-pro .pro-body {
+  position: relative;
+  z-index: 1;
+  margin-left: 52px;
+  height: 100%;
+  padding: 16px 18px 42px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  background: transparent;
+}
+.layout-CORPORATIVA.credential-pro .pro-body,
+.layout-OSCURA.credential-pro .pro-body {
+  margin-left: 16px;
+}
+.credential-pro .pro-top {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  min-height: 44px;
+}
+.credential-pro .pro-logo {
+  height: 42px;
+  max-width: 92px;
+  object-fit: contain;
+}
+.credential-pro .pro-chip {
+  margin-left: auto;
+  border: 1.5px solid var(--cred-accent, #f59e0b);
+  color: var(--cred-accent, #f59e0b);
+  border-radius: 999px;
+  padding: 4px 12px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+.credential-pro .pro-photo {
+  margin-top: 8px;
+  width: 118px;
+  height: 118px;
+  border-radius: 50%;
+  border: 2px dashed color-mix(in srgb, var(--cred-primary, #1d4ed8) 28%, #cbd5e1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.credential-pro .pro-photo-ring {
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  border: 3px solid var(--cred-accent, #f59e0b);
+  overflow: hidden;
+  background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.credential-pro .pro-photo-ring img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.credential-pro .pro-photo-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--cred-primary, #1d4ed8);
+  font-weight: 800;
+  font-size: 12px;
+  letter-spacing: 1px;
+}
+.credential-pro .pro-photo-empty i { font-size: 22px; margin-bottom: 2px; }
+.credential-pro .pro-name {
+  margin: 12px 0 6px;
+  color: #0f172a;
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: center;
+  background: transparent;
+}
+.credential-pro .pro-role {
+  margin: 0;
+  background: color-mix(in srgb, var(--cred-primary, #1d4ed8) 12%, #fff);
+  color: var(--cred-primary, #1d4ed8);
+  border-radius: 999px;
+  padding: 3px 14px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.credential-pro .pro-id {
+  margin-top: 12px;
+  width: 100%;
+  border: 1px solid #d6dee8;
+  border-radius: 12px;
+  text-align: center;
+  padding: 8px 10px;
+  color: #64748b;
+  font-weight: 600;
+  background: #fff;
+}
+.credential-pro .pro-id strong { color: #0f172a; }
+.credential-pro .pro-company {
+  margin-top: 12px;
+  width: 100%;
+  border-radius: 999px;
+  padding: 9px 12px;
+  text-align: center;
+  color: #fff;
+  font-weight: 800;
+  letter-spacing: .4px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--cred-primary, #1d4ed8) 72%, #020617), var(--cred-primary, #1d4ed8));
+}
+.credential-pro .pro-company i {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--cred-accent, #f59e0b);
+  margin-right: 8px;
+}
+.credential-pro .pro-qr {
+  width: 132px;
+  height: 132px;
+  margin-top: 10px;
+  background: #fff;
+  padding: 6px;
+  border-radius: 8px;
+  box-sizing: border-box;
+  object-fit: contain;
+}
+.credential-pro .pro-site {
+  position: absolute;
+  left: 18px;
+  right: 18px;
+  bottom: 16px;
+  margin: 0;
+  text-align: center;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.credential-card--png {
+  background: #fff;
+}
+.credential-card--png .credential-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: 0;
+}
+.credential-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.credential-card--png .png-logo {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  margin: 0;
+  z-index: 2;
+}
+.credential-card--png .png-logo img {
+  height: 36px;
+  max-width: 92px;
+  padding: 3px 6px;
+  box-shadow: none;
+}
+.credential-card--png .photo-wrapper,
+.credential-card--png .holder-info,
+.credential-card--png .png-footer {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+.credential-card--png .holder-name,
+.credential-card--png .holder-role {
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+}
+.credential-card--png .holder-name { font-size: 20px; margin-bottom: 2px; }
+.credential-card--png .holder-role { margin-bottom: 8px; letter-spacing: .4px; }
+.credential-card--png .qr-box img { width: 72px; height: 72px; }
+
+.layout-CORPORATIVA .photo-wrapper { top: 108px; }
+.layout-CORPORATIVA .photo-ring { width: 128px; height: 128px; background: #fff; box-shadow: none; }
+.layout-CORPORATIVA .holder-info { top: 268px; padding: 0 28px; }
+.layout-CORPORATIVA .holder-name,
+.layout-CORPORATIVA .holder-role,
+.layout-CORPORATIVA .holder-id,
+.layout-CORPORATIVA .holder-id span { color: #0f172a; }
+.layout-CORPORATIVA .holder-role { color: #ea580c; }
+.layout-CORPORATIVA .holder-id {
+  background: transparent;
+  border: 1.5px solid #fb923c;
+  color: #c2410c;
+  border-radius: 999px;
+}
+.layout-CORPORATIVA .png-footer { bottom: 18px; height: 92px; display: flex; align-items: center; justify-content: center; }
+.layout-CORPORATIVA .ensign { margin: 0; width: auto; }
+.layout-CORPORATIVA .ensign span { background: transparent; color: #fff; font-size: 16px; }
+.layout-CORPORATIVA .qr-box { position: absolute; right: 16px; bottom: 8px; }
+
+.layout-BANDA .png-logo { left: 56px; top: 16px; }
+.layout-BANDA .photo-wrapper {
+  width: 24.8%;
+  left: 55.9%;
+  top: 25.8%;
+  transform: translate(-50%, -50%);
+  margin: 0;
+}
+.layout-BANDA .photo-ring,
+.layout-BANDA .photo {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  border-radius: 50%;
+}
+.layout-BANDA .photo { overflow: hidden; }
+.layout-BANDA .photo-placeholder { background: transparent; color: transparent; }
+.layout-BANDA .holder-info { top: 39%; padding: 0 48px 0 62px; }
+.layout-BANDA .holder-name,
+.layout-BANDA .holder-id span { color: #0f172a; }
+.layout-BANDA .holder-role { color: #ea580c; font-weight: 700; }
+.layout-BANDA .holder-id {
+  background: #fff;
+  border: 1.5px solid #fb923c;
+  color: #c2410c;
+  border-radius: 999px;
+}
+.layout-BANDA .png-footer {
+  bottom: 28px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  padding: 0 22px 0 64px;
+}
+.layout-BANDA .ensign {
+  position: absolute;
+  left: 64px;
+  right: 96px;
+  bottom: 18px;
+  margin: 0;
+  text-align: center;
+}
+.layout-BANDA .ensign span { background: transparent; color: #94a3b8; font-size: 13px; padding: 0; letter-spacing: .4px; }
+.layout-BANDA .qr-box { margin: 0; position: relative; z-index: 1; }
+
+.layout-OSCURA .photo-wrapper { top: 118px; }
+.layout-OSCURA .photo-ring,
+.layout-OSCURA .photo {
+  width: 132px;
+  height: 112px;
+  border-radius: 18px;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+}
+.layout-OSCURA .photo img { border-radius: 16px; }
+.layout-OSCURA .holder-info { top: 258px; padding: 0 24px; }
+.layout-OSCURA .holder-name,
+.layout-OSCURA .holder-id,
+.layout-OSCURA .holder-id span { color: #fff; }
+.layout-OSCURA .holder-role { color: #fdba74; }
+.layout-OSCURA .holder-id {
+  background: transparent;
+  border: 1.5px solid #fb923c;
+  border-radius: 999px;
+}
+.layout-OSCURA .png-footer { bottom: 16px; padding: 0 16px; }
+.layout-OSCURA .ensign span {
+  background: #1e40af;
+  color: #fff;
+  border-radius: 999px;
+  display: inline-block;
+  width: auto;
+  padding: 6px 16px;
+}
+.layout-OSCURA .qr-box { position: absolute; right: 16px; bottom: 0; }
+.layout-OSCURA .png-excelencia-foot {
+  position: absolute;
+  left: 16px;
+  bottom: 8px;
+  color: #93c5fd;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.company-logo {
+  display: flex;
+  justify-content: center;
+  z-index: 1;
+  margin-top: 2px;
+}
+.company-logo img {
+  height: 46px;
+  max-width: 168px;
+  object-fit: contain;
+  background: #ffffff;
+  border-radius: 10px;
+  padding: 4px 10px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, .28);
+}
+.photo-wrapper { margin-top: 12px; display: flex; justify-content: center; }
 .photo-ring {
   width: 120px; height: 120px;
   border-radius: 50%;

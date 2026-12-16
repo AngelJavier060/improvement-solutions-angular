@@ -549,9 +549,8 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
         ]);
       }
 
-      // Observaciones: columnas iguales en todo el ancho, marco cerrado y foto centrada.
+      // Cada EPP ocupa una celda: el nombre queda encima de su recuadro, no al centro de la fila.
       const OBS_PER_ROW = 6;
-      const OBS_IMG = 62;
       const frameLayout = {
         hLineWidth: () => 0.9,
         vLineWidth: () => 0.9,
@@ -562,28 +561,27 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
         paddingTop: () => 3,
         paddingBottom: () => 3
       };
-      const obsCells: any[] = actaLines.map((d, i) => {
+      const obsItem = (d: typeof actaLines[number], i: number) => {
         const label = String(d.productName || d.variantCode || `Item ${i + 1}`);
         const img = detailImages[i];
         const inner = img
-          ? { image: img, fit: [OBS_IMG - 6, OBS_IMG - 6], alignment: 'center' }
-          : { text: 'Sin foto', fontSize: 7, color: '#94a3b8', alignment: 'center', margin: [0, 12, 0, 12] };
+          ? { image: img, fit: [68, 60], alignment: 'center', margin: [0, 1, 0, 1] }
+          : { text: 'Sin foto', fontSize: 7, color: '#94a3b8', alignment: 'center', margin: [0, 16, 0, 16] };
         return {
-          width: '*',
           stack: [
-            { text: label, bold: true, fontSize: 7, alignment: 'center', margin: [2, 0, 2, 2], color: navy },
+            { text: label, bold: true, fontSize: 7, alignment: 'center', margin: [1, 0, 1, 2], color: navy },
             {
-              table: { widths: [OBS_IMG], body: [[inner]] },
-              layout: frameLayout,
-              alignment: 'center'
+              table: { widths: ['*'], body: [[inner]] },
+              layout: frameLayout
             }
           ]
         };
-      });
-
-      const obsRows: any[] = [];
-      for (let i = 0; i < obsCells.length; i += OBS_PER_ROW) {
-        obsRows.push({ columns: obsCells.slice(i, i + OBS_PER_ROW), columnGap: 6, margin: [0, 1, 0, 1] });
+      };
+      const obsTableBody: any[] = [];
+      for (let i = 0; i < actaLines.length; i += OBS_PER_ROW) {
+        const row: any[] = actaLines.slice(i, i + OBS_PER_ROW).map((d, idx) => obsItem(d, i + idx));
+        while (row.length < OBS_PER_ROW) row.push({ text: '' });
+        obsTableBody.push(row);
       }
 
       if (!this.businessLogoDataUrl) {
@@ -686,8 +684,14 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
               body: [[{
                 stack: [
                   { text: 'OBSERVACIONES:', bold: true, fontSize: 9, margin: [0, 0, 0, 3] },
-                  ...(obsRows.length
-                    ? obsRows
+                  ...(obsTableBody.length
+                    ? [{
+                        table: {
+                          widths: Array(OBS_PER_ROW).fill('*'),
+                          body: obsTableBody
+                        },
+                        layout: 'noBorders'
+                      }]
                     : [{ text: actaNotes || 'Sin observaciones adicionales.', fontSize: 8, color: '#4b5563' }])
                 ],
                 margin: [6, 4, 6, 4]
@@ -2330,7 +2334,8 @@ export class NuevaSalidaComponent implements OnInit, OnDestroy {
             ...payload,
             id: created.id,
             outputNumber: created.outputNumber || payload.outputNumber,
-            status: 'BORRADOR'
+            status: 'BORRADOR',
+            details: this.details.map(d => ({ ...d }))
           } as InventoryOutput;
           this.generatePdf(saved, 'open').finally(() => this.newProcess());
         } else {

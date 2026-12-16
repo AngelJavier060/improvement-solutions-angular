@@ -16,4 +16,6 @@ public class BirthdayUpcomingItemDto {
     private String phrase;
     private int emailsSentToday;
     private boolean hasEmail;
+    private String companyEmail;
+    private boolean companyHasEmail;
 }

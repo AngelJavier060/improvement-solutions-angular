@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { EmployeeService } from '../services/employee.service';
 import { Employee, EmployeeResponse } from '../models/employee.model';
@@ -9,6 +9,7 @@ import { QrLegalDocsService } from '../../../../../core/services/qr-legal-docs.s
 import { AuthService } from '../../../../../core/services/auth.service';
 import { AttendanceService, MonthlyClosureEntry } from '../services/attendance.service';
 import { EmployeeAccountService } from '../../../../../services/employee-account.service';
+import { CredentialBox, parseCredentialBoxes } from '../../../../../shared/credential/credential-placement';
 
 @Component({
   selector: 'app-gestion-empleados',
@@ -30,6 +31,11 @@ export class GestionEmpleadosComponent implements OnInit {
   businessName: string | null = null;
   businessEmail: string | null = null;
   businessLogo: string | null = null;
+  credentialDesignUrl: string | null = null;
+  credentialLayout: 'CORPORATIVA' | 'BANDA' | 'OSCURA' = 'CORPORATIVA';
+  credentialPrimary = '#1d4ed8';
+  credentialAccent = '#f59e0b';
+  placedFields: CredentialBox[] = parseCredentialBoxes(null);
   businessLegalRep: string | null = null;
   businessCity: string | null = null;
   currentUserName: string | null = null;
@@ -114,7 +120,8 @@ export class GestionEmpleadosComponent implements OnInit {
     private qrLegalDocsService: QrLegalDocsService,
     private authService: AuthService,
     private attendanceService: AttendanceService,
-    private employeeAccountService: EmployeeAccountService
+    private employeeAccountService: EmployeeAccountService,
+    private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit(): void {
@@ -675,6 +682,7 @@ export class GestionEmpleadosComponent implements OnInit {
   openCredentialsModal(employee: EmployeeResponse): void {
     this.selectedEmployee = employee;
     this.showCredentialsModal = true;
+    this.loadCredentialDesign();
 
     // Solicitar token público para QR (sin login al escanear)
     if (this.businessRuc && !this.qrLegalDocsToken) {
@@ -712,7 +720,7 @@ export class GestionEmpleadosComponent implements OnInit {
         ? `${base}/public/qr/${ruc}?token=${encodeURIComponent(token)}`
         : `${base}/usuario/${ruc}/seguridad-industrial/matriz-legal?qr=1`;
       const data = encodeURIComponent(target);
-      return `https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=2&ecc=M&color=000000&bgcolor=ffffff&data=${data}`;
+      return `https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=2&ecc=M&color=000000&bgcolor=ffffff&data=${data}`;
     } catch {
       return '';
     }
@@ -1213,12 +1221,44 @@ export class GestionEmpleadosComponent implements OnInit {
     this.businessEmail = b?.email || null;
     this.businessLegalRep = b?.legalRepresentative || null;
     this.businessCity = b?.city || b?.province || null;
-    const logo = b?.logo || '';
-    if (logo) {
-      this.businessLogo = logo.startsWith('http') ? logo
-        : logo.startsWith('logos/') ? `/api/files/${logo}`
-        : `/api/files/logos/${logo}`;
+    const logo = String(b?.logo || '').trim();
+    this.businessLogo = this.resolveBusinessLogoUrl(logo);
+    if (b?.id) {
+      this.businessId = Number(b.id);
+      this.loadCredentialDesign();
     }
+  }
+
+  private loadCredentialDesign(): void {
+    const id = this.businessId;
+    if (!id) return;
+    this.businessService.getCredentialDesigns(id).subscribe({
+      next: (res) => {
+        this.credentialPrimary = res?.primaryColor || '#1d4ed8';
+        this.credentialAccent = res?.accentColor || '#f59e0b';
+        const active = (res?.slots || []).find(slot => slot.active && slot.hasImage);
+        if (!active) {
+          this.credentialDesignUrl = null;
+          this.credentialLayout = 'CORPORATIVA';
+          return;
+        }
+        const layout = String(active.layout || 'CORPORATIVA').toUpperCase();
+        this.credentialLayout = layout === 'BANDA' || layout === 'OSCURA' ? layout : 'CORPORATIVA';
+        this.placedFields = parseCredentialBoxes((active as any).placement);
+        this.businessService.getCredentialDesignFile(id, active.slot).subscribe({
+          next: (blob) => {
+            const reader = new FileReader();
+            reader.onload = () => {
+              this.credentialDesignUrl = typeof reader.result === 'string' ? reader.result : null;
+              this.cdr.detectChanges();
+            };
+            reader.readAsDataURL(blob);
+          },
+          error: () => { this.credentialDesignUrl = null; }
+        });
+      },
+      error: () => { this.credentialDesignUrl = null; }
+    });
   }
 
   private fetchBusinessShortName(): void {
@@ -1245,11 +1285,71 @@ export class GestionEmpleadosComponent implements OnInit {
     }
   }
 
+  private resolveBusinessLogoUrl(raw: string): string | null {
+    const value = String(raw || '').trim();
+    if (!value) return null;
+    if (/^https?:\/\//i.test(value) || value.startsWith('/api/')) return value;
+    if (value.startsWith('logos/')) return `/api/files/${value}`;
+    if (value.startsWith('uploads/')) return `/api/files/${value.replace(/^uploads\//, '')}`;
+    return `/api/files/logos/${value.replace(/^\/+/, '')}`;
+  }
+
   getBusinessShortUpper(): string {
     return (this.businessShortUpper || '').trim();
   }
 
   /** Tamaño del nombre en la credencial según cuántos caracteres tiene la empresa. */
+  fieldStyle(field: CredentialBox): Record<string, string> {
+    const justify = field.align === 'left' ? 'flex-start' : field.align === 'right' ? 'flex-end' : 'center';
+    const style: Record<string, string> = {
+      left: field.x + '%',
+      top: field.y + '%',
+      width: field.w + '%',
+      height: field.h + '%',
+      color: field.color,
+      fontSize: field.fontSize + 'px',
+      fontWeight: field.bold ? '800' : '600',
+      fontFamily: field.fontFamily || '"Montserrat", sans-serif',
+      textAlign: field.align,
+      justifyContent: justify,
+      borderRadius: field.key === 'photo' ? (field.shape === 'circle' ? '50%' : field.shape === 'square' ? '0' : '18px') : '0',
+      background: 'transparent',
+      border: 'none',
+      boxSizing: 'border-box'
+    };
+    if (field.key === 'photo') {
+      style['overflow'] = 'hidden';
+      if (field.shape === 'circle') {
+        const side = Math.min(field.w * 3.4, field.h * 5.4);
+        const w = side / 3.4;
+        const h = side / 5.4;
+        style['width'] = w + '%';
+        style['height'] = h + '%';
+        style['left'] = (field.x + (field.w - w) / 2) + '%';
+        style['top'] = (field.y + (field.h - h) / 2) + '%';
+        style['borderRadius'] = '50%';
+      }
+    }
+    if (field.kind === 'text') {
+      const filled = !!field.backgroundColor && field.backgroundColor !== 'transparent';
+      if (filled) style['background'] = field.backgroundColor;
+      if (field.framed) style['border'] = '2px solid ' + (field.borderColor || '#ffffff');
+      if (filled || field.framed) {
+        style['borderRadius'] = field.frame === 'pill' ? '999px' : field.frame === 'square' ? '0' : '12px';
+        style['padding'] = '0 8px';
+      }
+      if (field.key !== 'excelencia') style['overflow'] = 'hidden';
+    }
+    if (field.key === 'name' || field.key === 'company') {
+      style['height'] = 'auto';
+      style['minHeight'] = field.h + '%';
+      style['maxHeight'] = Math.min(36, field.h + 14) + '%';
+      style['overflow'] = 'hidden';
+      style['alignItems'] = 'center';
+    }
+    return style;
+  }
+
   companyNameSizeClass(): string {
     const n = this.getBusinessShortUpper().length;
     if (n > 52) return 'ensign-xs';

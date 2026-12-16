@@ -5,8 +5,12 @@ import jakarta.mail.Message;
 import jakarta.mail.PasswordAuthentication;
 import jakarta.mail.Session;
 import jakarta.mail.Transport;
+import jakarta.activation.DataHandler;
 import jakarta.mail.internet.InternetAddress;
+import jakarta.mail.internet.MimeBodyPart;
 import jakarta.mail.internet.MimeMessage;
+import jakarta.mail.internet.MimeMultipart;
+import jakarta.mail.util.ByteArrayDataSource;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.slf4j.Logger;
@@ -54,6 +58,31 @@ public class EmailService {
 
     public String lastFailure() {
         return lastFailure == null ? "" : lastFailure;
+    }
+
+    public boolean sendCard(String to, String subject, String htmlContent, byte[] png) {
+        if (png == null || png.length == 0) return sendHtml(to, subject, htmlContent);
+        lastFailure = "";
+        if (!isConfigured()) {
+            lastFailure = "Falta SMTP_USERNAME o SMTP_PASSWORD en el archivo .env del servidor.";
+            return false;
+        }
+        try {
+            deliverCard(to, subject, htmlContent, png, port, port == 465);
+            return true;
+        } catch (Exception first) {
+            if (port != 465) {
+                try {
+                    deliverCard(to, subject, htmlContent, png, 465, true);
+                    return true;
+                } catch (Exception second) {
+                    lastFailure = explain(second);
+                    return false;
+                }
+            }
+            lastFailure = explain(first);
+            return false;
+        }
     }
 
     public boolean sendHtml(String to, String subject, String htmlContent) {
@@ -114,6 +143,46 @@ public class EmailService {
         message.setRecipients(Message.RecipientType.TO, InternetAddress.parse(to, false));
         message.setSubject(subject, "UTF-8");
         message.setContent(html, "text/html; charset=UTF-8");
+        Transport.send(message);
+    }
+
+    private void deliverCard(String to, String subject, String html, byte[] png, int usePort, boolean ssl) throws Exception {
+        Properties props = new Properties();
+        props.put("mail.smtp.host", host);
+        props.put("mail.smtp.port", String.valueOf(usePort));
+        props.put("mail.smtp.auth", "true");
+        props.put("mail.smtp.ssl.trust", host);
+        props.put("mail.smtp.connectiontimeout", "20000");
+        props.put("mail.smtp.timeout", "20000");
+        props.put("mail.smtp.writetimeout", "20000");
+        if (ssl) {
+            props.put("mail.smtp.ssl.enable", "true");
+            props.put("mail.smtp.socketFactory.port", String.valueOf(usePort));
+            props.put("mail.smtp.socketFactory.class", "javax.net.ssl.SSLSocketFactory");
+        } else {
+            props.put("mail.smtp.starttls.enable", "true");
+            props.put("mail.smtp.starttls.required", "true");
+        }
+        Session session = Session.getInstance(props, new Authenticator() {
+            @Override
+            protected PasswordAuthentication getPasswordAuthentication() {
+                return new PasswordAuthentication(from, password);
+            }
+        });
+        MimeMessage message = new MimeMessage(session);
+        message.setFrom(new InternetAddress(from, fromName, "UTF-8"));
+        message.setRecipients(Message.RecipientType.TO, InternetAddress.parse(to, false));
+        message.setSubject(subject, "UTF-8");
+        MimeBodyPart htmlPart = new MimeBodyPart();
+        htmlPart.setContent(html, "text/html; charset=UTF-8");
+        MimeBodyPart imagePart = new MimeBodyPart();
+        imagePart.setDataHandler(new DataHandler(new ByteArrayDataSource(png, "image/png")));
+        imagePart.setHeader("Content-ID", "<greeting-card>");
+        imagePart.setDisposition(MimeBodyPart.INLINE);
+        MimeMultipart related = new MimeMultipart("related");
+        related.addBodyPart(htmlPart);
+        related.addBodyPart(imagePart);
+        message.setContent(related);
         Transport.send(message);
     }
 

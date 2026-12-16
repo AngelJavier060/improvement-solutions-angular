@@ -29,7 +29,13 @@ public class BusinessBirthdaySchemaGuard implements CommandLineRunner {
             ensureColumn("birthday_greeting_enabled", "BOOLEAN DEFAULT FALSE");
             ensureColumn("birthday_greeting_message", "VARCHAR(500)");
             ensureColumn("birthday_greeting_show_photo", "BOOLEAN DEFAULT TRUE");
+            ensureColumn("birthday_card_file", "VARCHAR(255)");
+            ensureColumn("birthday_card_placement", "TEXT");
+            ensureColumn("anniversary_card_file", "VARCHAR(255)");
+            ensureColumn("anniversary_card_placement", "TEXT");
+            ensureColumn("anniversary_greeting_enabled", "BOOLEAN DEFAULT FALSE");
             ensureMailSentTable();
+            ensureGreetingCardsTable();
         } catch (Exception e) {
             log.warn("[BusinessBirthdayGuard] No se pudo asegurar el esquema: {}", e.getMessage());
         }
@@ -75,5 +81,29 @@ public class BusinessBirthdaySchemaGuard implements CommandLineRunner {
         );
         jdbc.execute("CREATE INDEX IF NOT EXISTS idx_birthday_mail_sent_biz_date ON birthday_greeting_mail_sent (business_id, sent_date)");
         log.info("[BusinessBirthdayGuard] Tabla birthday_greeting_mail_sent creada.");
+    }
+
+    private void ensureGreetingCardsTable() {
+        Boolean exists = jdbc.queryForObject(
+                "SELECT EXISTS (" +
+                        " SELECT 1 FROM information_schema.tables" +
+                        " WHERE table_schema = 'public' AND table_name = 'business_greeting_cards'" +
+                        ")",
+                Boolean.class
+        );
+        if (Boolean.TRUE.equals(exists)) return;
+        jdbc.execute(
+                "CREATE TABLE business_greeting_cards (" +
+                        " id BIGSERIAL PRIMARY KEY," +
+                        " business_id BIGINT NOT NULL," +
+                        " kind VARCHAR(20) NOT NULL," +
+                        " slot INT NOT NULL," +
+                        " file_path VARCHAR(255)," +
+                        " placement TEXT," +
+                        " active BOOLEAN NOT NULL DEFAULT FALSE," +
+                        " CONSTRAINT uk_greeting_card UNIQUE (business_id, kind, slot)" +
+                        ")"
+        );
+        log.info("[BusinessBirthdayGuard] Tabla business_greeting_cards creada.");
     }
 }

@@ -373,4 +373,73 @@ export class BusinessService {
   sendBirthdayGreetingNow(businessId: number): Observable<any> {
     return this.http.post<any>(`${this.apiUrl}/${businessId}/birthday-greeting/send-now`, {});
   }
+
+  getGreetingCards(businessId: number): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}/${businessId}/greeting-cards`);
+  }
+
+  uploadGreetingCard(businessId: number, kind: 'birthday' | 'anniversary', slot: number, file: File): Observable<any> {
+    const body = new FormData();
+    body.append('file', file);
+    return this.http.post<any>(`${this.apiUrl}/${businessId}/greeting-cards/${kind}/${slot}`, body);
+  }
+
+  saveGreetingPlacement(businessId: number, kind: 'birthday' | 'anniversary', slot: number, placement: string): Observable<any> {
+    return this.http.put<any>(`${this.apiUrl}/${businessId}/greeting-cards/${kind}/${slot}/placement`, { placement });
+  }
+
+  activateGreetingCard(businessId: number, kind: 'birthday' | 'anniversary', slot: number): Observable<any> {
+    return this.http.put<any>(`${this.apiUrl}/${businessId}/greeting-cards/${kind}/${slot}/activate`, {});
+  }
+
+  setAnniversaryGreetingEnabled(businessId: number, enabled: boolean): Observable<any> {
+    return this.http.put<any>(`${this.apiUrl}/${businessId}/greeting-cards/anniversary/enabled`, { enabled });
+  }
+
+  previewGreetingDraft(businessId: number, kind: 'birthday' | 'anniversary', placement: string, slot: number): Observable<import('@angular/common/http').HttpResponse<Blob>> {
+    return this.http.post(`${this.apiUrl}/${businessId}/greeting-cards/${kind}/preview`, { placement, slot }, { responseType: 'blob', observe: 'response' });
+  }
+
+  previewGreetingCard(businessId: number, kind: 'birthday' | 'anniversary', employeeId?: number): Observable<import('@angular/common/http').HttpResponse<Blob>> {
+    const query = employeeId ? `?employeeId=${employeeId}` : '';
+    return this.http.get(`${this.apiUrl}/${businessId}/greeting-cards/${kind}/preview${query}`, { responseType: 'blob', observe: 'response' });
+  }
+
+  getGreetingCardFile(businessId: number, kind: 'birthday' | 'anniversary', slot: number): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/${businessId}/greeting-cards/${kind}/${slot}/file`, { responseType: 'blob' });
+  }
+
+  getCredentialDesigns(businessId: number): Observable<{ slots: Array<{ slot: number; active: boolean; hasImage: boolean; layout?: string; placement?: string | null }>; primaryColor?: string; accentColor?: string }> {
+    return this.http.get<any>(`${this.apiUrl}/${businessId}/credential-designs`);
+  }
+
+  uploadCredentialDesign(businessId: number, slot: number, file: File): Observable<any> {
+    const body = new FormData();
+    body.append('file', file);
+    return this.http.post<any>(`${this.apiUrl}/${businessId}/credential-designs/${slot}`, body);
+  }
+
+  updateCredentialColors(businessId: number, primaryColor: string, accentColor: string): Observable<any> {
+    return this.http.put<any>(`${this.apiUrl}/${businessId}/credential-designs/colors`, { primaryColor, accentColor });
+  }
+
+  saveCredentialPlacement(businessId: number, slot: number, placement: string): Observable<any> {
+    return this.http.put<any>(`${this.apiUrl}/${businessId}/credential-designs/${slot}/placement`, { placement });
+  }
+
+  updateCredentialLayout(businessId: number, slot: number, layout: string): Observable<any> {
+    return this.http.put<any>(`${this.apiUrl}/${businessId}/credential-designs/${slot}/layout`, { layout });
+  }
+
+  activateCredentialDesign(businessId: number, slot: number): Observable<any> {
+    return this.http.put<any>(`${this.apiUrl}/${businessId}/credential-designs/${slot}/activate`, {});
+  }
+
+  deleteCredentialDesign(businessId: number, slot: number): Observable<any> {
+    return this.http.delete<any>(`${this.apiUrl}/${businessId}/credential-designs/${slot}`);
+  }
+
+  getCredentialDesignFile(businessId: number, slot: number): Observable<Blob> {
+    return this.http.get(`${this.apiUrl}/${businessId}/credential-designs/${slot}/file`, { responseType: 'blob' });
+  }
 }

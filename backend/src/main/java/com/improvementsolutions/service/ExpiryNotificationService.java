@@ -155,9 +155,8 @@ public class ExpiryNotificationService {
                     .message("Falta el usuario de correo SMTP_USERNAME en este servidor. No es porque la pantalla no esté publicada: sin ese usuario el programa arma la lista y no puede enviar.")
                     .build();
         }
-        String subject = "Prueba · avisos de caducidad · " + businessName(business);
-        String html = buildHtml(business, items, "Este es un correo de prueba con las caducidades actuales (hasta "
-                + maxThreshold(cfg) + " días).");
+        String subject = expirySubject(business, items.size());
+        String html = buildHtml(business, items);
         int sent = 0;
         for (String to : recipients) {
             if (emailService.sendHtml(to, subject, html)) sent++;
@@ -253,8 +252,8 @@ public class ExpiryNotificationService {
                             : "Hay caducidades, pero SMTP no está configurado.")
                     .build();
         }
-        String subject = "Avisos de caducidad · " + businessName(business);
-        String html = buildHtml(business, toSend, "Documentos, cursos, tarjetas y unidades que vencen en 10 días, en 5 días o que caducan hoy.");
+        String subject = expirySubject(business, toSend.size());
+        String html = buildHtml(business, toSend);
         int sentMails = 0;
         for (String to : recipients) {
             if (emailService.sendHtml(to, subject, html)) sentMails++;
@@ -481,44 +480,78 @@ public class ExpiryNotificationService {
         return b.getName() != null ? b.getName() : "Empresa";
     }
 
+    private String formalName(Business b) {
+        if (b.getName() != null && !b.getName().isBlank()) return b.getName().trim();
+        if (b.getTradeName() != null && !b.getTradeName().isBlank()) return b.getTradeName().trim();
+        return businessName(b);
+    }
+
+    private String expirySubject(Business business, int count) {
+        String empresa = formalName(business);
+        if (count <= 0) {
+            return "Aviso de vencimiento de documentos – " + empresa;
+        }
+        String cantidad = count == 1
+                ? "1 documento próximo a caducar"
+                : count + " documentos próximos a caducar";
+        return "Aviso de vencimiento de documentos – " + empresa + " – " + cantidad;
+    }
+
+    private String daysLabel(long days) {
+        if (days < 0) {
+            long gone = Math.abs(days);
+            return gone == 1 ? "Vencido hace 1 día" : "Vencido hace " + gone + " días";
+        }
+        if (days == 0) return "Vence hoy";
+        if (days == 1) return "1 día";
+        return days + " días";
+    }
+
     private Business requireBusiness(Long businessId) {
         return businessRepository.findById(businessId)
                 .orElseThrow(() -> new RuntimeException("Empresa no encontrada"));
     }
 
-    private String buildHtml(Business business, List<ExpiryAlertItemDto> items, String intro) {
+    private String buildHtml(Business business, List<ExpiryAlertItemDto> items) {
+        String empresa = formalName(business);
+        String corte = LocalDate.now(ZONE).format(DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", new Locale("es", "EC")));
         StringBuilder rows = new StringBuilder();
         if (items == null || items.isEmpty()) {
-            rows.append("<tr><td colspan='5' style='padding:10px;'>No hay documentos por vencer en este momento.</td></tr>");
+            rows.append("<tr><td colspan='5' style='padding:12px;color:#374151;'>No hay documentos próximos a vencer ni vencidos en este corte.</td></tr>");
         } else {
             for (ExpiryAlertItemDto it : items) {
-                String days = it.getDaysLeft() == 0 ? "Caducado" : it.getDaysLeft() + " día(s)";
                 rows.append("<tr>")
                         .append("<td style='padding:8px;border-bottom:1px solid #e5e7eb;'>").append(esc(it.getModule())).append("</td>")
                         .append("<td style='padding:8px;border-bottom:1px solid #e5e7eb;'>").append(esc(it.getSubject())).append("</td>")
                         .append("<td style='padding:8px;border-bottom:1px solid #e5e7eb;'>").append(esc(it.getDocument())).append("</td>")
                         .append("<td style='padding:8px;border-bottom:1px solid #e5e7eb;'>")
                         .append(it.getExpiryDate() == null ? "—" : it.getExpiryDate().format(DATE_FMT)).append("</td>")
-                        .append("<td style='padding:8px;border-bottom:1px solid #e5e7eb;'>").append(days).append("</td>")
+                        .append("<td style='padding:8px;border-bottom:1px solid #e5e7eb;'>").append(esc(daysLabel(it.getDaysLeft()))).append("</td>")
                         .append("</tr>");
             }
         }
-        return "<!DOCTYPE html><html><body style='font-family:Arial,sans-serif;color:#111827;'>"
-                + "<div style='max-width:720px;margin:0 auto;padding:16px;'>"
-                + "<h2 style='color:#0f766e;margin-bottom:8px;'>Avisos de caducidad</h2>"
-                + "<p style='margin:0 0 12px 0;'><strong>" + esc(businessName(business)) + "</strong></p>"
-                + "<p>" + esc(intro) + "</p>"
-                + "<table style='width:100%;border-collapse:collapse;font-size:13px;'>"
-                + "<thead><tr style='background:#0f766e;color:#fff;'>"
+        return "<!DOCTYPE html><html><body style='font-family:Arial,sans-serif;color:#111827;line-height:1.5;'>"
+                + "<div style='max-width:760px;margin:0 auto;padding:20px;'>"
+                + "<p>Estimados señores de <strong>" + esc(empresa) + "</strong>:</p>"
+                + "<p>Reciban un cordial saludo de parte de Improvement Solutions.</p>"
+                + "<p>Como parte del control de vigencia de la documentación registrada en nuestro sistema, "
+                + "les informamos que los siguientes documentos están próximos a vencer o ya se encuentran vencidos, "
+                + "según el corte del <strong>" + esc(corte) + "</strong>:</p>"
+                + "<table style='width:100%;border-collapse:collapse;font-size:13px;margin:16px 0;'>"
+                + "<thead><tr style='background:#0f3d3a;color:#fff;'>"
                 + "<th style='padding:8px;text-align:left;'>Módulo</th>"
                 + "<th style='padding:8px;text-align:left;'>Referencia</th>"
                 + "<th style='padding:8px;text-align:left;'>Documento</th>"
-                + "<th style='padding:8px;text-align:left;'>Vence</th>"
-                + "<th style='padding:8px;text-align:left;'>Quedan</th>"
+                + "<th style='padding:8px;text-align:left;'>Fecha de vencimiento</th>"
+                + "<th style='padding:8px;text-align:left;'>Días restantes</th>"
                 + "</tr></thead><tbody>"
                 + rows
                 + "</tbody></table>"
-                + "<p style='margin-top:24px;font-size:12px;color:#6b7280;'>Improvement Solutions · aviso automático</p>"
+                + "<p>Les solicitamos gestionar la renovación o actualización de estos documentos antes de su fecha de vencimiento "
+                + "y cargar la nueva versión en el sistema. Así se mantiene el cumplimiento legal y se evitan observaciones en auditorías o inspecciones.</p>"
+                + "<p>Si algún documento ya fue renovado, por favor actualícenlo en la plataforma para que deje de aparecer en este aviso.</p>"
+                + "<p style='margin-top:24px;'>Atentamente,</p>"
+                + "<p style='margin:0;'><strong>Improvement Solutions</strong><br>Sistema de Gestión QHSE</p>"
                 + "</div></body></html>";
     }
 

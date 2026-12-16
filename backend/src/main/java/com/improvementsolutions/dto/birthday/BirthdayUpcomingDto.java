@@ -10,7 +10,12 @@ public class BirthdayUpcomingDto {
     private boolean enabled;
     private boolean mailConfigured;
     private String companyName;
+    private String companyEmail;
+    private boolean companyHasEmail;
+    private boolean anniversaryEnabled;
     private String message;
     private List<BirthdayUpcomingItemDto> items = new ArrayList<>();
+    private List<BirthdayUpcomingItemDto> anniversaries = new ArrayList<>();
     private String info;
+    private String anniversaryInfo;
 }

@@ -55,9 +55,13 @@ export class UsuarioWelcomeComponent implements OnInit {
     // Obtener el RUC de la URL
     this.empresaRuc = this.route.snapshot.params['ruc'];
     
-    // Verificar autenticación
-    if (!this.authService.isAuthenticated()) {
-      this.router.navigate(['/auth/usuario-login']);
+    // Verificar autenticación y que el enlace sea de su empresa, no de otra.
+    if (!this.authService.isAuthenticated() || !this.authService.hasPortalEntry()) {
+      this.router.navigate(['/auth/usuario-login'], { replaceUrl: true });
+      return;
+    }
+    if (!this.authService.userCanAccessRuc(this.empresaRuc)) {
+      this.router.navigate(['/auth/usuario-login'], { replaceUrl: true });
       return;
     }
 
