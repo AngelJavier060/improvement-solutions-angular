@@ -1525,13 +1525,9 @@
             </div>
             <div class="d-flex align-items-center gap-2">
               <div class="form-check form-switch mb-0">
-                <input class="form-check-input" type="checkbox" id="birthday-greeting-enabled" [(ngModel)]="birthdayGreeting.enabled">
+                <input class="form-check-input" type="checkbox" id="birthday-greeting-enabled" [ngModel]="birthdayGreeting.enabled" (ngModelChange)="birthdayGreeting.enabled = $event; saveBirthdayGreetingConfig(true)">
                 <label class="form-check-label text-white small" for="birthday-greeting-enabled">Activar</label>
               </div>
-              <button type="button" class="btn btn-sm btn-light" (click)="saveBirthdayGreetingConfig()" [disabled]="savingBirthdayGreeting">
-                <i class="fas" [ngClass]="savingBirthdayGreeting ? 'fa-spinner fa-spin' : 'fa-save'"></i>
-                <span class="ms-1">Guardar</span>
-              </button>
             </div>
           </div>
         </div>
@@ -1545,14 +1541,31 @@
             No hay que pulsar enviar.
           </p>
           <div class="form-check mb-2">
-            <input class="form-check-input" type="checkbox" id="birthday-show-photo" [(ngModel)]="birthdayGreeting.showPhoto">
+            <input class="form-check-input" type="checkbox" id="birthday-show-photo" [ngModel]="birthdayGreeting.showPhoto" (ngModelChange)="birthdayGreeting.showPhoto = $event; saveBirthdayGreetingConfig(true)">
             <label class="form-check-label small" for="birthday-show-photo">Mostrar foto del trabajador</label>
           </div>
           <label class="form-label small fw-semibold mb-1">Frase (opcional)</label>
           <textarea class="form-control form-control-sm" rows="3" maxlength="500"
                     [(ngModel)]="birthdayGreeting.message"
+                    (blur)="saveBirthdayGreetingConfig(true)"
                     placeholder="De parte de todo el equipo de [Nombre de la empresa], te deseamos un día lleno de alegría y muchos éxitos. Que este nuevo año de vida venga acompañado de grandes momentos y nuevas oportunidades. ¡Muchas felicidades!"></textarea>
-          <div class="small text-muted mt-1 mb-3">Si escribe [Nombre de la empresa], se reemplaza por el nombre real. El correo sale al trabajador y al correo de la empresa.</div>
+          <div class="small text-muted mt-1 mb-3">Si escribe [Nombre de la empresa], se reemplaza por el nombre real.</div>
+          <div class="border rounded p-3 mb-3">
+            <div class="fw-semibold small mb-1">A quién llega el correo</div>
+            <div class="small text-muted mb-2">Los correos de la empresa se registran en Avisos de caducidad. Pueden ser uno o varios. El del trabajador no se toca: sigue siendo el de su ficha.</div>
+            <div class="small mb-3">Correo registrado de la empresa:
+              <strong *ngIf="birthdayUpcoming?.noticeEmails?.length">{{ birthdayUpcoming.noticeEmails.join(', ') }}</strong>
+              <strong *ngIf="!birthdayUpcoming?.noticeEmails?.length">ninguno todavía. Agrégalos en Avisos de caducidad.</strong>
+            </div>
+            <label class="form-label small mb-1">Correo de prueba</label>
+            <div class="small text-muted mb-2">Aquí escribes cualquier correo para recibir ahora la tarjeta y ver si te gusta. No reemplaza el envío del día real.</div>
+            <div class="d-flex flex-wrap gap-2">
+              <input class="form-control form-control-sm" style="max-width:360px;" type="email" [(ngModel)]="greetingTestEmail" placeholder="correo@prueba.com">
+              <button type="button" class="btn btn-sm btn-outline-primary" (click)="sendGreetingTest('birthday')" [disabled]="sendingGreetingTest">Enviar prueba de cumpleaños</button>
+              <button type="button" class="btn btn-sm btn-primary" (click)="sendGreetingTest('anniversary')" [disabled]="sendingGreetingTest">Enviar prueba de aniversario</button>
+            </div>
+            <div class="small mt-2" *ngIf="greetingTestMsg">{{ greetingTestMsg }}</div>
+          </div>
           <div *ngIf="greetingCardError" class="alert alert-danger py-2 small mb-2">{{ greetingCardError }}</div>
           <div class="border rounded p-3 mb-3 bg-light">
             <div class="fw-semibold small mb-1">Dos diseños de cumpleaños</div>
@@ -1609,30 +1622,22 @@
             </div>
           </div>
 
-          <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-            <h6 class="mb-0 fw-semibold">Cumpleaños y aniversarios cercanos (máx. 10 días)</h6>
-            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="loadBirthdayUpcoming()" [disabled]="loadingBirthdayUpcoming">
-              <i class="fas" [ngClass]="loadingBirthdayUpcoming ? 'fa-spinner fa-spin' : 'fa-sync'"></i>
-              <span class="ms-1">Actualizar</span>
-            </button>
-            <button type="button" class="btn btn-sm btn-primary" (click)="openBirthdayPreview()">
-              <i class="fas fa-eye me-1"></i>Ver cómo sale el feliz cumpleaños
-            </button>
-            <button type="button" class="btn btn-sm btn-outline-primary" (click)="openBirthdayPreview(undefined, 'anniversary')">
-              <i class="fas fa-eye me-1"></i>Ver cómo sale el aniversario
-            </button>
-          </div>
-          <div class="d-flex flex-wrap gap-2 mb-2" *ngIf="birthdayUpcoming">
-            <span class="badge" [ngClass]="birthdayUpcoming.companyHasEmail ? 'bg-success' : 'bg-warning text-dark'">
-              Empresa: {{ birthdayUpcoming.companyHasEmail ? birthdayUpcoming.companyEmail : 'sin correo' }}
-            </span>
-            <span class="badge" [ngClass]="birthdayUpcoming.mailConfigured ? 'bg-success' : 'bg-secondary'">
-              SMTP: {{ birthdayUpcoming.mailConfigured ? 'configurado' : 'no configurado' }}
-            </span>
-            <span class="small text-muted align-self-center">{{ birthdayUpcoming.info }}</span>
+          <div class="mb-2">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <h6 class="mb-0 fw-semibold">Próximos cumpleaños de la empresa</h6>
+              <button type="button" class="btn btn-sm btn-outline-secondary" (click)="showBirthdayList = !showBirthdayList">{{ showBirthdayList ? 'Recoger' : 'Abrir trabajadores' }}</button>
+              <button type="button" class="btn btn-sm btn-outline-secondary" (click)="loadBirthdayUpcoming()" [disabled]="loadingBirthdayUpcoming">
+                <i class="fas" [ngClass]="loadingBirthdayUpcoming ? 'fa-spinner fa-spin' : 'fa-sync'"></i>
+                <span class="ms-1">Actualizar</span>
+              </button>
+              <button type="button" class="btn btn-sm btn-primary" (click)="openBirthdayPreview()">
+                <i class="fas fa-eye me-1"></i>Ver cómo sale el feliz cumpleaños
+              </button>
+            </div>
+            <div class="small text-muted mt-1">{{ birthdayUpcoming?.info || 'Los 3 cumpleaños más próximos. Si varios caen el mismo día, salen todos. Al pasar la fecha se quitan.' }}</div>
           </div>
 
-          <div class="table-responsive">
+          <div class="table-responsive" *ngIf="showBirthdayList">
             <table class="table table-sm table-hover align-middle mb-0" *ngIf="birthdayUpcoming?.items?.length">
               <thead class="table-light">
                 <tr>
@@ -1658,15 +1663,11 @@
                     </div>
                   </td>
                   <td>
-                    <div *ngIf="it.hasEmail">{{ it.email }}</div>
-                    <span *ngIf="!it.hasEmail" class="badge bg-warning text-dark">Sin correo</span>
-                    <div class="small" [class.text-success]="it.companyHasEmail" [class.text-danger]="!it.companyHasEmail">
-                      Empresa: {{ it.companyHasEmail ? it.companyEmail : 'sin correo' }}
-                    </div>
+                    <input class="form-control form-control-sm" [(ngModel)]="it.emailDraft" (blur)="saveWorkerGreetingEmail(it)" placeholder="correo del trabajador">
                   </td>
                   <td>{{ it.birthDayMonth }}</td>
                   <td>
-                    <span class="badge" [ngClass]="it.daysLeft === 0 ? 'bg-success' : 'bg-secondary'">
+                    <span class="badge" [ngClass]="it.daysLeft === 0 ? 'bg-success' : (it.daysLeft <= 10 ? 'bg-warning text-dark' : 'bg-secondary')">
                       {{ it.daysLeft === 0 ? 'HOY' : (it.daysLeft + ' día' + (it.daysLeft === 1 ? '' : 's')) }}
                     </span>
                     <div class="small text-muted" *ngIf="it.ageTurning">cumple {{ it.ageTurning }}</div>
@@ -1687,19 +1688,25 @@
                 </tr>
               </tbody>
             </table>
-            <div class="text-muted small py-2" *ngIf="!loadingBirthdayUpcoming && !birthdayUpcoming?.items?.length">
-              {{ birthdayUpcoming?.info || 'No hay cumpleaños en los próximos 10 días.' }}
+            <div class="text-muted small py-2" *ngIf="showBirthdayList && !loadingBirthdayUpcoming && !birthdayUpcoming?.items?.length">
+              {{ birthdayUpcoming?.info || 'Esta empresa no tiene cumpleaños cargados.' }}
             </div>
           </div>
 
-          <div class="d-flex flex-wrap align-items-center gap-2 mt-3 mb-2">
-            <h6 class="mb-0 fw-semibold">Aniversarios cercanos (máx. 10 días)</h6>
-            <span class="small text-muted" *ngIf="birthdayUpcoming">{{ birthdayUpcoming.anniversaryInfo }}</span>
-            <span class="badge" [ngClass]="birthdayUpcoming?.anniversaryEnabled ? 'bg-success' : 'bg-secondary'" *ngIf="birthdayUpcoming">
-              {{ birthdayUpcoming.anniversaryEnabled ? 'Envío activo' : 'Envío apagado' }}
-            </span>
+          <div class="mt-3 mb-2">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+              <h6 class="mb-0 fw-semibold">Próximos aniversarios de la empresa</h6>
+              <span class="badge" [ngClass]="birthdayUpcoming?.anniversaryEnabled ? 'bg-success' : 'bg-secondary'" *ngIf="birthdayUpcoming">
+                {{ birthdayUpcoming.anniversaryEnabled ? 'Envío activo' : 'Envío apagado' }}
+              </span>
+              <button type="button" class="btn btn-sm btn-outline-secondary" (click)="showAnniversaryList = !showAnniversaryList">{{ showAnniversaryList ? 'Recoger' : 'Abrir' }}</button>
+              <button type="button" class="btn btn-sm btn-outline-primary" (click)="openBirthdayPreview(undefined, 'anniversary')">
+                <i class="fas fa-eye me-1"></i>Ver cómo sale el aniversario
+              </button>
+            </div>
+            <div class="small text-muted mt-1">{{ birthdayUpcoming?.anniversaryInfo || 'Los 3 aniversarios más próximos. Si varios caen el mismo día, salen todos. Al pasar la fecha se quitan.' }}</div>
           </div>
-          <div class="table-responsive">
+          <div class="table-responsive" *ngIf="showAnniversaryList">
             <table class="table table-sm table-hover align-middle mb-0" *ngIf="birthdayUpcoming?.anniversaries?.length">
               <thead class="table-light">
                 <tr>
@@ -1718,15 +1725,11 @@
                     <div class="small text-muted" *ngIf="it.position">{{ it.position }}</div>
                   </td>
                   <td>
-                    <div *ngIf="it.hasEmail">{{ it.email }}</div>
-                    <span *ngIf="!it.hasEmail" class="badge bg-warning text-dark">Sin correo</span>
-                    <div class="small" [class.text-success]="it.companyHasEmail" [class.text-danger]="!it.companyHasEmail">
-                      Empresa: {{ it.companyHasEmail ? it.companyEmail : 'sin correo' }}
-                    </div>
+                    <input class="form-control form-control-sm" [(ngModel)]="it.emailDraft" (blur)="saveWorkerGreetingEmail(it)" placeholder="correo del trabajador">
                   </td>
                   <td>{{ it.birthDayMonth }}</td>
                   <td>
-                    <span class="badge" [ngClass]="it.daysLeft === 0 ? 'bg-success' : 'bg-secondary'">
+                    <span class="badge" [ngClass]="it.daysLeft === 0 ? 'bg-success' : (it.daysLeft <= 10 ? 'bg-warning text-dark' : 'bg-secondary')">
                       {{ it.daysLeft === 0 ? 'HOY' : (it.daysLeft + ' día' + (it.daysLeft === 1 ? '' : 's')) }}
                     </span>
                     <div class="small text-muted" *ngIf="it.ageTurning">{{ it.ageTurning }} {{ it.ageTurning === 1 ? 'año' : 'años' }}</div>
@@ -1744,7 +1747,7 @@
               </tbody>
             </table>
             <div class="text-muted small py-2" *ngIf="!loadingBirthdayUpcoming && !birthdayUpcoming?.anniversaries?.length">
-              {{ birthdayUpcoming?.anniversaryInfo || 'No hay aniversarios en los próximos 10 días.' }}
+              {{ birthdayUpcoming?.anniversaryInfo || 'Esta empresa no tiene aniversarios cargados.' }}
             </div>
           </div>
         </div>
@@ -1767,19 +1770,15 @@
             </div>
             <div class="d-flex align-items-center gap-2">
               <div class="form-check form-switch mb-0">
-                <input class="form-check-input" type="checkbox" id="expiry-alerts-enabled" [(ngModel)]="expiryAlertConfig.enabled">
+                <input class="form-check-input" type="checkbox" id="expiry-alerts-enabled" [ngModel]="expiryAlertConfig.enabled" (ngModelChange)="expiryAlertConfig.enabled = $event; saveExpiryAlertConfig(true)">
                 <label class="form-check-label text-white small" for="expiry-alerts-enabled">Activar</label>
               </div>
-              <button type="button" class="btn btn-sm btn-light" (click)="saveExpiryAlertConfig()" [disabled]="savingExpiryAlerts">
-                <i class="fas" [ngClass]="savingExpiryAlerts ? 'fa-spinner fa-spin' : 'fa-save'"></i>
-                <span class="ms-1">Guardar</span>
-              </button>
             </div>
           </div>
         </div>
         <div class="card-body p-3">
           <div class="alert alert-light border py-2 small mb-3">
-            Aquí se escriben los correos de esta empresa, los que quieras, sin límite. El aviso de sus documentos, cursos, tarjetas y unidades les llega solo a ellos, a los 10 días, a los 5 días y el día que caduca.
+            Aquí se escriben los correos de esta empresa, los que quieras, sin límite. El aviso les llega a los 15 días, a los 10 días, a los 5 días y el día que caduca. Esos mismos correos reciben el cumpleaños y el aniversario. Al marcar o agregar un correo queda guardado solo.
             Otra empresa no recibe esta lista. El correo de Gmail del servidor solo envía; no reemplaza estos destinatarios.
             <strong>Ver caducidades</strong> muestra lo que vence ahora. <strong>Enviar prueba</strong> manda el correo a estas direcciones.
           </div>
@@ -1789,27 +1788,28 @@
           <div class="row g-3">
             <div class="col-md-4">
               <div class="fw-semibold small mb-2">Módulos a vigilar</div>
-              <div class="form-check"><input class="form-check-input" type="checkbox" id="ea-fleet" [(ngModel)]="expiryAlertConfig.fleet"><label class="form-check-label small" for="ea-fleet">Vehículos y maquinaria</label></div>
-              <div class="form-check"><input class="form-check-input" type="checkbox" id="ea-docs" [(ngModel)]="expiryAlertConfig.personnelDocuments"><label class="form-check-label small" for="ea-docs">Documentos personales</label></div>
-              <div class="form-check"><input class="form-check-input" type="checkbox" id="ea-courses" [(ngModel)]="expiryAlertConfig.personnelCourses"><label class="form-check-label small" for="ea-courses">Cursos y certificaciones</label></div>
-              <div class="form-check"><input class="form-check-input" type="checkbox" id="ea-cards" [(ngModel)]="expiryAlertConfig.personnelCards"><label class="form-check-label small" for="ea-cards">Tarjetas</label></div>
-              <div class="form-check"><input class="form-check-input" type="checkbox" id="ea-contracts" [(ngModel)]="expiryAlertConfig.personnelContracts"><label class="form-check-label small" for="ea-contracts">Personal · contratos</label></div>
+              <div class="form-check"><input class="form-check-input" type="checkbox" id="ea-fleet" [(ngModel)]="expiryAlertConfig.fleet" (ngModelChange)="saveExpiryAlertConfig(true)"><label class="form-check-label small" for="ea-fleet">Vehículos y maquinaria</label></div>
+              <div class="form-check"><input class="form-check-input" type="checkbox" id="ea-docs" [(ngModel)]="expiryAlertConfig.personnelDocuments" (ngModelChange)="saveExpiryAlertConfig(true)"><label class="form-check-label small" for="ea-docs">Documentos personales</label></div>
+              <div class="form-check"><input class="form-check-input" type="checkbox" id="ea-courses" [(ngModel)]="expiryAlertConfig.personnelCourses" (ngModelChange)="saveExpiryAlertConfig(true)"><label class="form-check-label small" for="ea-courses">Cursos y certificaciones</label></div>
+              <div class="form-check"><input class="form-check-input" type="checkbox" id="ea-cards" [(ngModel)]="expiryAlertConfig.personnelCards" (ngModelChange)="saveExpiryAlertConfig(true)"><label class="form-check-label small" for="ea-cards">Tarjetas</label></div>
+              <div class="form-check"><input class="form-check-input" type="checkbox" id="ea-contracts" [(ngModel)]="expiryAlertConfig.personnelContracts" (ngModelChange)="saveExpiryAlertConfig(true)"><label class="form-check-label small" for="ea-contracts">Personal · contratos</label></div>
               <div class="fw-semibold small mt-3 mb-2">Días de aviso</div>
               <div class="d-flex flex-wrap gap-2">
-                <button type="button" class="btn btn-sm" [class.btn-primary]="isExpiryThresholdOn(10)" [class.btn-outline-secondary]="!isExpiryThresholdOn(10)" (click)="toggleExpiryThreshold(10)">10 días</button>
-                <button type="button" class="btn btn-sm" [class.btn-primary]="isExpiryThresholdOn(5)" [class.btn-outline-secondary]="!isExpiryThresholdOn(5)" (click)="toggleExpiryThreshold(5)">5 días</button>
-                <button type="button" class="btn btn-sm" [class.btn-primary]="isExpiryThresholdOn(0)" [class.btn-outline-secondary]="!isExpiryThresholdOn(0)" (click)="toggleExpiryThreshold(0)">0 · caducado</button>
+                <button type="button" class="btn btn-sm" [class.btn-primary]="isExpiryThresholdOn(15)" [class.btn-outline-secondary]="!isExpiryThresholdOn(15)" (click)="toggleExpiryThreshold(15); saveExpiryAlertConfig(true)">15 días</button>
+                <button type="button" class="btn btn-sm" [class.btn-primary]="isExpiryThresholdOn(10)" [class.btn-outline-secondary]="!isExpiryThresholdOn(10)" (click)="toggleExpiryThreshold(10); saveExpiryAlertConfig(true)">10 días</button>
+                <button type="button" class="btn btn-sm" [class.btn-primary]="isExpiryThresholdOn(5)" [class.btn-outline-secondary]="!isExpiryThresholdOn(5)" (click)="toggleExpiryThreshold(5); saveExpiryAlertConfig(true)">5 días</button>
+                <button type="button" class="btn btn-sm" [class.btn-primary]="isExpiryThresholdOn(0)" [class.btn-outline-secondary]="!isExpiryThresholdOn(0)" (click)="toggleExpiryThreshold(0); saveExpiryAlertConfig(true)">0 · caduca hoy</button>
               </div>
               <div class="fw-semibold small mt-3 mb-2">Veces y hora</div>
               <label class="form-label small mb-1">Veces al día</label>
-              <select class="form-select form-select-sm mb-2" style="max-width: 140px" [(ngModel)]="expiryAlertConfig.notifyTimes" (ngModelChange)="ensureNotifyHours()">
+              <select class="form-select form-select-sm mb-2" style="max-width: 140px" [(ngModel)]="expiryAlertConfig.notifyTimes" (ngModelChange)="ensureNotifyHours(); saveExpiryAlertConfig(true)">
                 <option [ngValue]="1">1 vez</option>
                 <option [ngValue]="2">2 veces</option>
                 <option [ngValue]="3">3 veces</option>
               </select>
               <div class="mb-2" *ngFor="let h of expiryAlertConfig.notifyHours; let i = index">
                 <label class="form-label small mb-1">Hora {{ i + 1 }}</label>
-                <select class="form-select form-select-sm" style="max-width: 140px" [(ngModel)]="expiryAlertConfig.notifyHours[i]">
+                <select class="form-select form-select-sm" style="max-width: 140px" [(ngModel)]="expiryAlertConfig.notifyHours[i]" (ngModelChange)="saveExpiryAlertConfig(true)">
                   <option *ngFor="let opt of expiryHourChoices" [ngValue]="opt">{{ opt }}</option>
                 </select>
               </div>
@@ -2610,12 +2610,21 @@
     <div (click)="$event.stopPropagation()" style="background:#fff;border-radius:16px;padding:16px;max-width:960px;width:100%;max-height:92vh;overflow:auto;">
       <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
         <div>
-          <div class="fw-semibold">Así sale la tarjeta</div>
+          <div class="fw-semibold">Así sale en el correo</div>
           <div class="small text-muted">{{ birthdayPreviewNote }}</div>
         </div>
         <button type="button" class="btn btn-light btn-sm" (click)="closeBirthdayPreview()">Cerrar</button>
       </div>
-      <img *ngIf="birthdayCardPreviewUrl" [src]="birthdayCardPreviewUrl" alt="Vista de la felicitación" style="width:100%;height:auto;border-radius:8px;background:#f8fafc;">
+      <div style="max-width:640px;margin:0 auto;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden;background:#fff;">
+        <div style="background:#f8fafc;padding:12px 14px;border-bottom:1px solid #e2e8f0;font-size:13px;">
+          <div><strong>Para el trabajador:</strong> {{ mailPreview.worker || 'sin correo en su ficha' }}</div>
+          <div><strong>Para la empresa:</strong> {{ mailPreview.company || greetingCompanyEmail || 'sin correo de la empresa' }}</div>
+          <div><strong>Asunto:</strong> {{ mailPreview.subject || 'Felicitación' }}</div>
+        </div>
+        <div style="background:#f8fafc;padding:16px;">
+          <img *ngIf="birthdayCardPreviewUrl" [src]="birthdayCardPreviewUrl" alt="Vista de la felicitación" style="width:100%;height:auto;border-radius:8px;background:#fff;display:block;">
+        </div>
+      </div>
     </div>
   </div>
 

@@ -380,6 +380,14 @@ export class BusinessService {
     return this.http.post<any>(`${this.apiUrl}/${businessId}/birthday-greeting/send-now`, {});
   }
 
+  testGreetingMail(businessId: number, kind: 'birthday' | 'anniversary', email: string): Observable<any> {
+    return this.http.post<any>(`${this.apiUrl}/${businessId}/birthday-greeting/test`, { kind, email });
+  }
+
+  saveGreetingEmployeeEmail(businessId: number, employeeId: number, email: string): Observable<any> {
+    return this.http.put<any>(`${this.apiUrl}/${businessId}/birthday-greeting/employees/${employeeId}/email`, { email });
+  }
+
   getGreetingCards(businessId: number): Observable<any> {
     return this.http.get<any>(`${this.apiUrl}/${businessId}/greeting-cards`);
   }

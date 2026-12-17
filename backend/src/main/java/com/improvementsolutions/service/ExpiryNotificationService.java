@@ -33,7 +33,9 @@ public class ExpiryNotificationService {
 
     private static final Pattern EMAIL = Pattern.compile("^[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}$", Pattern.CASE_INSENSITIVE);
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
-    private static final List<Integer> DEFAULT_THRESHOLDS = List.of(10, 5, 0);
+    private static final List<Integer> DEFAULT_THRESHOLDS = List.of(15, 10, 5, 0);
+    private static final List<Integer> PREVIOUS_THRESHOLDS = List.of(10, 5, 0);
+    private static final List<Integer> WITHOUT_FIVE = List.of(15, 10, 0);
     private static final List<Integer> LEGACY_THRESHOLDS = List.of(30, 15, 7);
     private static final List<String> DEFAULT_HOURS = List.of("08:00", "12:00", "16:00");
     private static final ZoneId ZONE = ZoneId.of("America/Guayaquil");
@@ -266,7 +268,7 @@ public class ExpiryNotificationService {
                     .skippedAlreadySent(skipped)
                     .sentCount(0)
                     .message(due.isEmpty()
-                            ? "Hoy no hay avisos en los umbrales 10, 5 o 0 días."
+                            ? "Hoy no hay avisos en 15, 10, 5 días ni el día que caduca."
                             : "Los avisos de hoy ya fueron enviados anteriormente.")
                     .build();
         }
@@ -312,7 +314,7 @@ public class ExpiryNotificationService {
                 .sentCount(sentMails)
                 .message(sentMails > 0
                         ? "Se enviaron " + toSend.size() + " aviso(s) a " + sentMails + " destinatario(s)."
-                        : "No se pudo enviar el correo.")
+                        : (emailService.lastFailure().isBlank() ? "No se pudo enviar el correo." : emailService.lastFailure()))
                 .build();
     }
 
@@ -458,7 +460,7 @@ public class ExpiryNotificationService {
                 .distinct()
                 .sorted(Comparator.reverseOrder())
                 .collect(Collectors.toList());
-        if (cleaned.isEmpty() || cleaned.equals(LEGACY_THRESHOLDS)) {
+        if (cleaned.isEmpty() || cleaned.equals(LEGACY_THRESHOLDS) || cleaned.equals(PREVIOUS_THRESHOLDS) || cleaned.equals(WITHOUT_FIVE)) {
             return new ArrayList<>(DEFAULT_THRESHOLDS);
         }
         return cleaned;

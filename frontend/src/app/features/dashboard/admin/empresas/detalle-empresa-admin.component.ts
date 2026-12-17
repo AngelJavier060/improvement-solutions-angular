@@ -347,6 +347,14 @@ export class DetalleEmpresaAdminComponent implements OnInit {
   birthdayPreviewPerson: any = null;
   birthdayPreviewEmail: string | null = null;
   previewMailItem: any = null;
+  greetingPreviewKind: 'birthday' | 'anniversary' = 'birthday';
+  greetingCompanyEmail = '';
+  greetingTestEmail = '';
+  showBirthdayList = false;
+  showAnniversaryList = false;
+  sendingGreetingTest = false;
+  greetingTestMsg = '';
+  mailPreview = { worker: '', company: '', subject: '', name: '' };
 
   // Tipos de Combustible
   tipoCombustibles: any[] = [];
@@ -728,7 +736,7 @@ export class DetalleEmpresaAdminComponent implements OnInit {
       enabled: true,
       emails: [] as string[],
       userIds: [] as number[],
-      thresholds: [10, 5, 0],
+      thresholds: [15, 10, 5, 0],
       notifyTimes: 1,
       notifyHours: ['08:00'],
       fleet: true,
@@ -1104,7 +1112,7 @@ export class DetalleEmpresaAdminComponent implements OnInit {
     this.expiryAlertConfig.userIds = cur;
   }
 
-  addExpiryAlertEmail(): void {
+  addExpiryAlertEmail(andSave = true): void {
     const raw = (this.expiryAlertEmailDraft || '').trim();
     if (!raw) return;
     const emails: string[] = Array.isArray(this.expiryAlertConfig.emails) ? [...this.expiryAlertConfig.emails] : [];
@@ -1114,15 +1122,17 @@ export class DetalleEmpresaAdminComponent implements OnInit {
     });
     this.expiryAlertConfig.emails = emails;
     this.expiryAlertEmailDraft = '';
+    if (andSave) this.saveExpiryAlertConfig(true);
   }
 
   removeExpiryAlertEmail(email: string): void {
     this.expiryAlertConfig.emails = (this.expiryAlertConfig.emails || []).filter((e: string) => e !== email);
+    this.saveExpiryAlertConfig(true);
   }
 
-  saveExpiryAlertConfig(): void {
+  saveExpiryAlertConfig(quiet = false): void {
     if (!this.empresaId) return;
-    this.addExpiryAlertEmail();
+    this.addExpiryAlertEmail(false);
     this.ensureNotifyHours();
     this.expiryAlertConfig.userIds = [];
     this.savingExpiryAlerts = true;
@@ -1130,9 +1140,9 @@ export class DetalleEmpresaAdminComponent implements OnInit {
     this.expiryAlertMsg = '';
     this.businessService.updateExpiryAlertConfig(this.empresaId, this.expiryAlertConfig).subscribe({
       next: (saved) => {
-        this.expiryAlertConfig = { ...this.defaultExpiryAlertConfig(), ...(saved || {}) };
+        if (!quiet) this.expiryAlertConfig = { ...this.defaultExpiryAlertConfig(), ...(saved || {}) };
         this.savingExpiryAlerts = false;
-        this.expiryAlertMsg = 'Configuración de avisos guardada.';
+        this.expiryAlertMsg = quiet ? '' : 'Configuración de avisos guardada.';
       },
       error: () => {
         this.savingExpiryAlerts = false;
@@ -1181,6 +1191,8 @@ export class DetalleEmpresaAdminComponent implements OnInit {
     this.loadingBirthdayUpcoming = true;
     this.businessService.getBirthdayUpcoming(this.empresaId).subscribe({
       next: (res) => {
+        (res?.items || []).forEach((it: any) => it.emailDraft = it.email || '');
+        (res?.anniversaries || []).forEach((it: any) => it.emailDraft = it.email || '');
         this.birthdayUpcoming = res;
         this.loadingBirthdayUpcoming = false;
         this.birthdayGreetingWarn = res && !res.mailConfigured
@@ -1212,7 +1224,9 @@ export class DetalleEmpresaAdminComponent implements OnInit {
   previewGreetingLive(placement: string): void {
     if (!this.empresaId || (this.designEditorProfile !== 'birthday' && this.designEditorProfile !== 'anniversary')) return;
     const kind = this.designEditorProfile;
+    this.greetingPreviewKind = kind;
     this.birthdayCardPreviewUrl = '';
+    this.mailPreview = { worker: '', company: '', subject: '', name: '' };
     this.birthdayPreviewNote = 'Armando la vista con este diseño…';
     this.birthdayPreviewOpen = true;
     this.businessService.previewGreetingDraft(this.empresaId, kind, placement, this.designEditorSlot).subscribe({
@@ -1227,6 +1241,12 @@ export class DetalleEmpresaAdminComponent implements OnInit {
     const blob = res.body;
     const hasPerson = res.headers.get('X-Greeting-Person') === '1';
     const borrowed = res.headers.get('X-Greeting-Borrowed') === '1';
+    this.mailPreview = {
+      worker: this.headerText(res, 'X-Greeting-Worker'),
+      company: this.headerText(res, 'X-Greeting-Company'),
+      subject: this.headerText(res, 'X-Greeting-Subject'),
+      name: this.headerText(res, 'X-Greeting-Name')
+    };
     if (!blob || blob.size < 80 || (blob.type && blob.type.indexOf('image') < 0 && blob.type.indexOf('octet-stream') < 0)) {
       this.birthdayPreviewNote = 'Sube el fondo de la tarjeta para ver cómo queda.';
       return;
@@ -1234,19 +1254,73 @@ export class DetalleEmpresaAdminComponent implements OnInit {
     const reader = new FileReader();
     reader.onload = () => {
       this.birthdayCardPreviewUrl = typeof reader.result === 'string' ? reader.result : '';
+      const anniversary = this.greetingPreviewKind === 'anniversary';
       const card = borrowed
-        ? 'Así queda, sin los recuadros de guía. Esta empresa no tiene personal, así que el nombre, la foto y la fecha son del cumpleaños más próximo de la base.'
+        ? (anniversary
+          ? 'Se muestra el aniversario más próximo. Esta empresa no tiene personal con fecha de ingreso, así que el nombre es de otra empresa.'
+          : 'Así queda, sin los recuadros de guía. Esta empresa no tiene personal, así que el nombre, la foto y la fecha son del cumpleaños más próximo de la base.')
         : hasPerson
-        ? 'Así queda, sin los recuadros de guía. Nombre, foto y fecha salen de la ficha.'
-        : 'Así queda el diseño. No hay un trabajador con fecha para llenar el nombre y el día.';
-      this.birthdayPreviewNote = card + ' ' + this.greetingMailLine() + ' No se envió correo.';
+        ? (anniversary
+          ? 'Así sale el aniversario más próximo, aunque falten más de 10 días. Nombre, años y fecha salen de la ficha.'
+          : 'Así queda, sin los recuadros de guía. Nombre, foto y fecha salen de la ficha.')
+        : (anniversary
+          ? 'Así queda el diseño. No hay un trabajador con fecha de ingreso para llenar el aniversario.'
+          : 'Así queda el diseño. No hay un trabajador con fecha para llenar el nombre y el día.');
+      this.birthdayPreviewNote = card + ' No se envió correo.';
     };
     reader.readAsDataURL(blob);
   }
 
+  private headerText(res: { headers: { get(name: string): string | null } }, name: string): string {
+    const raw = res.headers.get(name);
+    if (!raw) return '';
+    try {
+      return decodeURIComponent(raw.replace(/\+/g, ' '));
+    } catch {
+      return raw;
+    }
+  }
+
+  sendGreetingTest(kind: 'birthday' | 'anniversary'): void {
+    if (!this.empresaId) return;
+    const email = (this.greetingTestEmail || '').trim();
+    this.sendingGreetingTest = true;
+    this.greetingTestMsg = '';
+    this.businessService.testGreetingMail(this.empresaId, kind, email).subscribe({
+      next: (res) => {
+        this.sendingGreetingTest = false;
+        this.greetingTestMsg = res?.message || (res?.sent > 0 ? 'Prueba enviada.' : 'No se pudo enviar la prueba.');
+      },
+      error: () => {
+        this.sendingGreetingTest = false;
+        this.greetingTestMsg = 'No se pudo enviar la prueba.';
+      }
+    });
+  }
+
+  saveWorkerGreetingEmail(item: any): void {
+    if (!this.empresaId || !item?.id) return;
+    const email = String(item.emailDraft || '').trim();
+    if (email === String(item.email || '').trim()) return;
+    if (!email.includes('@')) return;
+    item.emailSaving = true;
+    this.businessService.saveGreetingEmployeeEmail(this.empresaId, item.id, email).subscribe({
+      next: () => {
+        item.email = email;
+        item.hasEmail = !!email;
+        item.emailSaving = false;
+      },
+      error: (err) => {
+        item.emailSaving = false;
+        this.greetingTestMsg = err?.error?.message || 'No se pudo guardar el correo del trabajador.';
+      }
+    });
+  }
+
   openBirthdayPreview(item?: any, kind: 'birthday' | 'anniversary' = 'birthday'): void {
     const list = kind === 'anniversary' ? this.birthdayUpcoming?.anniversaries : this.birthdayUpcoming?.items;
-    const it = item || list?.[0];
+    this.greetingPreviewKind = kind;
+    const it = item || (kind === 'anniversary' ? null : list?.[0]);
     const fullName = it?.fullName || 'Nombre del trabajador';
     this.birthdayPreviewPerson = {
       id: it?.id || 0,
@@ -1258,6 +1332,7 @@ export class DetalleEmpresaAdminComponent implements OnInit {
     this.birthdayPreviewEmail = it?.hasEmail ? it.email : null;
     this.previewMailItem = it || null;
     this.birthdayCardPreviewUrl = '';
+    this.mailPreview = { worker: '', company: '', subject: '', name: '' };
     this.birthdayPreviewNote = 'Armando la tarjeta con la foto y el logotipo de la base…';
     this.birthdayPreviewOpen = true;
     if (!this.empresaId) return;
@@ -1269,16 +1344,6 @@ export class DetalleEmpresaAdminComponent implements OnInit {
     });
   }
 
-  greetingMailLine(): string {
-    const worker = this.previewMailItem?.hasEmail
-      ? this.previewMailItem.email
-      : 'sin correo del trabajador';
-    const company = this.birthdayUpcoming?.companyHasEmail
-      ? this.birthdayUpcoming.companyEmail
-      : 'sin correo de la empresa';
-    return `Trabajador: ${worker}. Empresa: ${company}.`;
-  }
-
   closeBirthdayPreview(): void {
     this.birthdayPreviewOpen = false;
     this.birthdayPreviewPerson = null;
@@ -1288,7 +1353,7 @@ export class DetalleEmpresaAdminComponent implements OnInit {
     this.birthdayPreviewNote = '';
   }
 
-  saveBirthdayGreetingConfig(): void {
+  saveBirthdayGreetingConfig(quiet = false): void {
     if (!this.empresaId) return;
     this.savingBirthdayGreeting = true;
     this.birthdayGreetingMsg = '';
@@ -1305,9 +1370,11 @@ export class DetalleEmpresaAdminComponent implements OnInit {
           showPhoto: saved?.showPhoto !== false
         };
         this.savingBirthdayGreeting = false;
-        this.birthdayGreetingMsg = this.birthdayGreeting.enabled
-          ? 'Felicitación activada. El día 0 sale sola la tarjeta en esta empresa y el correo al trabajador (08:00 y 15:00).'
-          : 'Felicitación de cumpleaños desactivada.';
+        if (!quiet) {
+          this.birthdayGreetingMsg = this.birthdayGreeting.enabled
+            ? 'Felicitación activada. El día 0 sale sola la tarjeta en esta empresa y el correo al trabajador (08:00 y 15:00).'
+            : 'Felicitación de cumpleaños desactivada.';
+        }
         this.loadBirthdayUpcoming();
       },
       error: () => {
@@ -1319,7 +1386,7 @@ export class DetalleEmpresaAdminComponent implements OnInit {
 
   sendExpiryAlertTest(): void {
     if (!this.empresaId) return;
-    this.addExpiryAlertEmail();
+    this.addExpiryAlertEmail(false);
     this.ensureNotifyHours();
     this.expiryAlertConfig.userIds = [];
     this.sendingExpiryTest = true;
@@ -3408,6 +3475,8 @@ export class DetalleEmpresaAdminComponent implements OnInit {
         console.log('🏢 Estructura completa de empresa:', JSON.stringify(empresa, null, 2));
         
         this.empresa = empresa;
+        this.greetingCompanyEmail = (empresa?.email || '').trim();
+        if (!this.greetingTestEmail) this.greetingTestEmail = this.greetingCompanyEmail;
         // Adaptar/normalizar inmediatamente las listas a objetos con {id, name}
         try {
           this.empresa = this.businessAdapter.adaptBusinessAdminDetails(this.empresa);

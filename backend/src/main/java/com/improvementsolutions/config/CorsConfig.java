@@ -72,7 +72,11 @@ public class CorsConfig {
             "Expires",
             "X-Auth-Error",
             "X-Greeting-Person",
-            "X-Greeting-Borrowed"
+            "X-Greeting-Borrowed",
+            "X-Greeting-Worker",
+            "X-Greeting-Company",
+            "X-Greeting-Subject",
+            "X-Greeting-Name"
         ));
         
         // Permitir credenciales como cookies

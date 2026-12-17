@@ -44,6 +44,23 @@ import java.util.regex.Pattern;
 public class BirthdayGreetingNotificationService {
 
     public static final int UPCOMING_DAYS = 10;
+
+    /** Reconocimiento cuando el diseño guardado no trae los textos. */
+    private static final String DEFAULT_ANNIVERSARY = "["
+            + "{\"key\":\"photo\",\"x\":6,\"y\":16,\"w\":24,\"h\":46,\"shape\":\"rounded\"},"
+            + "{\"key\":\"years\",\"x\":12,\"y\":50,\"w\":13,\"h\":18,\"fontSize\":16,\"bold\":true,\"color\":\"#ffffff\",\"align\":\"center\",\"backgroundColor\":\"#1d4ed8\",\"framed\":true,\"borderColor\":\"#f59e0b\",\"frame\":\"pill\",\"sample\":\"Años\"},"
+            + "{\"key\":\"titleLine\",\"x\":42,\"y\":6,\"w\":28,\"h\":4,\"fontSize\":11,\"bold\":true,\"color\":\"#c2410c\",\"align\":\"left\",\"sample\":\"RECONOCIMIENTO\"},"
+            + "{\"key\":\"logo\",\"x\":78,\"y\":4,\"w\":16,\"h\":8},"
+            + "{\"key\":\"title\",\"x\":42,\"y\":12,\"w\":50,\"h\":10,\"fontSize\":34,\"bold\":true,\"color\":\"#1d4ed8\",\"align\":\"left\",\"sample\":\"Años de servicio\"},"
+            + "{\"key\":\"extra3\",\"x\":42,\"y\":24,\"w\":50,\"h\":5,\"fontSize\":13,\"color\":\"#334155\",\"align\":\"left\",\"sample\":\"Se otorga el presente reconocimiento a\"},"
+            + "{\"key\":\"name\",\"x\":42,\"y\":30,\"w\":50,\"h\":7,\"fontSize\":20,\"bold\":true,\"color\":\"#0f172a\",\"align\":\"left\"},"
+            + "{\"key\":\"role\",\"x\":42,\"y\":38,\"w\":28,\"h\":4,\"fontSize\":12,\"bold\":true,\"color\":\"#ea580c\",\"align\":\"left\"},"
+            + "{\"key\":\"message\",\"x\":42,\"y\":44,\"w\":50,\"h\":16,\"fontSize\":13,\"color\":\"#334155\",\"align\":\"left\"},"
+            + "{\"key\":\"company\",\"x\":42,\"y\":62,\"w\":40,\"h\":5,\"fontSize\":13,\"bold\":true,\"color\":\"#1d4ed8\",\"align\":\"left\"},"
+            + "{\"key\":\"extra1\",\"x\":42,\"y\":74,\"w\":22,\"h\":10,\"fontSize\":12,\"color\":\"#0f172a\",\"align\":\"center\",\"sample\":\"[Nombre del representante]\\nGerente General\"},"
+            + "{\"key\":\"extra2\",\"x\":68,\"y\":74,\"w\":24,\"h\":10,\"fontSize\":12,\"color\":\"#0f172a\",\"align\":\"center\",\"sample\":\"[Nombre de talento humano]\\nTalento Humano\"},"
+            + "{\"key\":\"date\",\"x\":42,\"y\":88,\"w\":50,\"h\":5,\"fontSize\":12,\"color\":\"#64748b\",\"align\":\"center\",\"sample\":\"[Ciudad], [día] de [mes] de [año]\"}"
+            + "]";
     private static final ZoneId ZONE = ZoneId.of("America/Guayaquil");
     private static final Pattern EMAIL = Pattern.compile("^[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}$", Pattern.CASE_INSENSITIVE);
     private static final DateTimeFormatter DM = DateTimeFormatter.ofPattern("dd/MM");
@@ -53,6 +70,7 @@ public class BirthdayGreetingNotificationService {
     private final BusinessEmployeeRepository employeeRepository;
     private final BirthdayGreetingMailSentRepository sentRepository;
     private final EmailService emailService;
+    private final ExpiryNotificationService expiryNotificationService;
     private final GreetingCardService greetingCardService;
     private final GreetingCardImageService greetingCardImageService;
     private final StorageService storageService;
@@ -89,8 +107,10 @@ public class BirthdayGreetingNotificationService {
         out.setEnabled(Boolean.TRUE.equals(business.getBirthdayGreetingEnabled()));
         out.setMailConfigured(emailService.isConfigured());
         out.setCompanyName(companyName(business));
-        out.setCompanyEmail(blank(business.getEmail()));
-        out.setCompanyHasEmail(isEmail(business.getEmail()));
+        List<String> notices = noticeEmails(businessId);
+        out.setNoticeEmails(notices);
+        out.setCompanyEmail(String.join(", ", notices));
+        out.setCompanyHasEmail(!notices.isEmpty());
         out.setAnniversaryEnabled(greetingCardService.anniversaryEnabled(businessId));
         out.setMessage(resolvePhrase(business));
         LocalDate today = today();
@@ -100,7 +120,7 @@ public class BirthdayGreetingNotificationService {
             LocalDate next = nextBirthday(e.getDateBirth().toLocalDate(), today);
             if (next == null) continue;
             long days = ChronoUnit.DAYS.between(today, next);
-            if (days < 0 || days > UPCOMING_DAYS) continue;
+            if (days < 0) continue;
             BirthdayUpcomingItemDto row = new BirthdayUpcomingItemDto();
             row.setId(e.getId());
             row.setFullName(fullName(e));
@@ -120,10 +140,11 @@ public class BirthdayGreetingNotificationService {
         }
         items.sort(Comparator.comparingInt(BirthdayUpcomingItemDto::getDaysLeft)
                 .thenComparing(BirthdayUpcomingItemDto::getFullName, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)));
+        items = keepNextDates(items, 3);
         out.setItems(items);
         out.setInfo(items.isEmpty()
-                ? "No hay cumpleaños en los próximos " + UPCOMING_DAYS + " días."
-                : items.size() + " cumpleaños en los próximos " + UPCOMING_DAYS + " días.");
+                ? "Esta empresa no tiene trabajadores con fecha de nacimiento."
+                : "Los 3 cumpleaños más próximos. Si varios caen el mismo día, salen todos. Al pasar la fecha se quitan.");
         List<BirthdayUpcomingItemDto> anniversaries = new ArrayList<>();
         for (BusinessEmployee e : employeeRepository.findByBusinessId(businessId)) {
             if (e.getFechaIngreso() == null) continue;
@@ -132,7 +153,7 @@ public class BirthdayGreetingNotificationService {
             LocalDate next = nextBirthday(e.getFechaIngreso(), today);
             if (next == null) continue;
             long days = ChronoUnit.DAYS.between(today, next);
-            if (days < 0 || days > UPCOMING_DAYS) continue;
+            if (days < 0) continue;
             int years = Period.between(e.getFechaIngreso(), next).getYears();
             if (years < 1) continue;
             BirthdayUpcomingItemDto row = new BirthdayUpcomingItemDto();
@@ -154,10 +175,11 @@ public class BirthdayGreetingNotificationService {
         }
         anniversaries.sort(Comparator.comparingInt(BirthdayUpcomingItemDto::getDaysLeft)
                 .thenComparing(BirthdayUpcomingItemDto::getFullName, Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)));
+        anniversaries = keepNextDates(anniversaries, 3);
         out.setAnniversaries(anniversaries);
         out.setAnniversaryInfo(anniversaries.isEmpty()
-                ? "No hay aniversarios de servicio en los próximos " + UPCOMING_DAYS + " días."
-                : anniversaries.size() + " aniversarios en los próximos " + UPCOMING_DAYS + " días.");
+                ? "Esta empresa no tiene trabajadores con fecha de ingreso."
+                : "Los 3 aniversarios más próximos. Si varios caen el mismo día, salen todos. Al pasar la fecha se quitan.");
         return out;
     }
 
@@ -201,6 +223,66 @@ public class BirthdayGreetingNotificationService {
 
     public BirthdaySendResultDto sendNow(Long businessId) {
         return sendSlot(businessId, currentSlot(), false);
+    }
+
+    /** Manda la tarjeta del más próximo al correo que indiquen, sin marcar el envío del día real. */
+    @Transactional(readOnly = true)
+    public BirthdaySendResultDto sendTest(Long businessId, String kind, String toEmail) {
+        BirthdaySendResultDto res = new BirthdaySendResultDto();
+        if (!"birthday".equals(kind) && !"anniversary".equals(kind)) {
+            res.setMessage("Elige cumpleaños o aniversario.");
+            return res;
+        }
+        if (!isEmail(toEmail)) {
+            res.setMessage("Escribe un correo de prueba válido.");
+            return res;
+        }
+        if (!emailService.isConfigured()) {
+            res.setMessage("El correo del servidor no está configurado. En esta computadora no sale el envío.");
+            return res;
+        }
+        Business business = businessRepository.findById(businessId)
+                .orElseThrow(() -> new IllegalArgumentException("Empresa no encontrada"));
+        BusinessEmployee employee = pickPreviewEmployee(businessId, null, kind);
+        String name = employee == null ? "Nombre del trabajador" : fullName(employee);
+        String role = employee == null ? "" : roleOf(employee);
+        String years = "anniversary".equals(kind) ? serviceYears(employee) : "";
+        String placement = greetingCardService.placement(businessId, kind);
+        String phrase = "anniversary".equals(kind)
+                ? anniversaryPhrase(placement, companyName(business), years)
+                : resolvePhrase(business);
+        byte[] card = greetingCard(business, employee, kind, name, phrase, years, role);
+        String who = employee == null ? "colaborador" : firstName(employee);
+        String subject = ("anniversary".equals(kind)
+                ? "Aniversario de servicio, " + who
+                : "¡Feliz cumpleaños, " + who + "!") + " (prueba)";
+        String html = card.length > 0 ? cardHtml(companyName(business), phrase) : buildHtml(business, name, phrase);
+        boolean ok = sendGreeting(new LinkedHashSet<>(List.of(toEmail.trim())), subject, html, card);
+        String worker = employee != null && isEmail(employee.getEmail()) ? employee.getEmail().trim() : "sin correo en su ficha";
+        List<String> notices = noticeEmails(businessId);
+        String company = notices.isEmpty() ? "sin correos en Avisos de caducidad" : String.join(", ", notices);
+        if (!ok) {
+            res.setFailed(1);
+            String why = emailService.lastFailure();
+            res.setMessage(why == null || why.isBlank() ? "No se pudo enviar la prueba." : why);
+            return res;
+        }
+        res.setSent(1);
+        res.setMessage("Prueba enviada a " + toEmail.trim()
+                + ". El día real irá al trabajador (" + worker + ") y a la empresa (" + company + ").");
+        return res;
+    }
+
+    @Transactional
+    public void updateEmployeeEmail(Long businessId, Long employeeId, String email) {
+        if (!isEmail(email)) {
+            throw new IllegalArgumentException("El correo del trabajador no es válido.");
+        }
+        BusinessEmployee employee = employeeRepository.findById(employeeId)
+                .filter(item -> item.getBusiness() != null && businessId.equals(item.getBusiness().getId()))
+                .orElseThrow(() -> new IllegalArgumentException("Trabajador no encontrado en esta empresa."));
+        employee.setEmail(email.trim());
+        employeeRepository.save(employee);
     }
 
     public BirthdaySendResultDto sendSlot(Long businessId, int slot, boolean force) {
@@ -321,20 +403,43 @@ public class BirthdayGreetingNotificationService {
 
     private Set<String> recipients(Business business, BusinessEmployee employee) {
         Set<String> to = new LinkedHashSet<>();
-        if (isEmail(employee.getEmail())) to.add(employee.getEmail().trim());
-        if (isEmail(business.getEmail())) to.add(business.getEmail().trim());
+        if (employee != null && isEmail(employee.getEmail())) to.add(employee.getEmail().trim());
+        to.addAll(noticeEmails(business.getId()));
         return to;
+    }
+
+    /** Correos registrados en Avisos de caducidad. Ahí se arma la lista de la empresa. */
+    private List<String> noticeEmails(Long businessId) {
+        try {
+            List<String> emails = expiryNotificationService.getConfig(businessId).getEmails();
+            if (emails == null) return List.of();
+            List<String> clean = new ArrayList<>();
+            for (String email : emails) {
+                if (isEmail(email) && !clean.contains(email.trim())) clean.add(email.trim());
+            }
+            return clean;
+        } catch (Exception e) {
+            return List.of();
+        }
     }
 
     public static final class CardView {
         public final byte[] png;
         public final boolean hasPerson;
         public final boolean borrowed;
+        public final String workerEmail;
+        public final String companyEmail;
+        public final String subject;
+        public final String personName;
 
-        public CardView(byte[] png, boolean hasPerson, boolean borrowed) {
+        public CardView(byte[] png, boolean hasPerson, boolean borrowed, String workerEmail, String companyEmail, String subject, String personName) {
             this.png = png;
             this.hasPerson = hasPerson;
             this.borrowed = borrowed;
+            this.workerEmail = workerEmail == null ? "" : workerEmail;
+            this.companyEmail = companyEmail == null ? "" : companyEmail;
+            this.subject = subject == null ? "" : subject;
+            this.personName = personName == null ? "" : personName;
         }
     }
 
@@ -350,7 +455,7 @@ public class BirthdayGreetingNotificationService {
         }
         Business business = businessRepository.findById(businessId)
                 .orElseThrow(() -> new IllegalArgumentException("Empresa no encontrada"));
-        BusinessEmployee employee = pickPreviewEmployee(businessId, employeeId);
+        BusinessEmployee employee = pickPreviewEmployee(businessId, employeeId, kind);
         String name = employee == null ? "Nombre del trabajador" : fullName(employee);
         String role = employee == null ? "" : roleOf(employee);
         String years = "anniversary".equals(kind) ? serviceYears(employee) : "";
@@ -365,18 +470,66 @@ public class BirthdayGreetingNotificationService {
         }
         byte[] png = greetingCard(business, employee, kind, name, phrase, years, role, storedPlacement, slot);
         boolean own = employee != null && employee.getBusiness() != null && businessId.equals(employee.getBusiness().getId());
-        return new CardView(png, employee != null && employee.getDateBirth() != null, employee != null && !own);
+        boolean hasPerson = "anniversary".equals(kind)
+                ? employee != null && employee.getFechaIngreso() != null
+                : employee != null && employee.getDateBirth() != null;
+        String subject = "anniversary".equals(kind)
+                ? "Aniversario de servicio, " + (employee == null ? "colaborador" : firstName(employee))
+                : "¡Feliz cumpleaños, " + (employee == null ? "colaborador" : firstName(employee)) + "!";
+        String worker = employee != null && isEmail(employee.getEmail()) ? employee.getEmail().trim() : "";
+        String company = String.join(", ", noticeEmails(businessId));
+        return new CardView(png, hasPerson, employee != null && !own, worker, company, subject, name);
     }
 
-    private BusinessEmployee pickPreviewEmployee(Long businessId, Long employeeId) {
+    private BusinessEmployee pickPreviewEmployee(Long businessId, Long employeeId, String kind) {
         if (employeeId != null) {
             return employeeRepository.findById(employeeId)
                     .filter(employee -> employee.getBusiness() != null && businessId.equals(employee.getBusiness().getId()))
                     .orElse(null);
         }
+        if ("anniversary".equals(kind)) {
+            BusinessEmployee own = soonestAnniversary(employeeRepository.findByBusinessId(businessId));
+            if (own != null) return own;
+            return soonestAnniversary(employeeRepository.findAll());
+        }
         BusinessEmployee own = soonestBirthday(employeeRepository.findByBusinessId(businessId));
         if (own != null) return own;
         return soonestBirthday(employeeRepository.findAll());
+    }
+
+    /** Deja las próximas fechas. Si varias personas caen en una de esas fechas, se quedan todas. */
+    private List<BirthdayUpcomingItemDto> keepNextDates(List<BirthdayUpcomingItemDto> rows, int dates) {
+        List<Integer> chosen = new ArrayList<>();
+        for (BirthdayUpcomingItemDto row : rows) {
+            if (!chosen.contains(row.getDaysLeft())) chosen.add(row.getDaysLeft());
+            if (chosen.size() == dates) break;
+        }
+        List<BirthdayUpcomingItemDto> kept = new ArrayList<>();
+        for (BirthdayUpcomingItemDto row : rows) {
+            if (chosen.contains(row.getDaysLeft())) kept.add(row);
+        }
+        return kept;
+    }
+
+    /** Aniversario más cercano, aunque falten más de 10 días. */
+    private BusinessEmployee soonestAnniversary(List<BusinessEmployee> people) {
+        LocalDate today = today();
+        BusinessEmployee soonest = null;
+        long best = Long.MAX_VALUE;
+        for (BusinessEmployee employee : people) {
+            if (Boolean.FALSE.equals(employee.getActive())) continue;
+            if (employee.getStatus() != null && "INACTIVO".equalsIgnoreCase(employee.getStatus())) continue;
+            if (employee.getFechaIngreso() == null) continue;
+            LocalDate next = nextBirthday(employee.getFechaIngreso(), today);
+            if (next == null) continue;
+            if (Period.between(employee.getFechaIngreso(), next).getYears() < 1) continue;
+            long days = ChronoUnit.DAYS.between(today, next);
+            if (days < best) {
+                best = days;
+                soonest = employee;
+            }
+        }
+        return soonest;
     }
 
     private BusinessEmployee soonestBirthday(List<BusinessEmployee> people) {
@@ -414,7 +567,8 @@ public class BirthdayGreetingNotificationService {
     private String yearsNumber(BusinessEmployee employee, String kind) {
         if (!"anniversary".equals(kind)) return "";
         if (employee == null || employee.getFechaIngreso() == null) return "1";
-        int n = Period.between(employee.getFechaIngreso(), today()).getYears();
+        LocalDate next = nextBirthday(employee.getFechaIngreso(), today());
+        int n = Period.between(employee.getFechaIngreso(), next == null ? today() : next).getYears();
         return String.valueOf(Math.max(1, n));
     }
 
@@ -460,7 +614,8 @@ public class BirthdayGreetingNotificationService {
 
     private String serviceYears(BusinessEmployee employee) {
         if (employee == null || employee.getFechaIngreso() == null) return "1 año";
-        int years = Period.between(employee.getFechaIngreso(), today()).getYears();
+        LocalDate next = nextBirthday(employee.getFechaIngreso(), today());
+        int years = Period.between(employee.getFechaIngreso(), next == null ? today() : next).getYears();
         if (years < 1) years = 1;
         return years + (years == 1 ? " año" : " años");
     }
@@ -495,11 +650,15 @@ public class BirthdayGreetingNotificationService {
         String placement = placementOverride != null && !placementOverride.isBlank()
                 ? placementOverride
                 : greetingCardService.placement(business.getId(), kind);
+        if ("anniversary".equals(kind) && (placement == null || !placement.contains("\"name\""))) {
+            placement = DEFAULT_ANNIVERSARY;
+        }
         boolean hasFile = slot != null || greetingCardService.filePath(business.getId(), kind) != null;
         if ((placement == null || placement.isBlank()) && !hasFile) {
             return new byte[0];
         }
         Map<String, String> values = new LinkedHashMap<>();
+        values.put("#kind", kind);
         values.put("name", fullName);
         values.put("message", phrase);
         values.put("company", companyName(business));

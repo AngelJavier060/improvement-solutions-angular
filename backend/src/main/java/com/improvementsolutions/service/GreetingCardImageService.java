@@ -71,7 +71,8 @@ public class GreetingCardImageService {
                 }
             }
             String when = values == null ? "" : values.getOrDefault("date", "");
-            if (!hasDate && when != null && !when.isBlank()) {
+            boolean anniversary = values != null && "anniversary".equals(values.get("#kind"));
+            if (!anniversary && !hasDate && when != null && !when.isBlank()) {
                 com.fasterxml.jackson.databind.node.ObjectNode date = objectMapper.createObjectNode();
                 date.put("key", "date");
                 date.put("x", 58);

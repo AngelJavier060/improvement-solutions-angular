@@ -19,6 +19,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Map;
 
 @RestController
@@ -110,12 +112,7 @@ public class GreetingCardController {
         }
         try {
             BirthdayGreetingNotificationService.CardView view = previews.preview(businessId, kind, null, placement, slot);
-            if (view.png.length == 0) return ResponseEntity.notFound().build();
-            return ResponseEntity.ok()
-                    .header("X-Greeting-Person", view.hasPerson ? "1" : "0")
-                    .header("X-Greeting-Borrowed", view.borrowed ? "1" : "0")
-                    .contentType(MediaType.IMAGE_PNG)
-                    .body(view.png);
+            return greetingPng(view);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().build();
         }
@@ -129,12 +126,7 @@ public class GreetingCardController {
             @RequestParam(required = false) Long employeeId) {
         try {
             BirthdayGreetingNotificationService.CardView view = previews.preview(businessId, kind, employeeId);
-            if (view.png.length == 0) return ResponseEntity.notFound().build();
-            return ResponseEntity.ok()
-                    .header("X-Greeting-Person", view.hasPerson ? "1" : "0")
-                    .header("X-Greeting-Borrowed", view.borrowed ? "1" : "0")
-                    .contentType(MediaType.IMAGE_PNG)
-                    .body(view.png);
+            return greetingPng(view);
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().build();
         }
@@ -153,5 +145,23 @@ public class GreetingCardController {
         } catch (IllegalArgumentException | StorageException e) {
             return ResponseEntity.notFound().build();
         }
+    }
+
+    private ResponseEntity<byte[]> greetingPng(BirthdayGreetingNotificationService.CardView view) {
+        if (view.png == null || view.png.length == 0) return ResponseEntity.notFound().build();
+        return ResponseEntity.ok()
+                .header("X-Greeting-Person", view.hasPerson ? "1" : "0")
+                .header("X-Greeting-Borrowed", view.borrowed ? "1" : "0")
+                .header("X-Greeting-Worker", header(view.workerEmail))
+                .header("X-Greeting-Company", header(view.companyEmail))
+                .header("X-Greeting-Subject", header(view.subject))
+                .header("X-Greeting-Name", header(view.personName))
+                .contentType(MediaType.IMAGE_PNG)
+                .body(view.png);
+    }
+
+    private String header(String value) {
+        if (value == null || value.isBlank()) return "";
+        return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 }

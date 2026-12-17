@@ -1540,8 +1540,8 @@ public class BusinessController {
             log.warn("[BirthdayUpcoming] Empresa {}: {}", businessId, e.getMessage());
             com.improvementsolutions.dto.birthday.BirthdayUpcomingDto empty =
                     new com.improvementsolutions.dto.birthday.BirthdayUpcomingDto();
-            empty.setInfo("No hay cumpleaños en los próximos 10 días.");
-            empty.setAnniversaryInfo("No hay aniversarios de servicio en los próximos 10 días.");
+            empty.setInfo("No se pudo cargar el listado de cumpleaños.");
+            empty.setAnniversaryInfo("No se pudo cargar el listado de aniversarios.");
             return ResponseEntity.ok(empty);
         }
     }
@@ -1551,6 +1551,31 @@ public class BusinessController {
     public ResponseEntity<com.improvementsolutions.dto.birthday.BirthdaySendResultDto> sendBirthdayGreetingNow(
             @PathVariable Long businessId) {
         return ResponseEntity.ok(birthdayGreetingNotificationService.sendNow(businessId));
+    }
+
+    @PostMapping("/{businessId}/birthday-greeting/test")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
+    public ResponseEntity<com.improvementsolutions.dto.birthday.BirthdaySendResultDto> testGreeting(
+            @PathVariable Long businessId,
+            @RequestBody java.util.Map<String, Object> body) {
+        String kind = body == null || body.get("kind") == null ? "" : String.valueOf(body.get("kind"));
+        String email = body == null || body.get("email") == null ? "" : String.valueOf(body.get("email"));
+        return ResponseEntity.ok(birthdayGreetingNotificationService.sendTest(businessId, kind, email));
+    }
+
+    @PutMapping("/{businessId}/birthday-greeting/employees/{employeeId}/email")
+    @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
+    public ResponseEntity<?> updateGreetingEmployeeEmail(
+            @PathVariable Long businessId,
+            @PathVariable Long employeeId,
+            @RequestBody java.util.Map<String, Object> body) {
+        try {
+            String email = body == null || body.get("email") == null ? "" : String.valueOf(body.get("email"));
+            birthdayGreetingNotificationService.updateEmployeeEmail(businessId, employeeId, email);
+            return ResponseEntity.ok(java.util.Map.of("email", email.trim()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(java.util.Map.of("message", e.getMessage()));
+        }
     }
 
     // === ENDPOINTS DE CONTACTOS DE EMERGENCIA (por empresa) ===
