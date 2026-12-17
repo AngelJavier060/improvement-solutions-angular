@@ -9,7 +9,7 @@ import { QrLegalDocsService } from '../../../../../core/services/qr-legal-docs.s
 import { AuthService } from '../../../../../core/services/auth.service';
 import { AttendanceService, MonthlyClosureEntry } from '../services/attendance.service';
 import { EmployeeAccountService } from '../../../../../services/employee-account.service';
-import { CredentialBox, parseCredentialBoxes } from '../../../../../shared/credential/credential-placement';
+import { CredentialBox, boxRadius, parseCredentialBoxes } from '../../../../../shared/credential/credential-placement';
 
 @Component({
   selector: 'app-gestion-empleados',
@@ -1308,34 +1308,28 @@ export class GestionEmpleadosComponent implements OnInit {
       fontFamily: field.fontFamily || '"Montserrat", sans-serif',
       textAlign: field.align,
       justifyContent: justify,
-      borderRadius: field.key === 'photo' ? (field.shape === 'circle' ? '50%' : field.shape === 'square' ? '0' : '18px') : '0',
+      borderRadius: field.key === 'photo' ? boxRadius(field) : '0',
       background: 'transparent',
       border: 'none',
       boxSizing: 'border-box'
     };
-    if (field.key === 'photo') {
+    const filled = !!field.backgroundColor && field.backgroundColor !== 'transparent';
+    if (field.key === 'photo' && field.shape === 'circle') {
+      const side = Math.min(field.w * 3.4, field.h * 5.4);
+      const w = side / 3.4;
+      const h = side / 5.4;
+      style['width'] = w + '%';
+      style['height'] = h + '%';
+      style['left'] = (field.x + (field.w - w) / 2) + '%';
+      style['top'] = (field.y + (field.h - h) / 2) + '%';
+    }
+    if (filled) style['background'] = field.backgroundColor;
+    if (field.kind === 'text' && (filled || field.framed)) style['padding'] = '0 8px';
+    if (filled || field.framed || field.key === 'photo') {
+      style['borderRadius'] = boxRadius(field);
       style['overflow'] = 'hidden';
-      if (field.shape === 'circle') {
-        const side = Math.min(field.w * 3.4, field.h * 5.4);
-        const w = side / 3.4;
-        const h = side / 5.4;
-        style['width'] = w + '%';
-        style['height'] = h + '%';
-        style['left'] = (field.x + (field.w - w) / 2) + '%';
-        style['top'] = (field.y + (field.h - h) / 2) + '%';
-        style['borderRadius'] = '50%';
-      }
     }
-    if (field.kind === 'text') {
-      const filled = !!field.backgroundColor && field.backgroundColor !== 'transparent';
-      if (filled) style['background'] = field.backgroundColor;
-      if (field.framed) style['border'] = '2px solid ' + (field.borderColor || '#ffffff');
-      if (filled || field.framed) {
-        style['borderRadius'] = field.frame === 'pill' ? '999px' : field.frame === 'square' ? '0' : '12px';
-        style['padding'] = '0 8px';
-      }
-      if (field.key !== 'excelencia') style['overflow'] = 'hidden';
-    }
+    if (field.framed) style['border'] = '2px solid ' + (field.borderColor || '#ffffff');
     if (field.key === 'name' || field.key === 'company') {
       style['height'] = 'auto';
       style['minHeight'] = field.h + '%';

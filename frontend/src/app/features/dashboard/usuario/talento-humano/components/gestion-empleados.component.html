@@ -610,7 +610,7 @@
             <span class="placed-turn" *ngIf="field.key === 'idNumber'" [style.transform]="'rotate(' + field.rotate + 'deg)'">ID: {{ selectedEmployee?.cedula || '' }}</span>
             <span class="placed-turn" *ngIf="field.key === 'company'" [style.transform]="'rotate(' + field.rotate + 'deg)'">{{ getBusinessShortUpper() || 'EMPRESA' }}</span>
             <span class="placed-turn" *ngIf="field.key === 'website'" [style.transform]="'rotate(' + field.rotate + 'deg)'">www.improvement-solution.com/en-US/</span>
-            <img class="fit-qr" *ngIf="field.key === 'qr' && selectedEmployee && qrPublicCode" [src]="getEmployeeQrUrl(selectedEmployee)" alt="QR" />
+            <img class="fit-qr" [class.qr-plain]="!field.backgroundColor || field.backgroundColor === 'transparent'" *ngIf="field.key === 'qr' && selectedEmployee && qrPublicCode" [src]="getEmployeeQrUrl(selectedEmployee)" alt="QR" />
           </div>
         </div>
         <ng-template #credentialOther>

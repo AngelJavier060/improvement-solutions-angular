@@ -1,5 +1,5 @@
 import { Component, ElementRef, EventEmitter, Input, OnChanges, OnDestroy, Output, SimpleChanges, ViewChild } from '@angular/core';
-import { CREDENTIAL_FONTS, CredentialBox, defaultCredentialBoxes, parseCredentialBoxes } from '../../../../shared/credential/credential-placement';
+import { CREDENTIAL_FONTS, CredentialBox, boxRadius, defaultCredentialBoxes, parseCredentialBoxes } from '../../../../shared/credential/credential-placement';
 import { GreetingKind, defaultGreetingBoxes, greetingPalette, parseGreetingBoxes } from '../../../../shared/credential/greeting-placement';
 
 @Component({
@@ -126,14 +126,11 @@ export class CredentialTemplateEditorComponent implements OnDestroy, OnChanges {
 
   previewStyle(field: CredentialBox): Record<string, string> {
     const filled = !!field.backgroundColor && field.backgroundColor !== 'transparent';
-    const shaped = filled || field.framed;
-    const radius = field.key === 'photo'
-      ? (field.shape === 'circle' ? '50%' : field.shape === 'square' ? '0' : '18px')
-      : (!shaped ? '0' : field.frame === 'pill' ? '999px' : field.frame === 'square' ? '0' : '12px');
+    const shaped = filled || field.framed || field.key === 'photo';
     return {
-      background: filled ? field.backgroundColor : 'rgba(15,23,42,.28)',
-      border: field.framed ? '2px solid ' + (field.borderColor || '#ffffff') : '1.5px dashed rgba(255,255,255,.9)',
-      borderRadius: radius,
+      background: filled ? field.backgroundColor : 'transparent',
+      border: field.framed ? '2px solid ' + (field.borderColor || '#ffffff') : 'none',
+      borderRadius: shaped ? boxRadius(field) : '0',
       overflow: 'hidden'
     };
   }
@@ -156,7 +153,11 @@ export class CredentialTemplateEditorComponent implements OnDestroy, OnChanges {
   setFill(on: boolean): void {
     const field = this.selected;
     if (!field) return;
-    field.backgroundColor = on ? '#1d4ed8' : 'transparent';
+    if (!on) {
+      field.backgroundColor = 'transparent';
+      return;
+    }
+    if (!field.backgroundColor || field.backgroundColor === 'transparent') field.backgroundColor = '#ffffff';
   }
 
   setRotate(value: number | string): void {
@@ -210,6 +211,7 @@ export class CredentialTemplateEditorComponent implements OnDestroy, OnChanges {
       border: 'none',
       boxSizing: 'border-box'
     };
+    const filled = !!field.backgroundColor && field.backgroundColor !== 'transparent';
     if (field.key === 'photo') {
       const side = Math.min(field.w * 3.4, field.h * 5.4);
       const w = side / 3.4;
@@ -218,28 +220,19 @@ export class CredentialTemplateEditorComponent implements OnDestroy, OnChanges {
       style['height'] = h + '%';
       style['left'] = (field.x + (field.w - w) / 2) + '%';
       style['top'] = (field.y + (field.h - h) / 2) + '%';
-      style['borderRadius'] = field.shape === 'square' ? '0' : field.shape === 'rounded' ? '18px' : '50%';
-      style['overflow'] = 'hidden';
-      style['background'] = '#e2e8f0';
       style['color'] = '#64748b';
+      if (!filled) style['background'] = '#e2e8f0';
     }
-    if (field.kind === 'text') {
-      const filled = !!field.backgroundColor && field.backgroundColor !== 'transparent';
-      if (filled) style['background'] = field.backgroundColor;
-      if (field.framed) style['border'] = '2px solid ' + (field.borderColor || '#ffffff');
-      if (filled || field.framed) {
-        style['borderRadius'] = field.frame === 'pill' ? '999px' : field.frame === 'square' ? '0' : '12px';
-      }
-      if (field.key !== 'excelencia') style['overflow'] = 'hidden';
+    if (filled) style['background'] = field.backgroundColor;
+    if (filled || field.framed || field.key === 'photo') {
+      style['borderRadius'] = boxRadius(field);
+      style['overflow'] = 'hidden';
     }
+    if (field.framed) style['border'] = '2px solid ' + (field.borderColor || '#ffffff');
     if (field.key === 'name' || field.key === 'company') {
       style['height'] = 'auto';
       style['minHeight'] = field.h + '%';
       style['whiteSpace'] = 'normal';
-    }
-    if (field.key === 'qr') {
-      style['background'] = 'transparent';
-      style['borderRadius'] = '0';
     }
     return style;
   }

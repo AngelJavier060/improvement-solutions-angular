@@ -110,6 +110,15 @@ function box(
   };
 }
 
+export function boxRadius(field: CredentialBox): string {
+  if (field.key === 'photo') {
+    return field.shape === 'square' ? '0' : field.shape === 'rounded' ? '18px' : '50%';
+  }
+  if (field.frame === 'square') return '0';
+  if (field.frame === 'pill') return '50%';
+  return '12px';
+}
+
 function hex(value: unknown, fallback: string): string {
   return typeof value === 'string' && /^#[0-9a-fA-F]{6}$/.test(value) ? value : fallback;
 }

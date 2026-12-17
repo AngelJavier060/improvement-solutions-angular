@@ -316,7 +316,8 @@
 }
 .placed-field img.fit-cover.is-circle { border-radius: 50%; }
 .placed-field img.fit-cover.is-square { border-radius: 0; }
-.placed-field img.fit-qr { background: transparent; padding: 0; border-radius: 0; box-shadow: none; mix-blend-mode: multiply; }
+.placed-field img.fit-qr { background: transparent; padding: 0; border-radius: 0; box-shadow: none; }
+.placed-field img.fit-qr.qr-plain { mix-blend-mode: multiply; }
 .placed-field span { width: 100%; }
 .placed-dot {
   width: 8px;
