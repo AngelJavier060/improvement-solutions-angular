@@ -238,8 +238,8 @@ export class CredentialTemplateEditorComponent implements OnDestroy, OnChanges {
       style['whiteSpace'] = 'normal';
     }
     if (field.key === 'qr') {
-      style['background'] = '#fff';
-      style['borderRadius'] = '4px';
+      style['background'] = 'transparent';
+      style['borderRadius'] = '0';
     }
     return style;
   }

@@ -37,4 +37,12 @@ export class QrLegalDocsService {
   getPublicFileUrlByCode(code: string, fileId: number): string {
     return `${this.apiUrl}/public/qr/legal-docs/c/${encodeURIComponent(code)}/files/${fileId}`;
   }
+
+  fetchPublicFile(ruc: string, fileId: number, token: string): Observable<Blob> {
+    return this.http.get(this.getPublicFileUrl(ruc, fileId, token), { responseType: 'blob' });
+  }
+
+  fetchPublicFileByCode(code: string, fileId: number): Observable<Blob> {
+    return this.http.get(this.getPublicFileUrlByCode(code, fileId), { responseType: 'blob' });
+  }
 }
