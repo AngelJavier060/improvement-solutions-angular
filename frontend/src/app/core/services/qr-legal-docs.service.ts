@@ -10,6 +10,10 @@ export class QrLegalDocsService {
 
   constructor(private http: HttpClient) {}
 
+  ensureCode(ruc: string): Observable<{ code: string }> {
+    return this.http.post<{ code: string }>(`${this.apiUrl}/qr/legal-docs/code`, { ruc });
+  }
+
   issueToken(ruc: string): Observable<{ token: string; version?: number }> {
     return this.http.post<{ token: string; version?: number }>(`${this.apiUrl}/qr/legal-docs/token`, { ruc });
   }
@@ -24,5 +28,13 @@ export class QrLegalDocsService {
 
   getPublicFileUrl(ruc: string, fileId: number, token: string): string {
     return `${this.apiUrl}/public/qr/legal-docs/${encodeURIComponent(ruc)}/files/${fileId}?token=${encodeURIComponent(token)}`;
+  }
+
+  getPublicDocsByCode(code: string): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}/public/qr/legal-docs/c/${encodeURIComponent(code)}`);
+  }
+
+  getPublicFileUrlByCode(code: string, fileId: number): string {
+    return `${this.apiUrl}/public/qr/legal-docs/c/${encodeURIComponent(code)}/files/${fileId}`;
   }
 }

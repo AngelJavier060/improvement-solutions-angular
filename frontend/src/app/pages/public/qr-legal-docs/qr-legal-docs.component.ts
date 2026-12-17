@@ -10,7 +10,8 @@ import { QrLegalDocsService } from '../../../core/services/qr-legal-docs.service
   imports: [CommonModule],
   template: `
     <div class="container py-4" style="max-width: 900px;">
-      <h3 class="mb-3">Documentos legales vigentes</h3>
+      <h3 class="mb-1">{{ docs?.company || 'Documentos' }}</h3>
+      <p class="text-muted mb-3">Toque un documento para verlo. No se descarga.</p>
 
       <div class="alert alert-danger" *ngIf="error">{{ error }}</div>
       <div class="text-center py-4" *ngIf="loading">
@@ -18,11 +19,11 @@ import { QrLegalDocsService } from '../../../core/services/qr-legal-docs.service
         <div class="mt-2 text-muted">Cargando documentos...</div>
       </div>
 
-      <div class="alert alert-warning" *ngIf="!loading && !error && !token">
+      <div class="alert alert-warning" *ngIf="!loading && !error && !token && !code">
         Enlace inválido o expirado.
       </div>
 
-      <div class="card shadow-sm" *ngIf="!loading && !error && token">
+      <div class="card shadow-sm" *ngIf="!loading && !error && (token || code)">
         <div class="card-body">
           <div *ngIf="!viewUrl && hasPublicItems(); else fallbackStatic" class="row g-2">
             <div class="col-12 col-md-6 col-lg-4" *ngFor="let it of docs.items">
@@ -58,7 +59,7 @@ import { QrLegalDocsService } from '../../../core/services/qr-legal-docs.service
               <div class="ratio ratio-4x3" style="min-height: 70vh;">
                 <iframe [src]="viewUrl" style="width:100%;height:100%;border:0;" allow="encrypted-media"></iframe>
               </div>
-              <small class="text-muted d-block mt-2">Vista solo lectura. La descarga está deshabilitada desde la interfaz del visor.</small>
+              <small class="text-muted d-block mt-2">Solo lectura. El archivo se abre aquí, no se descarga.</small>
             </ng-template>
           </ng-template>
 
@@ -73,6 +74,7 @@ import { QrLegalDocsService } from '../../../core/services/qr-legal-docs.service
 export class QrLegalDocsComponent implements OnInit {
   ruc: string | null = null;
   token: string | null = null;
+  code: string | null = null;
   loading = false;
   error: string | null = null;
 
@@ -87,16 +89,21 @@ export class QrLegalDocsComponent implements OnInit {
 
   ngOnInit(): void {
     this.ruc = this.route.snapshot.paramMap.get('ruc');
+    this.code = this.route.snapshot.paramMap.get('code');
     this.token = this.route.snapshot.queryParamMap.get('token');
 
-    if (!this.ruc || !this.token) {
+    if (!this.code && (!this.ruc || !this.token)) {
       return;
     }
 
     this.loading = true;
     this.error = null;
 
-    this.qrService.getPublicDocs(this.ruc, this.token).subscribe({
+    const request = this.code
+      ? this.qrService.getPublicDocsByCode(this.code)
+      : this.qrService.getPublicDocs(this.ruc as string, this.token as string);
+
+    request.subscribe({
       next: (data) => {
         this.docs = data;
         this.loading = false;
@@ -109,7 +116,7 @@ export class QrLegalDocsComponent implements OnInit {
   }
 
   open(key: 'reglamento' | 'riesgos' | 'politicaSst'): void {
-    if (!this.ruc || !this.token) return;
+    if (!this.code && (!this.ruc || !this.token)) return;
 
     const doc = this.docs?.[key];
     const fileId = Number(doc?.fileId);
@@ -124,20 +131,25 @@ export class QrLegalDocsComponent implements OnInit {
       return;
     }
 
-    const url = this.qrService.getPublicFileUrl(this.ruc, fileId, this.token) + '#toolbar=0&navpanes=0&scrollbar=0&view=fitH';
-    this.viewUrl = this.sanitizer.bypassSecurityTrustResourceUrl(url);
+    this.viewUrl = this.sanitizer.bypassSecurityTrustResourceUrl(this.fileUrl(fileId));
   }
 
   // Abrir elemento dinámico desde docs.items
   openItem(item: any): void {
-    if (!this.ruc || !this.token) return;
+    if (!this.code && (!this.ruc || !this.token)) return;
     const fileId = Number(item?.fileId);
     const found = !!item?.found;
     const hasPdf = !!item?.hasPdf;
     if (!found) { alert('No se encontró este documento en la matriz legal.'); return; }
     if (!hasPdf || !fileId) { alert('No hay un PDF público cargado para este documento.'); return; }
-    const url = this.qrService.getPublicFileUrl(this.ruc, fileId, this.token) + '#toolbar=0&navpanes=0&scrollbar=0&view=fitH';
-    this.viewUrl = this.sanitizer.bypassSecurityTrustResourceUrl(url);
+    this.viewUrl = this.sanitizer.bypassSecurityTrustResourceUrl(this.fileUrl(fileId));
+  }
+
+  private fileUrl(fileId: number): string {
+    const raw = this.code
+      ? this.qrService.getPublicFileUrlByCode(this.code, fileId)
+      : this.qrService.getPublicFileUrl(this.ruc as string, fileId, this.token as string);
+    return raw + '#toolbar=0&navpanes=0&scrollbar=0&view=FitH';
   }
 
   hasPublicItems(): boolean {

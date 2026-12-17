@@ -646,20 +646,32 @@
           </div>
         </div>
         <div class="card-body p-2">
-          <div class="border rounded p-2 mb-2 d-flex align-items-center justify-content-between">
-            <div class="d-flex align-items-center gap-2">
-              <img *ngIf="qrPreviewToken && getQrImageUrl()" [src]="getQrImageUrl()" alt="QR" style="width:200px;height:200px;border:1px solid #eee;border-radius:6px;"/>
-              <a *ngIf="qrPreviewToken && getQrPortalUrl()" [href]="getQrPortalUrl()" target="_blank" class="btn btn-outline-secondary btn-sm">
-                <i class="fas fa-external-link-alt me-1"></i> Abrir portal QR
-              </a>
-              <button *ngIf="qrPreviewToken && getQrPortalUrl()" type="button" class="btn btn-outline-secondary btn-sm" (click)="copyQrUrl()">
-                <i class="fas fa-copy me-1"></i> Copiar enlace
-              </button>
+          <div class="border rounded p-2 mb-2">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <img *ngIf="qrPublicCode && getQrImageUrl()" [src]="getQrImageUrl()" alt="QR" style="width:120px;height:120px;border:1px solid #eee;border-radius:6px;"/>
+              <div class="d-flex flex-column gap-1">
+                <a *ngIf="qrPublicCode && getQrPortalUrl()" [href]="getQrPortalUrl()" target="_blank" class="btn btn-outline-secondary btn-sm">
+                  <i class="fas fa-external-link-alt me-1"></i> Abrir lo que ve el QR
+                </a>
+                <button *ngIf="qrPublicCode && getQrPortalUrl()" type="button" class="btn btn-outline-secondary btn-sm" (click)="copyQrUrl()">
+                  <i class="fas fa-copy me-1"></i> Copiar enlace
+                </button>
+                <button type="button" class="btn btn-dark btn-sm" (click)="toggleQrPicker()">
+                  <i class="fas fa-check-square me-1"></i> Elegir documentos del QR
+                </button>
+              </div>
             </div>
-            <div>
-              <button class="btn btn-outline-primary btn-sm" (click)="generateQrPreviewToken()">
-                <i class="fas fa-qrcode me-1"></i> Generar vista previa
-              </button>
+            <p class="text-muted mb-0 mt-2" style="font-size:11px;">El código es corto para que se escanee fácil. Solo se abren los PDF que marques. Se ven en pantalla, no se descargan.</p>
+            <div *ngIf="qrPickerOpen" class="mt-2">
+              <div *ngFor="let obligation of empresa.obligation_matrices" class="border rounded p-1 mb-1">
+                <div class="fw-semibold" style="font-size:11px;">{{ obligation.name || obligation.obligationMatrix?.name }}</div>
+                <div *ngIf="qrChoiceLoading[getMatrixRelationId(obligation)]" class="text-muted" style="font-size:10px;">Cargando PDF...</div>
+                <label *ngFor="let doc of qrChoiceList(obligation)" class="d-flex align-items-center gap-1 mb-0" style="font-size:11px;">
+                  <input type="checkbox" [checked]="isPublicFile(doc)" (change)="togglePublic(doc, getMatrixRelationId(obligation), true)">
+                  <span>{{ doc.name }}</span>
+                </label>
+                <div *ngIf="!qrChoiceLoading[getMatrixRelationId(obligation)] && !qrChoiceList(obligation).length" class="text-muted" style="font-size:10px;">Esta obligación no tiene PDF. Sube uno y márcalo aquí.</div>
+              </div>
             </div>
           </div>
           
@@ -3131,14 +3143,14 @@
                 <button *ngIf="isPdf(doc)" type="button" class="btn btn-sm"
                         [ngClass]="isPublicFile(doc) ? 'btn-success' : 'btn-outline-secondary'"
                         (click)="togglePublic(doc, editObligation.id)"
-                        [title]="isPublicFile(doc) ? 'El usuario puede ver este PDF. Clic para ocultarlo.' : 'El usuario no ve este PDF. Clic para habilitarlo.'">
+                        [title]="isPublicFile(doc) ? 'Este PDF se abre al escanear el QR. Clic para quitarlo.' : 'Clic para que este PDF se abra al escanear el QR.'">
                   <i class="fas" [ngClass]="isPublicFile(doc) ? 'fa-eye' : 'fa-eye-slash'"></i>
                 </button>
                 <button type="button" class="btn btn-sm btn-outline-secondary" (click)="abrirDocumentoMatriz(doc)">{{ isPdf(doc) ? 'Abrir PDF' : 'Abrir' }}</button>
               </div>
             </div>
             <small class="text-muted d-block mt-1" *ngIf="isPdf(doc)">
-              {{ isPublicFile(doc) ? 'Ojo abierto: el usuario ve este PDF.' : 'Ojo tachado: el usuario no ve este PDF.' }}
+              {{ isPublicFile(doc) ? 'Marcado: se abre al escanear el QR, solo para verlo.' : 'Sin marcar: no aparece al escanear el QR.' }}
             </small>
             <small class="text-muted d-block mt-1" *ngIf="!isPdf(doc)">Word y Excel no se muestran al usuario. Solo el super administrador los abre.</small>
             <label class="btn btn-sm btn-outline-primary mt-2 mb-0">

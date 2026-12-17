@@ -53,6 +53,7 @@ export class GestionEmpleadosComponent implements OnInit {
   employeeToEdit: EmployeeResponse | null = null;
   selectedEmployee: EmployeeResponse | null = null;
   qrLegalDocsToken: string | null = null;
+  qrPublicCode: string | null = null;
   sortColumn: 'name' | 'code' | null = null;
   sortDir: 'asc' | 'desc' = 'asc';
   nameSortMode: 'initial' | 'final' = 'initial';
@@ -684,15 +685,13 @@ export class GestionEmpleadosComponent implements OnInit {
     this.showCredentialsModal = true;
     this.loadCredentialDesign();
 
-    // Solicitar token público para QR (sin login al escanear)
-    if (this.businessRuc && !this.qrLegalDocsToken) {
-      this.qrLegalDocsService.issueToken(this.businessRuc).subscribe({
+    if (this.businessRuc && !this.qrPublicCode) {
+      this.qrLegalDocsService.ensureCode(this.businessRuc).subscribe({
         next: (res) => {
-          this.qrLegalDocsToken = res?.token || null;
+          this.qrPublicCode = res?.code || null;
         },
         error: () => {
-          // Fallback silencioso: si falla, el QR seguirá apuntando al flujo interno
-          this.qrLegalDocsToken = null;
+          this.qrPublicCode = null;
         }
       });
     }
@@ -713,14 +712,11 @@ export class GestionEmpleadosComponent implements OnInit {
         const isLocale = /^[a-z]{2}-[A-Z]{2}$/.test(seg1);
         base = isLocale ? `${origin}/${seg1}` : origin;
       }
-      const ruc = this.businessRuc || '';
-      const token = this.qrLegalDocsToken;
-      // Preferir ruta pública (sin login) si hay token
-      const target = token
-        ? `${base}/public/qr/${ruc}?token=${encodeURIComponent(token)}`
-        : `${base}/usuario/${ruc}/seguridad-industrial/matriz-legal?qr=1`;
+      const code = this.qrPublicCode;
+      if (!base || !code) return '';
+      const target = `${base}/q/${code}`;
       const data = encodeURIComponent(target);
-      return `https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=2&ecc=M&color=000000&bgcolor=ffffff&data=${data}`;
+      return `https://api.qrserver.com/v1/create-qr-code/?size=360x360&margin=16&ecc=L&color=000000&bgcolor=ffffff&data=${data}`;
     } catch {
       return '';
     }

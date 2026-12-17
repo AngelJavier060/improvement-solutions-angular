@@ -229,6 +229,10 @@ export class DetalleEmpresaAdminComponent implements OnInit {
 
   // QR público (vista previa)
   qrPreviewToken: string | null = null;
+  qrPublicCode: string | null = null;
+  qrPickerOpen = false;
+  qrChoiceFiles: Record<number, any[]> = {};
+  qrChoiceLoading: Record<number, boolean> = {};
 
   // Administradores de esta empresa
   isSuperAdmin = false;
@@ -1366,7 +1370,7 @@ export class DetalleEmpresaAdminComponent implements OnInit {
     return (Array.isArray(list) ? list : []).filter(f => this.isPdf(f) && this.isPublicFile(f)).length;
   }
 
-  togglePublic(file: any, matrixId: number | null): void {
+  togglePublic(file: any, matrixId: number | null, quiet = false): void {
     if (!file?.id || !matrixId) return;
     if (!this.isPdf(file)) { alert('Solo se pueden marcar como visibles los archivos PDF.'); return; }
     const currentlyPublic = this.isPublicFile(file);
@@ -1380,9 +1384,12 @@ export class DetalleEmpresaAdminComponent implements OnInit {
     this.matrixFilesLoading[matrixId] = true;
     this.bomService.updateFile(Number(file.id), newDesc).subscribe({
       next: () => {
+        file.description = newDesc;
         this.refreshMatrixFiles(matrixId);
         this.matrixFilesLoading[matrixId] = false;
-        alert(currentlyPublic ? 'El PDF ya no será mostrado al usuario.' : 'PDF marcado para mostrar al usuario.');
+        if (!quiet) {
+          alert(currentlyPublic ? 'Este PDF ya no se abre al escanear el QR.' : 'Este PDF se abre al escanear el QR.');
+        }
       },
       error: (err) => {
         console.error('Error al actualizar visibilidad de archivo:', err);
@@ -1393,13 +1400,47 @@ export class DetalleEmpresaAdminComponent implements OnInit {
   }
 
   // QR público: emitir token y construir URLs de vista previa
-  generateQrPreviewToken(): void {
+  loadShortQr(): void {
     const ruc = this.getBusinessRuc();
-    if (!ruc) { alert('No se pudo determinar el RUC de la empresa.'); return; }
-    this.qrLegalDocsService.issueToken(ruc).subscribe({
-      next: (res) => { this.qrPreviewToken = res?.token || null; },
-      error: () => { this.qrPreviewToken = null; alert('No se pudo generar el token de QR.'); }
+    if (!ruc) return;
+    this.qrLegalDocsService.ensureCode(ruc).subscribe({
+      next: (res) => { this.qrPublicCode = res?.code || null; },
+      error: () => { this.qrPublicCode = null; }
     });
+  }
+
+  generateQrPreviewToken(): void {
+    this.loadShortQr();
+  }
+
+  toggleQrPicker(): void {
+    this.qrPickerOpen = !this.qrPickerOpen;
+    if (this.qrPickerOpen) this.loadQrChoices();
+  }
+
+  loadQrChoices(): void {
+    const list = this.empresa?.obligation_matrices || [];
+    for (const obligation of list) {
+      const id = this.getMatrixRelationId(obligation);
+      if (!id) continue;
+      this.qrChoiceLoading[id] = true;
+      this.bomService.listFiles(id, { currentOnly: true }).subscribe({
+        next: (files) => {
+          const arr = Array.isArray(files) ? files : [];
+          this.qrChoiceFiles[id] = arr.filter((file: any) => this.isPdf(file));
+          this.qrChoiceLoading[id] = false;
+        },
+        error: () => {
+          this.qrChoiceFiles[id] = [];
+          this.qrChoiceLoading[id] = false;
+        }
+      });
+    }
+  }
+
+  qrChoiceList(obligation: any): any[] {
+    const id = this.getMatrixRelationId(obligation);
+    return this.qrChoiceFiles[id] || [];
   }
 
   rotateQrToken(): void {
@@ -1426,9 +1467,9 @@ export class DetalleEmpresaAdminComponent implements OnInit {
         const isLocale = /^[a-z]{2}-[A-Z]{2}$/.test(seg1);
         base = isLocale ? `${origin}/${seg1}` : origin;
       }
-      const token = this.qrPreviewToken || '';
-      if (!ruc || !token || !base) return '';
-      return `${base}/public/qr/${ruc}?token=${encodeURIComponent(token)}`;
+      const code = this.qrPublicCode || '';
+      if (!code || !base) return '';
+      return `${base}/q/${code}`;
     } catch { return ''; }
   }
 
@@ -1437,7 +1478,7 @@ export class DetalleEmpresaAdminComponent implements OnInit {
       const target = this.getQrPortalUrl();
       if (!target) return '';
       const data = encodeURIComponent(target);
-      return `https://api.qrserver.com/v1/create-qr-code/?size=120x120&data=${data}`;
+      return `https://api.qrserver.com/v1/create-qr-code/?size=220x220&margin=16&ecc=L&data=${data}`;
     } catch { return ''; }
   }
 
@@ -3373,6 +3414,7 @@ export class DetalleEmpresaAdminComponent implements OnInit {
         } catch (e) {
           console.warn('No se pudo adaptar empresa via BusinessAdapterService:', e);
         }
+        this.loadShortQr();
         
         // Asegurar que todas las propiedades array existen (como frontend-admin)
         if (!this.empresa.departments) this.empresa.departments = [];

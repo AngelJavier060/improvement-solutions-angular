@@ -39,6 +39,86 @@
 .topbar-right .notif:hover { color: #1f2937; }
 .topbar-right .notif .dot { position: absolute; top: 2px; right: 2px; width: 8px; height: 8px; border-radius: 9999px; background: #ef4444; border: 2px solid #ffffff; }
 
+.th-bell {
+  position: relative;
+  border: 0;
+  background: transparent;
+  color: #64748b;
+  font-size: 18px;
+  margin-right: 12px;
+  padding: 4px 6px;
+  cursor: pointer;
+}
+.th-bell:hover { color: #1e293b; }
+.th-bell__count {
+  position: absolute;
+  top: -4px;
+  right: -2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+}
+
+.th-alerts {
+  position: absolute;
+  top: 46px;
+  right: 0;
+  width: min(420px, 86vw);
+  max-height: 70vh;
+  overflow: auto;
+  z-index: 30;
+  background: #fff;
+  border: 1px solid #fecaca;
+  border-radius: 12px;
+  padding: 12px 14px;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.18);
+}
+.th-alerts__close {
+  border: 0;
+  background: transparent;
+  color: #64748b;
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 4px;
+}
+.th-alerts__close:hover { color: #0f172a; }
+.th-alerts__head { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.th-alerts__title { font-weight: 800; color: #991b1b; }
+.th-alerts__sub { color: #64748b; font-size: 12px; margin-top: 2px; max-width: 720px; }
+.th-alerts__count {
+  min-width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: #fee2e2;
+  color: #991b1b;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+}
+.th-alerts__empty { color: #64748b; font-size: 13px; margin-top: 10px; }
+.th-alerts__empty--err { color: #b91c1c; }
+.th-alerts__list { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.th-alerts__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  background: #f8fafc;
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+.th-alerts__doc { font-weight: 700; color: #0f172a; }
+.th-alerts__who { color: #64748b; font-size: 12px; }
+.th-alerts__days { font-size: 12px; font-weight: 700; color: #b45309; white-space: nowrap; }
+.th-alerts__days.is-out { color: #b91c1c; }
+
 .welcome {
   display: flex;
   align-items: center;

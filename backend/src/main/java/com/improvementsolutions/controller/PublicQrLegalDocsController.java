@@ -43,22 +43,34 @@ public class PublicQrLegalDocsController {
             return ResponseEntity.status(403).build();
         }
 
-        List<BusinessObligationMatrix> matrices = matrixRepository.findByBusinessId(business.getId());
-        Map<String, Object> res = new HashMap<>();
-        res.put("ruc", ruc);
-
-        res.put("reglamento", resolveDoc("REGLAMENTO", matrices));
-        res.put("riesgos", resolveDoc("RIESGOS", matrices));
-        res.put("politicaSst", resolveDoc("POLITICA_SST", matrices));
-
-        List<Map<String, Object>> items = buildAllPublicItems(matrices);
-        res.put("items", items);
-
         return ResponseEntity.ok()
                 .header(HttpHeaders.CACHE_CONTROL, "no-store, no-cache, must-revalidate, max-age=0")
                 .header("Pragma", "no-cache")
                 .header("Expires", "0")
-                .body(res);
+                .body(buildPublicPayload(business));
+    }
+
+    @GetMapping("/c/{code}")
+    public ResponseEntity<Map<String, Object>> listByCode(@PathVariable String code) {
+        Business business = businessRepository.findByQrPublicCode(code == null ? "" : code.trim())
+                .orElse(null);
+        if (business == null) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CACHE_CONTROL, "no-store, no-cache, must-revalidate, max-age=0")
+                .header("Pragma", "no-cache")
+                .body(buildPublicPayload(business));
+    }
+
+    @GetMapping("/c/{code}/files/{fileId}")
+    public ResponseEntity<Resource> previewByCode(@PathVariable String code, @PathVariable Long fileId) {
+        Business business = businessRepository.findByQrPublicCode(code == null ? "" : code.trim())
+                .orElse(null);
+        if (business == null) {
+            return ResponseEntity.notFound().build();
+        }
+        return streamPublicPdf(business, fileId);
     }
 
     @GetMapping("/{ruc}/files/{fileId}")
@@ -87,12 +99,40 @@ public class PublicQrLegalDocsController {
             return ResponseEntity.status(403).build();
         }
 
+        return streamPublicPdf(business, fileId);
+    }
+
+    private Map<String, Object> buildPublicPayload(Business business) {
+        List<BusinessObligationMatrix> matrices = matrixRepository.findByBusinessId(business.getId());
+        Map<String, Object> res = new HashMap<>();
+        res.put("ruc", business.getRuc());
+        res.put("company", business.getNameShort() != null && !business.getNameShort().isBlank()
+                ? business.getNameShort() : business.getName());
+        res.put("reglamento", resolveDoc("REGLAMENTO", matrices));
+        res.put("riesgos", resolveDoc("RIESGOS", matrices));
+        res.put("politicaSst", resolveDoc("POLITICA_SST", matrices));
+        res.put("items", buildAllPublicItems(matrices));
+        return res;
+    }
+
+    private ResponseEntity<Resource> streamPublicPdf(Business business, Long fileId) {
+        BusinessObligationMatrixFile file = fileRepository.findById(fileId).orElse(null);
+        if (file == null) {
+            return ResponseEntity.notFound().build();
+        }
+        BusinessObligationMatrix bom = file.getBusinessObligationMatrix();
+        if (bom == null || bom.getBusiness() == null || bom.getBusiness().getId() == null
+                || !bom.getBusiness().getId().equals(business.getId())
+                || !isCurrentPublicPdf(bom, file)) {
+            return ResponseEntity.status(403).build();
+        }
+
         Resource resource = fileStorageService.loadFileAsResource(file.getPath());
         String filename = file.getName() != null ? file.getName() : "documento.pdf";
 
         return ResponseEntity.ok()
                 .contentType(MediaType.APPLICATION_PDF)
-                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + filename + "\"")
+                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + filename.replace("\"", "") + "\"")
                 .header(HttpHeaders.CACHE_CONTROL, "no-store, no-cache, must-revalidate, max-age=0")
                 .header("Pragma", "no-cache")
                 .header("Expires", "0")
@@ -119,9 +159,7 @@ public class PublicQrLegalDocsController {
         List<BusinessObligationMatrixFile> files = fileRepository.findByBusinessObligationMatrixId(target.getId());
         List<BusinessObligationMatrixFile> publicPdfs = new ArrayList<>();
         for (BusinessObligationMatrixFile f : files) {
-            String nameLower = f.getName() == null ? "" : f.getName().toLowerCase();
-            String desc = f.getDescription() == null ? "" : f.getDescription();
-            if (nameLower.endsWith(".pdf") && desc.contains(PUBLIC_TAG)) {
+            if (isCurrentPublicPdf(target, f)) {
                 publicPdfs.add(f);
             }
         }
@@ -153,55 +191,39 @@ public class PublicQrLegalDocsController {
         if (matrices == null || matrices.isEmpty()) return out;
 
         for (BusinessObligationMatrix m : matrices) {
-            Map<String, Object> doc = resolveDocFromMatrix(m);
-            // Incluir solo matrices que tengan al menos un PDF público autorizado
-            if (Boolean.TRUE.equals(doc.get("hasPdf"))) {
-                out.add(doc);
+            if (m == null || m.getId() == null) continue;
+            List<BusinessObligationMatrixFile> files = fileRepository.findByBusinessObligationMatrixId(m.getId());
+            List<BusinessObligationMatrixFile> publicPdfs = new ArrayList<>();
+            for (BusinessObligationMatrixFile f : files) {
+                if (isCurrentPublicPdf(m, f)) publicPdfs.add(f);
+            }
+            String matrixTitle = safeText(m.getName());
+            for (BusinessObligationMatrixFile f : publicPdfs) {
+                Map<String, Object> item = new HashMap<>();
+                item.put("found", true);
+                item.put("hasPdf", true);
+                item.put("matrixId", m.getId());
+                item.put("fileId", f.getId());
+                item.put("fileName", safeText(f.getName()));
+                String title = matrixTitle.isBlank() ? safeText(f.getName()) : matrixTitle;
+                if (publicPdfs.size() > 1 && f.getName() != null && !f.getName().isBlank()) {
+                    title = title + " — " + f.getName();
+                }
+                item.put("title", title);
+                out.add(item);
             }
         }
         return out;
     }
 
-    private Map<String, Object> resolveDocFromMatrix(BusinessObligationMatrix target) {
-        Map<String, Object> out = new HashMap<>();
-        boolean exists = target != null && target.getId() != null;
-        out.put("found", exists);
-        if (!exists) return out;
-
-        out.put("matrixId", target.getId());
-        out.put("title", safeText(target.getName()));
-
-        // Buscar PDFs públicos asociados a esa matriz
-        List<BusinessObligationMatrixFile> files = fileRepository.findByBusinessObligationMatrixId(target.getId());
-        List<BusinessObligationMatrixFile> publicPdfs = new ArrayList<>();
-        for (BusinessObligationMatrixFile f : files) {
-            String nameLower = f.getName() == null ? "" : f.getName().toLowerCase();
-            String desc = f.getDescription() == null ? "" : f.getDescription();
-            if (nameLower.endsWith(".pdf") && desc.contains(PUBLIC_TAG)) {
-                publicPdfs.add(f);
-            }
-        }
-
-        publicPdfs.sort((a, b) -> {
-            if (a.getCreatedAt() != null && b.getCreatedAt() != null) {
-                int c = a.getCreatedAt().compareTo(b.getCreatedAt());
-                if (c != 0) return c;
-            }
-            long aId = a.getId() != null ? a.getId() : 0;
-            long bId = b.getId() != null ? b.getId() : 0;
-            return Long.compare(aId, bId);
-        });
-
-        if (publicPdfs.isEmpty()) {
-            out.put("hasPdf", false);
-            return out;
-        }
-
-        BusinessObligationMatrixFile latest = publicPdfs.get(publicPdfs.size() - 1);
-        out.put("hasPdf", true);
-        out.put("fileId", latest.getId());
-        out.put("fileName", safeText(latest.getName()));
-        return out;
+    private boolean isCurrentPublicPdf(BusinessObligationMatrix matrix, BusinessObligationMatrixFile file) {
+        if (matrix == null || file == null) return false;
+        int current = matrix.getCurrentVersion() == null || matrix.getCurrentVersion() <= 0 ? 1 : matrix.getCurrentVersion();
+        int version = file.getVersion() == null ? 1 : file.getVersion();
+        if (version != current) return false;
+        String nameLower = file.getName() == null ? "" : file.getName().toLowerCase(Locale.ROOT);
+        String desc = file.getDescription() == null ? "" : file.getDescription();
+        return nameLower.endsWith(".pdf") && desc.contains(PUBLIC_TAG);
     }
 
     private boolean matchKind(String kind, BusinessObligationMatrix m) {

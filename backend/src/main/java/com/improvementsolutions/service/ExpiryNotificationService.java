@@ -127,6 +127,37 @@ public class ExpiryNotificationService {
     }
 
     /**
+     * Avisos de talento humano para la pantalla de inicio: documentos, cursos,
+     * tarjetas y contratos. Incluye lo que vence en la ventana configurada y lo
+     * que caducó hace como máximo tres días. Lo más viejo no entra.
+     */
+    @Transactional(readOnly = true)
+    public ExpiryAlertPreviewDto inboxTalent(Long businessId) {
+        Business business = requireBusiness(businessId);
+        ExpiryAlertConfigDto cfg = parseConfig(business.getExpiryNotificationConfig());
+        ExpiryAlertConfigDto talent = new ExpiryAlertConfigDto();
+        talent.setFleet(false);
+        talent.setPersonnelDocuments(true);
+        talent.setPersonnelCourses(true);
+        talent.setPersonnelCards(true);
+        talent.setPersonnelContracts(true);
+        LocalDate today = LocalDate.now();
+        int ahead = Math.max(10, maxThreshold(cfg));
+        List<ExpiryAlertItemDto> items = collectRaw(businessId, talent, today.minusDays(3), today.plusDays(ahead));
+        items.removeIf(item -> item.getDaysLeft() < -3);
+        items.sort(Comparator.comparingLong(ExpiryAlertItemDto::getDaysLeft)
+                .thenComparing(ExpiryAlertItemDto::getModule, Comparator.nullsLast(String::compareTo)));
+        return ExpiryAlertPreviewDto.builder()
+                .enabled(true)
+                .items(items)
+                .recipients(new ArrayList<>())
+                .message(items.isEmpty()
+                        ? "No hay avisos de talento humano en estos días."
+                        : items.size() + " aviso(s) de talento humano.")
+                .build();
+    }
+
+    /**
      * Envía un correo de prueba con el listado actual (no marca umbrales 30/15/7).
      */
     @Transactional

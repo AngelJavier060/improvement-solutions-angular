@@ -15,6 +15,8 @@ import java.util.Optional;
 public interface BusinessRepository extends JpaRepository<Business, Long> {
     
     Optional<Business> findByRuc(String ruc);
+
+    Optional<Business> findByQrPublicCode(String qrPublicCode);
     
     List<Business> findByNameContainingIgnoreCase(String name);
     

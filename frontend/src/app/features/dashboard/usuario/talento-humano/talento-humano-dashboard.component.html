@@ -15,7 +15,32 @@
       <a class="text-muted small me-3 d-none d-sm-inline" [routerLink]="welcomeLink" title="Volver a inicio">
         <i class="fas fa-arrow-left me-1"></i> Salir
       </a>
-      <i class="far fa-bell text-muted me-3"></i>
+      <button type="button" class="th-bell" (click)="toggleTalentAlerts()" title="Alertas de talento humano">
+        <i class="far fa-bell"></i>
+        <span class="th-bell__count" *ngIf="talentAlerts.length">{{ talentAlerts.length }}</span>
+      </button>
+      <div class="th-alerts th-alerts--float" *ngIf="showTalentAlerts">
+        <div class="th-alerts__head">
+          <div>
+            <div class="th-alerts__title"><i class="fas fa-bell me-2"></i>Alertas de talento humano</div>
+          </div>
+          <button type="button" class="th-alerts__close" (click)="showTalentAlerts = false" title="Cerrar">×</button>
+        </div>
+        <div class="th-alerts__empty" *ngIf="talentAlertsLoading">Cargando alertas…</div>
+        <div class="th-alerts__empty th-alerts__empty--err" *ngIf="!talentAlertsLoading && talentAlertsError">{{ talentAlertsError }}</div>
+        <div class="th-alerts__empty" *ngIf="!talentAlertsLoading && !talentAlertsError && !talentAlerts.length">
+          No hay alertas de talento humano en estos días.
+        </div>
+        <div class="th-alerts__list" *ngIf="!talentAlertsLoading && talentAlerts.length">
+          <div class="th-alerts__row" *ngFor="let it of talentAlerts">
+            <div>
+              <div class="th-alerts__doc">{{ it.document }}</div>
+              <div class="th-alerts__who">{{ it.module }} · {{ it.subject }}</div>
+            </div>
+            <div class="th-alerts__days" [class.is-out]="it.daysLeft <= 0">{{ talentDaysLabel(it.daysLeft) }}</div>
+          </div>
+        </div>
+      </div>
       <span class="divider mx-2"></span>
       <div class="identity d-flex align-items-center" (click)="toggleClosureMenu()" style="cursor:pointer;">
         <div class="text-end me-2">

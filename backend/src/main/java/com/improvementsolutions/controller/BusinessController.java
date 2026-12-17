@@ -1476,6 +1476,15 @@ public class BusinessController {
         return ResponseEntity.ok(expiryNotificationService.inbox(businessId));
     }
 
+    @GetMapping("/{businessId}/expiry-alerts/inbox-talent")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<com.improvementsolutions.dto.expiry.ExpiryAlertPreviewDto> inboxTalentExpiryAlerts(
+            @PathVariable Long businessId,
+            Authentication authentication) {
+        assertExpiryReader(authentication, businessId);
+        return ResponseEntity.ok(expiryNotificationService.inboxTalent(businessId));
+    }
+
     @PostMapping("/{businessId}/expiry-alerts/test")
     @PreAuthorize("hasAnyRole('SUPER_ADMIN', 'ADMIN')")
     public ResponseEntity<com.improvementsolutions.dto.expiry.ExpiryAlertPreviewDto> testExpiryAlerts(

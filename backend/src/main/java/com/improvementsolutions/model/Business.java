@@ -237,6 +237,10 @@ public class Business {
     @Column(name = "qr_legal_docs_token_version")
     private Integer qrLegalDocsTokenVersion;
 
+    /** Código corto del QR impreso. El enlace es /q/{código}, sin el token largo. */
+    @Column(name = "qr_public_code", length = 16, unique = true)
+    private String qrPublicCode;
+
     // Configuración de Mantenimiento Automotriz por empresa (JSON string)
     @Column(name = "maintenance_config", columnDefinition = "TEXT")
     private String maintenanceConfig;

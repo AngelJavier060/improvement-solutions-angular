@@ -50,6 +50,10 @@ import { FileService } from './services/file.service';
         path: 'public/qr/:ruc',
         loadComponent: () => import('./pages/public/qr-legal-docs/qr-legal-docs.component').then(m => m.QrLegalDocsComponent)
       },
+      {
+        path: 'q/:code',
+        loadComponent: () => import('./pages/public/qr-legal-docs/qr-legal-docs.component').then(m => m.QrLegalDocsComponent)
+      },
       
       // Nueva ruta para login de usuarios empresariales
       {

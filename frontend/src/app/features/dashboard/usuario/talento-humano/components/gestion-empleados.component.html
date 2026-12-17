@@ -610,7 +610,7 @@
             <span class="placed-turn" *ngIf="field.key === 'idNumber'" [style.transform]="'rotate(' + field.rotate + 'deg)'">ID: {{ selectedEmployee?.cedula || '' }}</span>
             <span class="placed-turn" *ngIf="field.key === 'company'" [style.transform]="'rotate(' + field.rotate + 'deg)'">{{ getBusinessShortUpper() || 'EMPRESA' }}</span>
             <span class="placed-turn" *ngIf="field.key === 'website'" [style.transform]="'rotate(' + field.rotate + 'deg)'">www.improvement-solution.com/en-US/</span>
-            <img class="fit-qr" *ngIf="field.key === 'qr' && selectedEmployee" [src]="getEmployeeQrUrl(selectedEmployee)" alt="QR" />
+            <img class="fit-qr" *ngIf="field.key === 'qr' && selectedEmployee && qrPublicCode" [src]="getEmployeeQrUrl(selectedEmployee)" alt="QR" />
           </div>
         </div>
         <ng-template #credentialOther>
@@ -644,7 +644,7 @@
               <div class="ensign" [ngClass]="companyNameSizeClass()">
                 <span>{{ getBusinessShortUpper() || 'EMPRESA' }}</span>
               </div>
-              <div class="qr-box" *ngIf="selectedEmployee">
+              <div class="qr-box" *ngIf="selectedEmployee && qrPublicCode">
                 <img [src]="getEmployeeQrUrl(selectedEmployee)" alt="QR" />
               </div>
             </div>
@@ -695,7 +695,7 @@
                 <span>{{ getBusinessShortUpper() || 'EMPRESA' }}</span>
               </div>
               <div class="site-link">www.improvement-solution.com/en-US/</div>
-              <div class="qr-box" *ngIf="selectedEmployee">
+              <div class="qr-box" *ngIf="selectedEmployee && qrPublicCode">
                 <img [src]="getEmployeeQrUrl(selectedEmployee)" alt="QR" />
               </div>
             </div>

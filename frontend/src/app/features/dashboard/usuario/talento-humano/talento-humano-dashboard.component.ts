@@ -4,6 +4,14 @@ import { AuthService } from '../../../../core/services/auth.service';
 import { BusinessContextService } from '../../../../core/services/business-context.service';
 import { environment } from '../../../../../environments/environment';
 import { AttendanceService, MonthlyClosureEntry } from './components/../services/attendance.service';
+import { BusinessService } from '../../../../services/business.service';
+
+interface TalentAlert {
+  module: string;
+  subject: string;
+  document: string;
+  daysLeft: number;
+}
 
 @Component({
   selector: 'app-talento-humano-dashboard',
@@ -28,11 +36,17 @@ export class TalentoHumanoDashboardComponent implements OnInit {
   showClosureMenu = false;
   closingTarget: { year: number; month: number } | null = null;
 
+  talentAlerts: TalentAlert[] = [];
+  talentAlertsLoading = false;
+  talentAlertsError = '';
+  showTalentAlerts = false;
+
   constructor(
     private route: ActivatedRoute,
     private authService: AuthService,
     private businessContext: BusinessContextService,
-    private attendanceService: AttendanceService
+    private attendanceService: AttendanceService,
+    private businessService: BusinessService
   ) {}
 
   ngOnInit(): void {
@@ -75,6 +89,53 @@ export class TalentoHumanoDashboardComponent implements OnInit {
     }
 
     this.loadClosures();
+    this.loadTalentAlerts();
+  }
+
+  toggleTalentAlerts(): void {
+    this.showTalentAlerts = !this.showTalentAlerts;
+  }
+
+  talentDaysLabel(days: number): string {
+    if (days === 0) return 'Vence hoy';
+    if (days === -1) return 'Caducó ayer';
+    if (days < 0) return `Caducó hace ${Math.abs(days)} días`;
+    if (days === 1) return 'Vence en 1 día';
+    return `Vence en ${days} días`;
+  }
+
+  private loadTalentAlerts(): void {
+    const start = (id: number) => {
+      this.businessId = id;
+      this.talentAlertsLoading = true;
+      this.talentAlertsError = '';
+      this.businessService.inboxTalentExpiryAlerts(id).subscribe({
+        next: (res) => {
+          const list = Array.isArray(res?.items) ? res.items : [];
+          this.talentAlerts = list.filter((it: TalentAlert) => it && (it.document || it.subject) && it.daysLeft >= -3);
+          this.talentAlertsLoading = false;
+        },
+        error: () => {
+          this.talentAlerts = [];
+          this.talentAlertsLoading = false;
+          this.talentAlertsError = 'No se pudieron cargar las alertas de talento humano.';
+        }
+      });
+    };
+    if (this.businessId) {
+      start(this.businessId);
+      return;
+    }
+    if (!this.ruc) return;
+    this.businessService.getByRuc(this.ruc).subscribe({
+      next: (biz) => {
+        const id = Number((biz as any)?.id);
+        if (id) start(id);
+      },
+      error: () => {
+        this.talentAlertsError = 'No se pudieron cargar las alertas de talento humano.';
+      }
+    });
   }
 
   private buildUserPhotoUrl(raw: string): string | null {

@@ -347,6 +347,12 @@ export class BusinessService {
     });
   }
 
+  inboxTalentExpiryAlerts(businessId: number): Observable<any> {
+    return this.http.get<any>(`${this.apiUrl}/${businessId}/expiry-alerts/inbox-talent`, {
+      context: new HttpContext().set(SKIP_AUTH_REDIRECT, true)
+    });
+  }
+
   testExpiryAlerts(businessId: number): Observable<any> {
     return this.http.post<any>(`${this.apiUrl}/${businessId}/expiry-alerts/test`, {});
   }
