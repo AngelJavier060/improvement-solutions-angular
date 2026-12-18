@@ -354,7 +354,7 @@ export class DetalleEmpresaAdminComponent implements OnInit {
   showAnniversaryList = false;
   sendingGreetingTest = false;
   greetingTestMsg = '';
-  mailPreview = { worker: '', company: '', subject: '', name: '' };
+  mailPreview = { worker: '', company: '', subject: '', name: '', years: '' };
 
   // Tipos de Combustible
   tipoCombustibles: any[] = [];
@@ -1226,7 +1226,7 @@ export class DetalleEmpresaAdminComponent implements OnInit {
     const kind = this.designEditorProfile;
     this.greetingPreviewKind = kind;
     this.birthdayCardPreviewUrl = '';
-    this.mailPreview = { worker: '', company: '', subject: '', name: '' };
+    this.mailPreview = { worker: '', company: '', subject: '', name: '', years: '' };
     this.birthdayPreviewNote = 'Armando la vista con este diseño…';
     this.birthdayPreviewOpen = true;
     this.businessService.previewGreetingDraft(this.empresaId, kind, placement, this.designEditorSlot).subscribe({
@@ -1245,7 +1245,8 @@ export class DetalleEmpresaAdminComponent implements OnInit {
       worker: this.headerText(res, 'X-Greeting-Worker'),
       company: this.headerText(res, 'X-Greeting-Company'),
       subject: this.headerText(res, 'X-Greeting-Subject'),
-      name: this.headerText(res, 'X-Greeting-Name')
+      name: this.headerText(res, 'X-Greeting-Name'),
+      years: this.headerText(res, 'X-Greeting-Years')
     };
     if (!blob || blob.size < 80 || (blob.type && blob.type.indexOf('image') < 0 && blob.type.indexOf('octet-stream') < 0)) {
       this.birthdayPreviewNote = 'Sube el fondo de la tarjeta para ver cómo queda.';
@@ -1332,7 +1333,7 @@ export class DetalleEmpresaAdminComponent implements OnInit {
     this.birthdayPreviewEmail = it?.hasEmail ? it.email : null;
     this.previewMailItem = it || null;
     this.birthdayCardPreviewUrl = '';
-    this.mailPreview = { worker: '', company: '', subject: '', name: '' };
+    this.mailPreview = { worker: '', company: '', subject: '', name: '', years: '' };
     this.birthdayPreviewNote = 'Armando la tarjeta con la foto y el logotipo de la base…';
     this.birthdayPreviewOpen = true;
     if (!this.empresaId) return;

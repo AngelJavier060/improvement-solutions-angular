@@ -156,6 +156,7 @@ public class GreetingCardController {
                 .header("X-Greeting-Company", header(view.companyEmail))
                 .header("X-Greeting-Subject", header(view.subject))
                 .header("X-Greeting-Name", header(view.personName))
+                .header("X-Greeting-Years", header(view.years))
                 .contentType(MediaType.IMAGE_PNG)
                 .body(view.png);
     }

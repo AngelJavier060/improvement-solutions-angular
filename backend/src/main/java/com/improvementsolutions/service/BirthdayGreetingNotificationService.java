@@ -252,11 +252,8 @@ public class BirthdayGreetingNotificationService {
                 ? anniversaryPhrase(placement, companyName(business), years)
                 : resolvePhrase(business);
         byte[] card = greetingCard(business, employee, kind, name, phrase, years, role);
-        String who = employee == null ? "colaborador" : firstName(employee);
-        String subject = ("anniversary".equals(kind)
-                ? "Aniversario de servicio, " + who
-                : "¡Feliz cumpleaños, " + who + "!") + " (prueba)";
-        String html = card.length > 0 ? cardHtml(companyName(business), phrase) : buildHtml(business, name, phrase);
+        String subject = mailSubject(kind, employee, true);
+        String html = letterHtml(kind, name, companyName(business), years, card.length > 0);
         boolean ok = sendGreeting(new LinkedHashSet<>(List.of(toEmail.trim())), subject, html, card);
         String worker = employee != null && isEmail(employee.getEmail()) ? employee.getEmail().trim() : "sin correo en su ficha";
         List<String> notices = noticeEmails(businessId);
@@ -310,11 +307,9 @@ public class BirthdayGreetingNotificationService {
                 skipped++;
                 continue;
             }
-            String subject = "¡Feliz cumpleaños, " + firstName(e) + "!";
+            String subject = mailSubject("birthday", e, false);
             byte[] card = greetingCard(business, e, "birthday", fullName(e), phrase, "", roleOf(e));
-            String html = card.length > 0
-                    ? cardHtml(companyName(business), phrase)
-                    : buildHtml(business, fullName(e), phrase);
+            String html = letterHtml("birthday", fullName(e), companyName(business), "", card.length > 0);
             boolean ok = sendGreeting(recipients(business, e), subject, html, card);
             if (!ok) {
                 failed++;
@@ -371,8 +366,8 @@ public class BirthdayGreetingNotificationService {
             String yearsLabel = years + (years == 1 ? " año" : " años");
             String phrase = anniversaryPhrase(placement, companyName(business), yearsLabel);
             byte[] card = greetingCard(business, e, "anniversary", fullName(e), phrase, yearsLabel, roleOf(e));
-            String subject = "Aniversario de servicio, " + firstName(e);
-            String html = card.length > 0 ? cardHtml(companyName(business), phrase) : buildHtml(business, fullName(e), phrase);
+            String subject = mailSubject("anniversary", e, false);
+            String html = letterHtml("anniversary", fullName(e), companyName(business), yearsLabel, card.length > 0);
             if (!sendGreeting(recipients(business, e), subject, html, card)) continue;
             try {
                 sentRepository.save(BirthdayGreetingMailSent.builder()
@@ -431,8 +426,9 @@ public class BirthdayGreetingNotificationService {
         public final String companyEmail;
         public final String subject;
         public final String personName;
+        public final String years;
 
-        public CardView(byte[] png, boolean hasPerson, boolean borrowed, String workerEmail, String companyEmail, String subject, String personName) {
+        public CardView(byte[] png, boolean hasPerson, boolean borrowed, String workerEmail, String companyEmail, String subject, String personName, String years) {
             this.png = png;
             this.hasPerson = hasPerson;
             this.borrowed = borrowed;
@@ -440,6 +436,7 @@ public class BirthdayGreetingNotificationService {
             this.companyEmail = companyEmail == null ? "" : companyEmail;
             this.subject = subject == null ? "" : subject;
             this.personName = personName == null ? "" : personName;
+            this.years = years == null ? "" : years;
         }
     }
 
@@ -473,12 +470,10 @@ public class BirthdayGreetingNotificationService {
         boolean hasPerson = "anniversary".equals(kind)
                 ? employee != null && employee.getFechaIngreso() != null
                 : employee != null && employee.getDateBirth() != null;
-        String subject = "anniversary".equals(kind)
-                ? "Aniversario de servicio, " + (employee == null ? "colaborador" : firstName(employee))
-                : "¡Feliz cumpleaños, " + (employee == null ? "colaborador" : firstName(employee)) + "!";
+        String subject = mailSubject(kind, employee, false);
         String worker = employee != null && isEmail(employee.getEmail()) ? employee.getEmail().trim() : "";
         String company = String.join(", ", noticeEmails(businessId));
-        return new CardView(png, hasPerson, employee != null && !own, worker, company, subject, name);
+        return new CardView(png, hasPerson, employee != null && !own, worker, company, subject, name, years);
     }
 
     private BusinessEmployee pickPreviewEmployee(Long businessId, Long employeeId, String kind) {
@@ -741,12 +736,36 @@ public class BirthdayGreetingNotificationService {
         return sample.replace("[Nombre de la empresa]", company).replace("[empresa]", company).replace("[años]", years);
     }
 
-    private String cardHtml(String company, String phrase) {
+    private String mailSubject(String kind, BusinessEmployee employee, boolean test) {
+        String who = employee == null ? "colaborador" : firstName(employee);
+        String subject = "anniversary".equals(kind)
+                ? "Reconocimiento por tu aniversario de servicio"
+                : "¡Feliz cumpleaños, " + who + "!";
+        return test ? subject + " (prueba)" : subject;
+    }
+
+    /** Carta del correo. La frase queda solo en la imagen, no se copia debajo. */
+    private String letterHtml(String kind, String personName, String company, String years, boolean withCard) {
+        String name = esc(personName == null || personName.isBlank() ? "colaborador" : personName);
+        String empresa = esc(company == null || company.isBlank() ? "la empresa" : company);
+        String tiempo = esc(years == null || years.isBlank() ? "su aniversario" : years);
+        String middle = "anniversary".equals(kind)
+                ? "Hoy cumple " + tiempo + " de servicio en nuestra empresa y, por ese motivo, le hacemos llegar el reconocimiento que encontrará en este correo. Lo preparamos especialmente para usted."
+                : "Hoy es su cumpleaños y, por ese motivo, le hacemos llegar la tarjeta que encontrará en este correo. La preparamos especialmente para usted.";
+        String close = "anniversary".equals(kind)
+                ? "¡Muchas felicidades en su aniversario!"
+                : "¡Que tenga un excelente día!";
+        String image = withCard
+                ? "<img src='cid:greeting-card' alt='Felicitación' width='900' style='width:100%;max-width:900px;height:auto;display:block;margin:18px auto;border:0;'>"
+                : "";
         return "<!DOCTYPE html><html><body style='margin:0;background:#f8fafc;'>"
-                + "<div style='max-width:420px;margin:16px auto;font-family:Arial,sans-serif;color:#0f172a;'>"
-                + "<img src='cid:greeting-card' alt='Felicitación' style='width:100%;border-radius:16px;display:block;'>"
-                + "<p style='line-height:1.5;font-size:15px;'>" + esc(phrase).replace("\n", "<br>") + "</p>"
-                + "<p style='font-size:12px;color:#64748b;'>" + esc(company) + "</p>"
+                + "<div style='max-width:920px;margin:16px auto;padding:8px 16px;font-family:Arial,sans-serif;color:#0f172a;font-size:16px;line-height:1.55;'>"
+                + "<p>Estimado/a " + name + ":</p>"
+                + "<p>Reciba un cordial saludo de parte de " + empresa + ".</p>"
+                + image
+                + "<p>" + middle + "</p>"
+                + "<p>" + close + "</p>"
+                + "<p>Atentamente,<br>" + empresa + "</p>"
                 + "</div></body></html>";
     }
 
@@ -799,23 +818,6 @@ public class BirthdayGreetingNotificationService {
 
     private boolean isEmail(String s) {
         return s != null && EMAIL.matcher(s.trim()).matches();
-    }
-
-    private String buildHtml(Business business, String fullName, String phrase) {
-        String company = esc(companyName(business));
-        String body = esc(phrase).replace("\n", "<br>");
-        return "<!DOCTYPE html><html><body style='margin:0;background:#f8fafc;font-family:Georgia,serif;color:#1e293b;'>"
-                + "<div style='max-width:640px;margin:0 auto;padding:24px;'>"
-                + "<div style='background:linear-gradient(180deg,#fffaf3,#f7efe3);border:1px solid #e8d7b0;border-radius:16px;padding:28px;'>"
-                + "<p style='margin:0 0 8px;letter-spacing:.08em;text-transform:uppercase;color:#1e3a8a;font-weight:700;font-family:Arial,sans-serif;font-size:12px;'>"
-                + company + "</p>"
-                + "<h1 style='margin:0 0 6px;color:#1e3a8a;font-size:26px;'>¡Feliz cumpleaños,</h1>"
-                + "<h2 style='margin:0 0 16px;color:#b45309;font-size:28px;'>" + esc(fullName) + "!</h2>"
-                + "<p style='margin:0 0 16px;line-height:1.6;font-size:16px;'>" + body + "</p>"
-                + "<p style='margin:0;font-style:italic;color:#475569;'>Con cariño, todo el equipo de " + company + ".</p>"
-                + "</div>"
-                + "<p style='margin:16px 0 0;font-size:11px;color:#94a3b8;font-family:Arial,sans-serif;'>Improvement Solutions · felicitación automática</p>"
-                + "</div></body></html>";
     }
 
     private String esc(String s) {

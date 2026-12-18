@@ -76,7 +76,8 @@ public class CorsConfig {
             "X-Greeting-Worker",
             "X-Greeting-Company",
             "X-Greeting-Subject",
-            "X-Greeting-Name"
+            "X-Greeting-Name",
+            "X-Greeting-Years"
         ));
         
         // Permitir credenciales como cookies

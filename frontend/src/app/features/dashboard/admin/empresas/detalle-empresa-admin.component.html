@@ -2621,8 +2621,14 @@
           <div><strong>Para la empresa:</strong> {{ mailPreview.company || greetingCompanyEmail || 'sin correo de la empresa' }}</div>
           <div><strong>Asunto:</strong> {{ mailPreview.subject || 'Felicitación' }}</div>
         </div>
-        <div style="background:#f8fafc;padding:16px;">
-          <img *ngIf="birthdayCardPreviewUrl" [src]="birthdayCardPreviewUrl" alt="Vista de la felicitación" style="width:100%;height:auto;border-radius:8px;background:#fff;display:block;">
+        <div style="background:#f8fafc;padding:18px 20px;color:#0f172a;font-size:15px;line-height:1.55;">
+          <p style="margin:0 0 12px;">Estimado/a {{ mailPreview.name || 'colaborador' }}:</p>
+          <p style="margin:0 0 12px;">Reciba un cordial saludo de parte de {{ birthdayPreviewCompanyName() }}.</p>
+          <img *ngIf="birthdayCardPreviewUrl" [src]="birthdayCardPreviewUrl" alt="Vista de la felicitación" style="width:100%;height:auto;display:block;margin:8px 0 16px;background:#fff;">
+          <p style="margin:0 0 12px;" *ngIf="greetingPreviewKind !== 'anniversary'">Hoy es su cumpleaños y, por ese motivo, le hacemos llegar la tarjeta que encontrará en este correo. La preparamos especialmente para usted.</p>
+          <p style="margin:0 0 12px;" *ngIf="greetingPreviewKind === 'anniversary'">Hoy cumple {{ mailPreview.years || 'su aniversario' }} de servicio en nuestra empresa y, por ese motivo, le hacemos llegar el reconocimiento que encontrará en este correo. Lo preparamos especialmente para usted.</p>
+          <p style="margin:0 0 12px;">{{ greetingPreviewKind === 'anniversary' ? '¡Muchas felicidades en su aniversario!' : '¡Que tenga un excelente día!' }}</p>
+          <p style="margin:0;">Atentamente,<br>{{ birthdayPreviewCompanyName() }}</p>
         </div>
       </div>
     </div>
