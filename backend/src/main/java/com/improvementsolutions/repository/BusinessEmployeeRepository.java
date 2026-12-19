@@ -38,6 +38,12 @@ public interface BusinessEmployeeRepository extends JpaRepository<BusinessEmploy
     
     List<BusinessEmployee> findByBusinessIdAndStatus(Long businessId, String status);
     
+    @EntityGraph(attributePaths = {
+        "business", "gender", "civilStatus", "etnia", "degree",
+        "positionEntity", "department", "typeContract",
+        "contractorCompany", "contractorBlock",
+        "workSchedule", "workShift"
+    })
     Optional<BusinessEmployee> findByBusinessIdAndCedula(Long businessId, String cedula);
     
     Boolean existsByBusinessIdAndCedula(Long businessId, String cedula);

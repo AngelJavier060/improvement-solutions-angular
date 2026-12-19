@@ -1,4 +1,6 @@
-import { Component, Input, OnInit, OnChanges, OnDestroy, SimpleChanges, Output, EventEmitter } from '@angular/core';
+import { Component, HostListener, Input, OnInit, OnChanges, OnDestroy, SimpleChanges, Output, EventEmitter, TemplateRef, ViewChild, ViewContainerRef } from '@angular/core';
+import { Overlay, OverlayRef } from '@angular/cdk/overlay';
+import { TemplatePortal } from '@angular/cdk/portal';
 import { EmployeeCardService, EmployeeCardResponse, CreateEmployeeCardRequest } from '../services/employee-card.service';
 import { CardService, CardCatalog } from '../../../../../services/card.service';
 import { AuthService } from '../../../../../core/services/auth.service';
@@ -12,7 +14,16 @@ import { ThFilePreviewService } from '../services/th-file-preview.service';
 export class EmployeeCardsComponent implements OnInit, OnChanges, OnDestroy {
   @Input() employeeId!: number;
   @Input() employeeCedula!: string;
+  @Input() employeeName = '';
+  @Input() employeePhoto = '';
+  @Input() employeePosition = '';
+  @Input() employeeArea = '';
+  @Input() employeeCompany = '';
+  @Input() employeeEmail = '';
   @Output() changed = new EventEmitter<void>();
+  @Output() openWorkers = new EventEmitter<void>();
+
+  @ViewChild('uploadFormTpl') uploadFormTpl?: TemplateRef<unknown>;
 
   records: EmployeeCardResponse[] = [];
   catalog: CardCatalog[] = [];
@@ -29,6 +40,11 @@ export class EmployeeCardsComponent implements OnInit, OnChanges, OnDestroy {
   expiryDate: string = '';
   observations: string = '';
   selectedFiles: File[] = [];
+  showUpload = false;
+  cardFilter: 'all' | 'expired' | 'valid' = 'all';
+  cardQuery = '';
+  photoFailed = false;
+  private uploadOverlay: OverlayRef | null = null;
 
   // Confirmación de renovación
   showRenewConfirm = false;
@@ -59,11 +75,19 @@ export class EmployeeCardsComponent implements OnInit, OnChanges, OnDestroy {
     private employeeCardService: EmployeeCardService,
     private cardCatalogService: CardService,
     private authService: AuthService,
-    private filePreview: ThFilePreviewService
+    private filePreview: ThFilePreviewService,
+    private overlay: Overlay,
+    private vcr: ViewContainerRef
   ) {}
 
   ngOnDestroy(): void {
     this.filePreview.close();
+    this.disposeUpload();
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (this.showUpload) this.closeUpload();
   }
 
   ngOnInit(): void {
@@ -73,6 +97,7 @@ export class EmployeeCardsComponent implements OnInit, OnChanges, OnDestroy {
   }
 
   ngOnChanges(changes: SimpleChanges): void {
+    if (changes['employeePhoto']) this.photoFailed = false;
     if (changes['employeeId'] || changes['employeeCedula']) {
       this.loadCards();
     }
@@ -234,6 +259,8 @@ export class EmployeeCardsComponent implements OnInit, OnChanges, OnDestroy {
       next: () => {
         this.saving = false;
         this.clearForm();
+        this.showUpload = false;
+        this.disposeUpload();
         this.loadCards();
         this.changed.emit();
       },
@@ -252,6 +279,107 @@ export class EmployeeCardsComponent implements OnInit, OnChanges, OnDestroy {
       next: () => { this.loadCards(); this.changed.emit(); },
       error: (err) => console.error('Error deleting card', err)
     });
+  }
+
+  openUpload(): void {
+    if (!this.canWrite) return;
+    this.error = null;
+    this.showUpload = true;
+    setTimeout(() => this.mountUpload(), 0);
+  }
+
+  closeUpload(): void {
+    if (this.saving) return;
+    this.showUpload = false;
+    this.disposeUpload();
+  }
+
+  visibleCards(): EmployeeCardResponse[] {
+    const q = this.cardQuery.trim().toLowerCase();
+    return this.filteredCards().filter(r => {
+      const status = this.getExpiryStatus(r.expiry_date);
+      const tabOk = this.cardFilter === 'all'
+        || (this.cardFilter === 'expired' && status === 'Caducado')
+        || (this.cardFilter === 'valid' && status !== 'Caducado');
+      const text = `${r.card?.name || ''} ${r.card_number || ''} ${r.observations || ''}`.toLowerCase();
+      return tabOk && (!q || text.includes(q));
+    });
+  }
+
+  statusCount(kind: 'all' | 'expired' | 'valid'): number {
+    const rows = this.filteredCards();
+    if (kind === 'all') return rows.length;
+    if (kind === 'expired') return rows.filter(r => this.getExpiryStatus(r.expiry_date) === 'Caducado').length;
+    return rows.filter(r => this.getExpiryStatus(r.expiry_date) !== 'Caducado').length;
+  }
+
+  pillClass(dateStr?: string | null): string {
+    const status = this.getExpiryStatus(dateStr);
+    if (status === 'Caducado') return 'is-bad';
+    if (status === 'Próximo a vencer') return 'is-soon';
+    if (status === 'Vigente') return 'is-ok';
+    return '';
+  }
+
+  daysLabel(dateStr?: string | null): string {
+    const raw = this.getDaysLeft(dateStr);
+    const n = Number(raw);
+    if (!Number.isFinite(n)) return '—';
+    return `${n} ${Math.abs(n) === 1 ? 'día' : 'días'}`;
+  }
+
+  showPhoto(): boolean {
+    return !!this.employeePhoto && !this.photoFailed;
+  }
+
+  workerInitials(): string {
+    const parts = this.employeeName.trim().split(/\s+/).filter(Boolean);
+    return ((parts[0]?.[0] || '') + (parts[1]?.[0] || '')).toUpperCase() || '—';
+  }
+
+  cleanMeta(value: string): string {
+    const text = (value || '').trim();
+    return text === '—' || text === '-' ? '' : text;
+  }
+
+  workplaceLine(): string {
+    return [this.cleanMeta(this.employeeArea), this.cleanMeta(this.employeeCompany)].filter(Boolean).join(' · ');
+  }
+
+  filePrimary(): string {
+    if (!this.selectedFiles.length) return 'Seleccionar o arrastrar archivos PDF';
+    if (this.selectedFiles.length === 1) return this.selectedFiles[0].name;
+    return `${this.selectedFiles.length} archivos PDF seleccionados`;
+  }
+
+  fileSecondary(): string {
+    if (!this.selectedFiles.length) return 'Puede adjuntar uno o varios archivos PDF';
+    return 'Listos para adjuntar al expediente del trabajador';
+  }
+
+  private mountUpload(): void {
+    if (!this.uploadFormTpl) return;
+    this.disposeUpload();
+    this.uploadOverlay = this.overlay.create({
+      hasBackdrop: true,
+      backdropClass: 'dp-fly-backdrop',
+      panelClass: 'ed-renew-panel',
+      scrollStrategy: this.overlay.scrollStrategies.block(),
+      positionStrategy: this.overlay.position().global().centerHorizontally().centerVertically(),
+      width: '100vw',
+      height: '100vh',
+      maxWidth: '100vw',
+      maxHeight: '100vh'
+    });
+    this.uploadOverlay.attach(new TemplatePortal(this.uploadFormTpl, this.vcr));
+    this.uploadOverlay.backdropClick().subscribe(() => this.closeUpload());
+  }
+
+  private disposeUpload(): void {
+    if (this.uploadOverlay) {
+      try { this.uploadOverlay.dispose(); } catch { /* ignore */ }
+      this.uploadOverlay = null;
+    }
   }
 
   openFile(file: { file: string; file_name?: string; file_type?: string }): void {

@@ -1,0 +1,382 @@
+<div class="med-shell">
+  <aside class="med-side med-no-print">
+    <div class="med-brand">
+      <span class="med-brand-mark material-symbols-outlined" aria-hidden="true">medical_services</span>
+      <div>
+        <div class="med-brand-title">Salud ocupacional</div>
+        <div class="med-brand-sub">Vigilancia médica</div>
+      </div>
+    </div>
+
+    <nav class="med-menu" aria-label="Menú de salud ocupacional">
+      <button type="button" class="med-nav" [class.is-active]="view === 'dashboard'" (click)="setView('dashboard')">
+        <span class="med-nav-main">
+          <span class="material-symbols-outlined" aria-hidden="true">grid_view</span>
+          Dashboard
+        </span>
+      </button>
+
+      <div class="med-nav-label">Gestión médica</div>
+      <button type="button" class="med-nav" [class.is-active]="view === 'examenes'" (click)="setView('examenes')">
+        <span class="med-nav-main">
+          <span class="material-symbols-outlined" aria-hidden="true">fact_check</span>
+          Exámenes de aptitud
+        </span>
+        <span class="med-badge" *ngIf="count('por-vencer') > 0">{{ count('por-vencer') }}</span>
+      </button>
+      <button type="button" class="med-nav" [class.is-active]="view === 'fichas'" (click)="setView('fichas')">
+        <span class="med-nav-main">
+          <span class="material-symbols-outlined" aria-hidden="true">assignment_ind</span>
+          Fichas médicas
+        </span>
+      </button>
+      <button type="button" class="med-nav" [class.is-active]="view === 'historia'" (click)="setView('historia')">
+        <span class="med-nav-main">
+          <span class="material-symbols-outlined" aria-hidden="true">folder_shared</span>
+          Historia clínica
+        </span>
+      </button>
+      <button type="button" class="med-nav" [class.is-active]="view === 'laboratorio'" (click)="setView('laboratorio')">
+        <span class="med-nav-main">
+          <span class="material-symbols-outlined" aria-hidden="true">vaccines</span>
+          Vacunación y laboratorio
+        </span>
+      </button>
+
+      <div class="med-nav-label">Control y prevención</div>
+      <button type="button" class="med-nav" [class.is-active]="view === 'restricciones'" (click)="setView('restricciones')">
+        <span class="med-nav-main">
+          <span class="material-symbols-outlined" aria-hidden="true">verified_user</span>
+          Restricciones médicas
+        </span>
+      </button>
+      <button type="button" class="med-nav" [class.is-active]="view === 'alertas'" (click)="setView('alertas')">
+        <span class="med-nav-main">
+          <span class="material-symbols-outlined" aria-hidden="true">notifications_active</span>
+          Alertas de vigencia
+        </span>
+        <span class="med-badge" *ngIf="count('por-vencer') + count('vencido') > 0">{{ count('por-vencer') + count('vencido') }}</span>
+      </button>
+      <button type="button" class="med-nav" [class.is-active]="view === 'indicadores'" (click)="setView('indicadores')">
+        <span class="med-nav-main">
+          <span class="material-symbols-outlined" aria-hidden="true">analytics</span>
+          Indicadores médicos
+        </span>
+      </button>
+    </nav>
+
+    <div class="med-side-user">
+      <span class="med-avatar">{{ initials(userName) }}</span>
+      <div>
+        <div class="med-user-name">{{ userName }}</div>
+        <div class="med-user-role">{{ companyName || 'Empresa' }}</div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="med-main">
+    <header class="med-top med-no-print">
+      <nav class="med-crumb" aria-label="Ruta">
+        <button type="button" (click)="closeModule()">Inicio</button>
+        <span>/</span>
+        <button type="button" (click)="setView('examenes')">Salud ocupacional</button>
+        <span>/</span>
+        <strong>{{ viewTitle() }}</strong>
+      </nav>
+      <div class="med-top-user">
+        <div class="med-top-id">
+          <div>{{ userEmail || '—' }}</div>
+          <div class="med-company">{{ companyName || ruc }}</div>
+        </div>
+        <span class="med-avatar">{{ initials(userName) }}</span>
+        <button type="button" class="med-close" (click)="closeModule()">
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
+          Cerrar módulo
+        </button>
+      </div>
+    </header>
+
+    <div class="med-scroll">
+      <main class="med-work" *ngIf="view === 'examenes' || view === 'dashboard' || view === 'alertas'">
+        <header class="med-head">
+          <div>
+            <h1>{{ view === 'alertas' ? 'Alertas de vigencia' : 'Exámenes de aptitud médica' }}</h1>
+            <p *ngIf="view !== 'alertas'">Certificados preocupacionales, periódicos, de altura y de reintegro. La alerta de «por vencer» inicia 30 días antes de la fecha de vencimiento.</p>
+            <p *ngIf="view === 'alertas'">Trabajadores con el certificado por vencer en 30 días o menos, o ya vencido.</p>
+          </div>
+          <div class="med-head-actions med-no-print">
+            <button type="button" class="med-btn" (click)="printReport()">
+              <span class="material-symbols-outlined" aria-hidden="true">download</span>
+              Exportar reporte
+            </button>
+            <button type="button" class="med-btn med-btn--primary" *ngIf="canManageExams" (click)="openCreate()">
+              <span class="material-symbols-outlined" aria-hidden="true">add</span>
+              Registrar examen
+            </button>
+          </div>
+        </header>
+
+        <section class="med-kpis" aria-label="Resumen de vigencia">
+          <article>
+            <header>
+              <span>Certificados vigentes</span>
+              <span class="med-kpi-ico is-ok"><span class="material-symbols-outlined" aria-hidden="true">verified_user</span></span>
+            </header>
+            <div class="med-kpi-row">
+              <strong>{{ count('vigente') }}</strong>
+              <span>Vigencia mayor a 30 días</span>
+            </div>
+          </article>
+          <article [class.is-warn]="count('por-vencer') > 0">
+            <header>
+              <span>Por vencer (≤ 30 días)</span>
+              <span class="med-kpi-ico is-soon"><span class="material-symbols-outlined" aria-hidden="true">warning</span></span>
+            </header>
+            <div class="med-kpi-row">
+              <strong class="is-soon">{{ count('por-vencer') }}</strong>
+              <span class="is-soon">Programar renovación</span>
+            </div>
+          </article>
+          <article>
+            <header>
+              <span>Vencidos</span>
+              <span class="med-kpi-ico is-bad"><span class="material-symbols-outlined" aria-hidden="true">error</span></span>
+            </header>
+            <div class="med-kpi-row">
+              <strong class="is-bad">{{ count('vencido') }}</strong>
+              <span>Revisar ingreso a campo</span>
+            </div>
+          </article>
+        </section>
+
+        <section class="med-panel" *ngIf="view === 'examenes' || view === 'alertas'">
+          <div class="med-tools med-no-print">
+            <div class="med-tabs" role="tablist" *ngIf="view !== 'alertas'">
+              <button type="button" [class.is-on]="statusFilter === 'all'" (click)="statusFilter = 'all'">Todos ({{ count('all') }})</button>
+              <button type="button" [class.is-on]="statusFilter === 'por-vencer'" (click)="statusFilter = 'por-vencer'">Por vencer ({{ count('por-vencer') }})</button>
+              <button type="button" [class.is-on]="statusFilter === 'vencido'" (click)="statusFilter = 'vencido'">Vencidos ({{ count('vencido') }})</button>
+              <button type="button" [class.is-on]="statusFilter === 'vigente'" (click)="statusFilter = 'vigente'">Vigentes ({{ count('vigente') }})</button>
+            </div>
+            <div class="med-search">
+              <label class="med-search-box">
+                <span class="material-symbols-outlined" aria-hidden="true">search</span>
+                <input type="search" [(ngModel)]="query" placeholder="Buscar empleado o cédula..." aria-label="Buscar empleado o cédula" />
+              </label>
+              <select [(ngModel)]="typeFilter" aria-label="Filtrar por tipo de examen">
+                <option value="all">Tipo: todos los exámenes</option>
+                <option *ngFor="let type of types" [value]="type.id">{{ type.label }}</option>
+              </select>
+            </div>
+          </div>
+
+          <p class="med-error" *ngIf="loadError">{{ loadError }}</p>
+          <p class="med-empty" *ngIf="loading">Cargando exámenes...</p>
+          <div class="med-empty-box" *ngIf="!loading && !exams.length">
+            <span class="material-symbols-outlined" aria-hidden="true">clinical_notes</span>
+            <p>Todavía no hay exámenes de aptitud.</p>
+            <p class="med-muted">Registre el primero con un trabajador de esta empresa.</p>
+          </div>
+
+          <div class="med-table-wrap" *ngIf="!loading && exams.length">
+            <table>
+              <thead>
+                <tr>
+                  <th>Empleado</th>
+                  <th>Cargo / área</th>
+                  <th>Examen de aptitud</th>
+                  <th>Emisión</th>
+                  <th>Vencimiento</th>
+                  <th>Vigencia</th>
+                  <th class="med-no-print">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr *ngFor="let exam of filtered()">
+                  <td>
+                    <div class="med-person">
+                      <img *ngIf="photoUrl(exam.imagePath)" [src]="photoUrl(exam.imagePath)" alt="" />
+                      <span *ngIf="!photoUrl(exam.imagePath)" class="med-avatar">{{ initials(exam.employeeName) }}</span>
+                      <div>
+                        <div class="med-person-name">{{ exam.employeeName || '—' }}</div>
+                        <div class="med-mono">CI: {{ exam.cedula || '—' }}</div>
+                      </div>
+                    </div>
+                  </td>
+                  <td>
+                    <div>{{ positionLabel(exam) }}</div>
+                    <div class="med-muted">{{ areaLabel(exam) }}</div>
+                  </td>
+                  <td>
+                    <div>{{ exam.title || '—' }}</div>
+                    <div class="med-muted">{{ exam.detail || '—' }}</div>
+                  </td>
+                  <td class="med-mono">{{ formatDmy(exam.issueDate) }}</td>
+                  <td class="med-mono" [class.is-soon]="statusOf(exam) === 'por-vencer'" [class.is-bad]="statusOf(exam) === 'vencido'">{{ formatDmy(exam.expiryDate) }}</td>
+                  <td>
+                    <span class="med-pill" [ngClass]="statusOf(exam)">{{ statusLabel(exam) }}</span>
+                  </td>
+                  <td class="med-no-print">
+                    <div class="med-actions">
+                      <button type="button" class="med-icon" [class.is-muted]="!hasFile(exam)" [attr.aria-label]="hasFile(exam) ? 'Ver certificado de ' + exam.employeeName : 'Adjuntar certificado de ' + exam.employeeName" [title]="hasFile(exam) ? 'Ver certificado' : 'Adjuntar certificado PDF'" (click)="openFile(exam, $event)">
+                        <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
+                      </button>
+                      <button type="button" class="med-icon" *ngIf="canManageExams" [attr.aria-label]="'Editar examen de ' + exam.employeeName" title="Editar" (click)="openEdit(exam)">
+                        <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                      </button>
+                      <button type="button" class="med-icon med-icon--danger" *ngIf="canManageExams" [attr.aria-label]="'Eliminar examen de ' + exam.employeeName" title="Eliminar" (click)="remove(exam)">
+                        <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+            <div class="med-empty-box" *ngIf="!filtered().length">
+              <span class="material-symbols-outlined" aria-hidden="true">clinical_notes</span>
+              <p>Sin exámenes en esta categoría</p>
+              <p class="med-muted">No hay certificados que coincidan con el filtro.</p>
+            </div>
+          </div>
+
+          <footer class="med-foot">
+            <span>Mostrando {{ filtered().length }} {{ filtered().length === 1 ? 'examen de aptitud' : 'exámenes de aptitud' }}</span>
+            <span>Criterio de alerta: desde 30 días antes del vencimiento</span>
+          </footer>
+        </section>
+      </main>
+
+      <main class="med-work" *ngIf="view !== 'examenes' && view !== 'dashboard' && view !== 'alertas'">
+        <h1>Esta sección se prepara después</h1>
+        <p class="med-lead">Los exámenes de aptitud ya están disponibles. El resto de salud ocupacional se arma sobre esos registros, sin datos de ejemplo.</p>
+        <button type="button" class="med-btn med-btn--primary" (click)="setView('examenes')">Ir a exámenes de aptitud</button>
+      </main>
+    </div>
+  </div>
+</div>
+
+<div class="med-viewer med-no-print" *ngIf="previewOpen" role="dialog" aria-modal="true" aria-labelledby="medPreviewTitle">
+  <header class="med-viewer-bar">
+    <span id="medPreviewTitle">{{ previewName }}</span>
+    <button type="button" class="med-btn" (click)="closePreview()">Cerrar</button>
+  </header>
+  <p class="med-viewer-msg" *ngIf="previewLoading">Abriendo certificado...</p>
+  <p class="med-viewer-msg" *ngIf="previewError">{{ previewError }}</p>
+  <iframe *ngIf="previewUrl" [src]="previewUrl" title="Certificado PDF"></iframe>
+</div>
+
+<div class="med-modal med-no-print" *ngIf="modalOpen && canManageExams">
+  <button type="button" class="med-backdrop" aria-label="Cerrar" (click)="closeModal()"></button>
+  <div class="med-sheet" role="dialog" aria-modal="true" aria-labelledby="medExamTitle" aria-describedby="medExamDesc">
+    <header class="med-sheet-head">
+      <div class="med-sheet-title">
+        <span class="med-sheet-mark" aria-hidden="true">
+          <span class="material-symbols-outlined">{{ form.id ? 'edit_document' : 'post_add' }}</span>
+        </span>
+        <div>
+          <h2 id="medExamTitle">{{ form.id ? 'Editar examen de aptitud' : 'Registrar examen de aptitud' }}</h2>
+          <p id="medExamDesc">Completa los datos del certificado médico para activar el control de vigencia.</p>
+        </div>
+      </div>
+      <button type="button" class="med-sheet-close" aria-label="Cerrar ventana" (click)="closeModal()" [disabled]="saving">
+        <span class="material-symbols-outlined" aria-hidden="true">close</span>
+      </button>
+    </header>
+
+    <form id="medExamForm" (ngSubmit)="save()">
+      <fieldset>
+        <legend>Información del certificado</legend>
+        <label for="medTrabajador">Trabajador <span class="med-req" aria-hidden="true">*</span></label>
+        <div class="med-worker">
+          <div class="med-worker-box">
+            <span class="material-symbols-outlined" aria-hidden="true">person_search</span>
+            <input id="medTrabajador" name="workerQuery" type="text" [(ngModel)]="workerQuery" autocomplete="off"
+              placeholder="Buscar por nombre o cédula"
+              (focus)="workerOpen = true"
+              (input)="onWorkerQuery()"
+              (blur)="closeWorkerList()"
+              (keydown.enter)="onWorkerEnter($event)"
+              (keydown.escape)="workerOpen = false" />
+            <button type="button" class="med-worker-clear" *ngIf="workerQuery" aria-label="Quitar trabajador" (mousedown)="clearWorker($event)">
+              <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </button>
+          </div>
+          <ul class="med-worker-list" *ngIf="workerOpen" role="listbox">
+            <li *ngIf="!employees.length">Cargando trabajadores...</li>
+            <li *ngFor="let emp of filteredWorkers()">
+              <button type="button" role="option" (mousedown)="pickWorker(emp, $event)">
+                <strong>{{ workerName(emp) }}</strong>
+                <span>CI {{ emp.cedula || '—' }}</span>
+              </button>
+            </li>
+            <li *ngIf="employees.length && !filteredWorkers().length">Ningún trabajador coincide con esa búsqueda.</li>
+          </ul>
+        </div>
+
+        <div class="med-grid">
+          <div>
+            <label for="medTipo">Tipo de examen <span class="med-req" aria-hidden="true">*</span></label>
+            <select id="medTipo" [(ngModel)]="form.examType" name="type" required>
+              <option *ngFor="let type of types" [value]="type.id">{{ type.label }}</option>
+            </select>
+          </div>
+          <div>
+            <label for="medNombre">Nombre del certificado</label>
+            <input id="medNombre" [(ngModel)]="form.title" name="title" maxlength="180" placeholder="Si se omite, usa el nombre del tipo" />
+          </div>
+        </div>
+
+        <label for="medDetalle">Detalle u observaciones</label>
+        <input id="medDetalle" [(ngModel)]="form.detail" name="detail" maxlength="240" placeholder="Ej. Evaluación periódica anual, trabajo en altura, ingreso a campo..." />
+      </fieldset>
+
+      <fieldset>
+        <legend>Vigencia del certificado</legend>
+        <div class="med-grid">
+          <div>
+            <label for="medEmision">Fecha de emisión <span class="med-req" aria-hidden="true">*</span></label>
+            <input id="medEmision" type="date" [(ngModel)]="form.issueDate" name="issue" required />
+          </div>
+          <div>
+            <label for="medVence">Fecha de vencimiento <span class="med-req" aria-hidden="true">*</span></label>
+            <input id="medVence" type="date" [(ngModel)]="form.expiryDate" name="expiry" required />
+          </div>
+        </div>
+        <p class="med-hint">
+          <span class="material-symbols-outlined" aria-hidden="true">info</span>
+          La alerta preventiva de «por vencer» se activará automáticamente 30 días antes del vencimiento.
+        </p>
+      </fieldset>
+
+      <fieldset>
+        <legend class="med-legend-plain">Certificado digitalizado (PDF)</legend>
+        <label class="med-drop" for="medPdf">
+          <span class="med-drop-ico" aria-hidden="true"><span class="material-symbols-outlined">upload_file</span></span>
+          <span class="med-drop-copy">
+            <span class="med-drop-title">{{ filePrimary() }}</span>
+            <span class="med-drop-sub">{{ fileSecondary() }}</span>
+          </span>
+          <span class="med-drop-btn">Examinar</span>
+          <input id="medPdf" class="med-sr" type="file" accept="application/pdf,.pdf" (change)="onFilePicked($event)" />
+        </label>
+        <p class="med-file-links" *ngIf="!formFile && form.fileName">
+          <button type="button" *ngIf="form.filePath" (click)="openFile(form)">Ver certificado</button>
+          <button type="button" (click)="dropFile()">Quitar</button>
+        </p>
+      </fieldset>
+
+      <p class="med-error" *ngIf="formError">{{ formError }}</p>
+
+      <footer class="med-sheet-foot">
+        <span><span class="med-req" aria-hidden="true">*</span> Campos obligatorios</span>
+        <div>
+          <button type="button" class="med-text-danger" *ngIf="form.id" (click)="remove()" [disabled]="saving">Eliminar</button>
+          <button type="button" class="med-btn" (click)="closeModal()" [disabled]="saving">Cancelar</button>
+          <button type="submit" class="med-btn med-btn--primary" [disabled]="saving">
+            <span class="material-symbols-outlined" aria-hidden="true">check</span>
+            {{ saving ? 'Guardando...' : 'Guardar examen' }}
+          </button>
+        </div>
+      </footer>
+    </form>
+  </div>
+</div>

@@ -10,6 +10,9 @@
   background: rgba(27, 27, 30, 0.4) !important;
   backdrop-filter: blur(4px);
 }
+.dp-fly-backdrop {
+  background: rgba(27, 27, 30, 0.45);
+}
 .ed-renew-panel {
   pointer-events: auto !important;
   max-width: 100vw !important;

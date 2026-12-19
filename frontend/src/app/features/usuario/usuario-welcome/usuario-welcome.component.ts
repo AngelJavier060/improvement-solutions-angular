@@ -275,6 +275,9 @@ export class UsuarioWelcomeComponent implements OnInit {
     } else if (moduleName === 'calidad') {
       this.router.navigateByUrl(`/usuario/${this.empresaRuc}/calidad`);
       return;
+    } else if (moduleName === 'medico') {
+      this.router.navigateByUrl(`/usuario/${this.empresaRuc}/medico`);
+      return;
     }
     
     // Otros módulos: mensaje temporal

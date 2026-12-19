@@ -744,12 +744,12 @@
 }
 
 .btn-modern-primary {
-  color: #fff;
-  background: var(--ed-secondary);
+  color: #ffffff;
+  background: #2563eb;
   border: 0;
   border-radius: 6px;
 
-  &:hover { background: #004395; }
+  &:hover { background: #1d4ed8; }
 }
 
 .docs-mini-hero {
@@ -2227,4 +2227,60 @@
   .ed-dash-meta strong.is-ok,
   .ed-dash-act-hint.is-ok { background: #ecfdf5; color: #059669; border-color: #a7f3d0; }
   .ed-dash-act:hover { background: #f4f7fb; border-color: #1e3a5f; color: #1e3a5f; }
+}
+
+:host-context(.th-theme-dark) {
+  .profile-name { color: #ffffff; }
+  .profile-avatar { background: #131b2e; border-color: #1f2d47; }
+  .profile-section-title { color: #ffffff; }
+  .btn-modern-primary { background: #2563eb; color: #ffffff; }
+  .btn-modern-primary:hover { background: #1d4ed8; }
+  .kpi-chip { background: #131b2e; border-color: #1f2d47; }
+  .kpi-icon { background: #1b2740; color: #38bdf8; }
+  .kpi-value { color: #ffffff; }
+  .kpi-label,
+  .profile-grid label { color: #94a3b8; }
+  .tab-pane .modern-card {
+    background: #131b2e;
+    border-color: #1f2d47;
+    color: #f1f5f9;
+  }
+  .tab-pane .modern-card .card-header {
+    background: #0d1322;
+    border-color: #1f2d47;
+    color: #ffffff;
+  }
+  .tab-pane .badge.bg-success { background: #14532d !important; color: #34d399 !important; }
+  .tab-pane .badge.bg-secondary { background: #1b2740 !important; color: #fbbf24 !important; }
+}
+
+:host-context(.th-theme-panel) {
+  .profile-name,
+  .profile-section-title,
+  .kpi-value { color: #0f172a; }
+  .profile-grid label,
+  .kpi-label { color: #64748b; }
+  .profile-avatar { background: #ffffff; border-color: #e6ebf2; }
+  .btn-modern-primary {
+    background: #1e3a5f;
+    color: #ffffff;
+    border-radius: 12px;
+  }
+  .btn-modern-primary:hover { background: #1e3a5f; }
+  .kpi-chip { background: #ffffff; border-color: #e6ebf2; border-radius: 16px; }
+  .kpi-icon { background: #e8eef6; color: #1e3a5f; }
+  .tab-pane .modern-card {
+    background: #ffffff;
+    border: 1px solid #e6ebf2;
+    border-radius: 16px;
+    box-shadow: none;
+    color: #0f172a;
+  }
+  .tab-pane .modern-card .card-header {
+    background: #ffffff;
+    border-color: #e6ebf2;
+    color: #0f172a;
+    border-radius: 16px 16px 0 0;
+  }
+  .tab-pane .badge.bg-success { background: #ecfdf5 !important; color: #059669 !important; }
 }

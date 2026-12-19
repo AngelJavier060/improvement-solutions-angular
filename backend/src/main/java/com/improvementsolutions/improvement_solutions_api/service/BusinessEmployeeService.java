@@ -1012,6 +1012,7 @@ public class BusinessEmployeeService {
         dto.setSalario(employee.getSalario());
         dto.setCodigoIess(employee.getCodigoIess());
         dto.setNivelEducacion(employee.getNivelEducacion());
+        dto.setProfessionalProfile(employee.getProfessionalProfile());
         dto.setDiscapacidad(employee.getDiscapacidad());
         dto.setActive(employee.getActive());
         dto.setStatus(employee.getStatus());

@@ -72,13 +72,25 @@
         <span class="material-symbols-outlined" [class.filled]="activeTab === 'profile'">person</span>
         Perfil
       </a>
-      <a class="ed-tab" [class.active]="activeTab === 'docs-certs'" [routerLink]="[]" [queryParams]="{ tab: 'docs-certs' }" queryParamsHandling="merge">
-        <span class="material-symbols-outlined" [class.filled]="activeTab === 'docs-certs'">folder_open</span>
-        Documentos y Certificaciones
-      </a>
       <a class="ed-tab" [class.active]="activeTab === 'documents'" [routerLink]="[]" [queryParams]="{ tab: 'documents' }" queryParamsHandling="merge">
         <span class="material-symbols-outlined" [class.filled]="activeTab === 'documents'">description</span>
         Documentos Personales
+      </a>
+      <a class="ed-tab" [class.active]="activeTab === 'experience'" [routerLink]="[]" [queryParams]="{ tab: 'experience' }" queryParamsHandling="merge">
+        <span class="material-symbols-outlined" [class.filled]="activeTab === 'experience'">work_history</span>
+        Experiencia
+      </a>
+      <a class="ed-tab" [class.active]="activeTab === 'education'" [routerLink]="[]" [queryParams]="{ tab: 'education' }" queryParamsHandling="merge">
+        <span class="material-symbols-outlined" [class.filled]="activeTab === 'education'">menu_book</span>
+        Formación
+      </a>
+      <a class="ed-tab" [class.active]="activeTab === 'skills'" [routerLink]="[]" [queryParams]="{ tab: 'skills' }" queryParamsHandling="merge">
+        <span class="material-symbols-outlined" [class.filled]="activeTab === 'skills'">build</span>
+        Habilidades
+      </a>
+      <a class="ed-tab" [class.active]="activeTab === 'references'" [routerLink]="[]" [queryParams]="{ tab: 'references' }" queryParamsHandling="merge">
+        <span class="material-symbols-outlined" [class.filled]="activeTab === 'references'">contacts</span>
+        Referencias
       </a>
       <a class="ed-tab" [class.active]="activeTab === 'courses'" [routerLink]="[]" [queryParams]="{ tab: 'courses' }" queryParamsHandling="merge">
         <span class="material-symbols-outlined" [class.filled]="activeTab === 'courses'">school</span>
@@ -231,6 +243,8 @@
                 <a href="javascript:void(0)" (click)="goToEmployeeTab(emp, 'profile')">Perfil</a>
                 <span>•</span>
                 <a href="javascript:void(0)" (click)="goToEmployeeTab(emp, 'documents')" [class.is-alert]="sectionHasAlert(emp, 'document')">Documentos</a>
+                <span>•</span>
+                <a href="javascript:void(0)" (click)="goToEmployeeTab(emp, 'experience')">Experiencia</a>
                 <span>•</span>
                 <a href="javascript:void(0)" (click)="goToEmployeeTab(emp, 'courses')" [class.is-alert]="sectionHasAlert(emp, 'course')">Cursos</a>
                 <span>•</span>
@@ -530,6 +544,17 @@
               </div>
             </div>
 
+            <div class="mt-4 p-3 border rounded" style="background:#f8f7fa;">
+              <h6 class="profile-section-title mb-1">Perfil profesional</h6>
+              <p class="text-muted small mb-2">Este texto es aparte de los datos de arriba. Se imprime en la hoja de vida.</p>
+              <textarea class="form-control" rows="4" maxlength="900" [(ngModel)]="professionalProfile"
+                        placeholder="Oficio, experiencia y tipo de trabajo que realiza."></textarea>
+              <div class="d-flex align-items-center gap-2 mt-2">
+                <button type="button" class="btn btn-sm btn-modern-primary" (click)="saveProfessionalProfile()" [disabled]="!canWrite">Guardar perfil profesional</button>
+                <span class="small text-muted" *ngIf="professionalProfileMsg">{{ professionalProfileMsg }}</span>
+              </div>
+            </div>
+
             <h6 class="profile-section-title mt-4">Historial laboral (salidas y reingresos)</h6>
             <p class="text-muted small mb-3">
               Las desvinculaciones y reingresos quedan registrados en el sistema y no se eliminan al reactivar.
@@ -582,51 +607,84 @@
       </div>
     </div>
 
-    <!-- Documentos y Certificaciones (contenido original del menú) -->
-    <div class="tab-pane fade" [class.show]="activeTab === 'docs-certs'" [class.active]="activeTab === 'docs-certs'">
-      <div class="card modern-card">
-        <div class="card-header">
-          <h5 class="mb-0">
-            <i class="fas fa-file-certificate me-2"></i>
-            Documentos y Certificaciones
-          </h5>
-        </div>
-        <div class="card-body docs-certs-embed">
-          <app-documents-certifications *ngIf="activeTab === 'docs-certs'"></app-documents-certifications>
-        </div>
-      </div>
+    <div class="tab-pane fade" [class.show]="activeTab === 'experience'" [class.active]="activeTab === 'experience'">
+      <app-employee-resume
+        *ngIf="activeTab === 'experience'"
+        section="experience"
+        [employeeId]="businessEmployeeId"
+        [employeeCedula]="cedula || ''"
+        [employeeName]="((employee?.nombres || employee?.name || '') + ' ' + (employee?.apellidos || '')).trim()"
+        [employeePhoto]="employee?.imagePath ? getEmployeeImageUrl() : ''"
+        [employeePosition]="employee?.positionName || ''"
+        [employeeArea]="workplaceLabel(employee)"
+        [employeeCompany]="employee?.businessName || ''"
+        [employeeEmail]="employee?.email || ''"
+        (openWorkers)="openEmployeePicker()">
+      </app-employee-resume>
+    </div>
+    <div class="tab-pane fade" [class.show]="activeTab === 'education'" [class.active]="activeTab === 'education'">
+      <app-employee-resume
+        *ngIf="activeTab === 'education'"
+        section="education"
+        [employeeId]="businessEmployeeId"
+        [employeeCedula]="cedula || ''"
+        [employeeName]="((employee?.nombres || employee?.name || '') + ' ' + (employee?.apellidos || '')).trim()"
+        [employeePhoto]="employee?.imagePath ? getEmployeeImageUrl() : ''"
+        [employeePosition]="employee?.positionName || ''"
+        [employeeArea]="workplaceLabel(employee)"
+        [employeeCompany]="employee?.businessName || ''"
+        [employeeEmail]="employee?.email || ''"
+        (openWorkers)="openEmployeePicker()">
+      </app-employee-resume>
+    </div>
+    <div class="tab-pane fade" [class.show]="activeTab === 'skills'" [class.active]="activeTab === 'skills'">
+      <app-employee-resume
+        *ngIf="activeTab === 'skills'"
+        section="skills"
+        [employeeId]="businessEmployeeId"
+        [employeeCedula]="cedula || ''"
+        [employeeName]="((employee?.nombres || employee?.name || '') + ' ' + (employee?.apellidos || '')).trim()"
+        [employeePhoto]="employee?.imagePath ? getEmployeeImageUrl() : ''"
+        [employeePosition]="employee?.positionName || ''"
+        [employeeArea]="workplaceLabel(employee)"
+        [employeeCompany]="employee?.businessName || ''"
+        [employeeEmail]="employee?.email || ''"
+        (openWorkers)="openEmployeePicker()">
+      </app-employee-resume>
+    </div>
+    <div class="tab-pane fade" [class.show]="activeTab === 'references'" [class.active]="activeTab === 'references'">
+      <app-employee-resume
+        *ngIf="activeTab === 'references'"
+        section="references"
+        [employeeId]="businessEmployeeId"
+        [employeeCedula]="cedula || ''"
+        [employeeName]="((employee?.nombres || employee?.name || '') + ' ' + (employee?.apellidos || '')).trim()"
+        [employeePhoto]="employee?.imagePath ? getEmployeeImageUrl() : ''"
+        [employeePosition]="employee?.positionName || ''"
+        [employeeArea]="workplaceLabel(employee)"
+        [employeeCompany]="employee?.businessName || ''"
+        [employeeEmail]="employee?.email || ''"
+        (openWorkers)="openEmployeePicker()">
+      </app-employee-resume>
     </div>
 
     <!-- Documents Tab -->
     <div class="tab-pane fade" [class.show]="activeTab === 'documents'" [class.active]="activeTab === 'documents'">
       <div class="card modern-card">
-        <div class="card-header d-flex justify-content-between align-items-center">
-          <h5 class="mb-0">
-            <i class="fas fa-file-alt me-2"></i>
-            Documentos Personales
-          </h5>
-          <button class="btn btn-sm btn-outline-primary" (click)="openEmployeePicker()">
-            <i class="fas fa-users me-1"></i>
-            Listado de trabajadores
-          </button>
-        </div>
         <div class="card-body">
-          <!-- Mini hero with photo and basic info above documents list -->
-          <ng-container *ngIf="employee">
-            <div class="docs-mini-hero">
-              <img [src]="getEmployeeImageUrl()" alt="Foto del empleado" class="mini-avatar" (error)="onImgError($event)" />
-              <div>
-                <div class="fw-semibold">{{ (employee.nombres || employee.name) | capitalize }} {{ (employee.apellidos || '') | capitalize }}</div>
-                <div class="text-muted">Cédula: {{ employee.cedula }}</div>
-              </div>
-            </div>
-          </ng-container>
           <ng-container *ngIf="businessEmployeeId as beId; else documentsPlaceholder">
             <app-employee-documents
               *ngIf="activeTab === 'documents'"
               [employeeId]="beId"
               [employeeCedula]="cedula || ''"
-              (changed)="onChildChanged()">
+              [employeeName]="((employee?.nombres || employee?.name || '') + ' ' + (employee?.apellidos || '')).trim()"
+              [employeePhoto]="employee?.imagePath ? getEmployeeImageUrl() : ''"
+              [employeePosition]="employee?.positionName || ''"
+              [employeeArea]="workplaceLabel(employee)"
+              [employeeCompany]="employee?.businessName || ''"
+              [employeeEmail]="employee?.email || ''"
+              (changed)="onChildChanged()"
+              (openWorkers)="openEmployeePicker()">
             </app-employee-documents>
           </ng-container>
           <ng-template #documentsPlaceholder>
@@ -642,78 +700,54 @@
 
     <!-- Courses Tab -->
     <div class="tab-pane fade" [class.show]="activeTab === 'courses'" [class.active]="activeTab === 'courses'">
-      <div class="card modern-card">
-        <div class="card-header">
-          <h5 class="mb-0">
-            <i class="fas fa-graduation-cap me-2"></i>
-            Gestión de Cursos
-          </h5>
+      <ng-container *ngIf="businessEmployeeId as beId; else coursesPlaceholder">
+        <app-employee-courses
+          *ngIf="activeTab === 'courses'"
+          [employeeId]="beId"
+          [employeeCedula]="cedula || ''"
+          [employeeName]="((employee?.nombres || employee?.name || '') + ' ' + (employee?.apellidos || '')).trim()"
+          [employeePhoto]="employee?.imagePath ? getEmployeeImageUrl() : ''"
+          [employeePosition]="employee?.positionName || ''"
+          [employeeArea]="workplaceLabel(employee)"
+          [employeeCompany]="employee?.businessName || ''"
+          [employeeEmail]="employee?.email || ''"
+          (changed)="onChildChanged()"
+          (openWorkers)="openEmployeePicker()">
+        </app-employee-courses>
+      </ng-container>
+      <ng-template #coursesPlaceholder>
+        <div class="text-center py-5">
+          <i class="fas fa-graduation-cap fa-4x text-muted mb-3"></i>
+          <h4 class="text-muted">Cursos del Empleado</h4>
+          <p class="text-muted">Seleccione un empleado para gestionar sus cursos y certificaciones.</p>
         </div>
-        <div class="card-body">
-          <ng-container *ngIf="employee">
-            <div class="mini-hero d-flex align-items-center gap-3 mb-4">
-              <img [src]="getEmployeeImageUrl()" alt="Foto del empleado" class="mini-avatar" (error)="onImgError($event)" />
-              <div>
-                <div class="fw-semibold">{{ (employee.nombres || employee.name) | capitalize }} {{ (employee.apellidos || '') | capitalize }}</div>
-                <div class="text-muted small">Cédula: <span class="text-body">{{ employee.cedula }}</span></div>
-              </div>
-            </div>
-          </ng-container>
-          <ng-container *ngIf="businessEmployeeId as beId; else coursesPlaceholder">
-            <app-employee-courses
-              *ngIf="activeTab === 'courses'"
-              [employeeId]="beId"
-              [employeeCedula]="cedula || ''"
-              (changed)="onChildChanged()">
-            </app-employee-courses>
-          </ng-container>
-          <ng-template #coursesPlaceholder>
-            <div class="text-center py-5">
-              <i class="fas fa-graduation-cap fa-4x text-muted mb-3"></i>
-              <h4 class="text-muted">Cursos del Empleado</h4>
-              <p class="text-muted">Seleccione un empleado para gestionar sus cursos y certificaciones.</p>
-            </div>
-          </ng-template>
-        </div>
-      </div>
+      </ng-template>
     </div>
 
     <!-- Cards Tab -->
     <div class="tab-pane fade" [class.show]="activeTab === 'cards'" [class.active]="activeTab === 'cards'">
-      <div class="card modern-card">
-        <div class="card-header">
-          <h5 class="mb-0">
-            <i class="fas fa-id-card me-2"></i>
-            Gestión de Tarjetas
-          </h5>
+      <ng-container *ngIf="businessEmployeeId as beId; else cardsPlaceholder">
+        <app-employee-cards
+          *ngIf="activeTab === 'cards'"
+          [employeeId]="beId"
+          [employeeCedula]="cedula || ''"
+          [employeeName]="((employee?.nombres || employee?.name || '') + ' ' + (employee?.apellidos || '')).trim()"
+          [employeePhoto]="employee?.imagePath ? getEmployeeImageUrl() : ''"
+          [employeePosition]="employee?.positionName || ''"
+          [employeeArea]="workplaceLabel(employee)"
+          [employeeCompany]="employee?.businessName || ''"
+          [employeeEmail]="employee?.email || ''"
+          (changed)="onChildChanged()"
+          (openWorkers)="openEmployeePicker()">
+        </app-employee-cards>
+      </ng-container>
+      <ng-template #cardsPlaceholder>
+        <div class="text-center py-5">
+          <i class="fas fa-id-card fa-4x text-muted mb-3"></i>
+          <h4 class="text-muted">Tarjetas del Empleado</h4>
+          <p class="text-muted">Seleccione un empleado para gestionar sus tarjetas.</p>
         </div>
-        <div class="card-body">
-          <ng-container *ngIf="employee">
-            <div class="mini-hero d-flex align-items-center gap-3 mb-4">
-              <img [src]="getEmployeeImageUrl()" alt="Foto del empleado" class="mini-avatar" (error)="onImgError($event)" />
-              <div>
-                <div class="fw-semibold">{{ (employee.nombres || employee.name) | capitalize }} {{ (employee.apellidos || '') | capitalize }}</div>
-                <div class="text-muted small">Cédula: <span class="text-body">{{ employee.cedula }}</span></div>
-              </div>
-            </div>
-          </ng-container>
-          <ng-container *ngIf="businessEmployeeId as beId; else cardsPlaceholder">
-            <app-employee-cards
-              *ngIf="activeTab === 'cards'"
-              [employeeId]="beId"
-              [employeeCedula]="cedula || ''"
-              (changed)="onChildChanged()">
-            </app-employee-cards>
-          </ng-container>
-          <ng-template #cardsPlaceholder>
-            <div class="text-center py-5">
-              <i class="fas fa-id-card fa-4x text-muted mb-3"></i>
-              <h4 class="text-muted">Tarjetas del Empleado</h4>
-              <p class="text-muted">Seleccione un empleado para gestionar sus tarjetas.</p>
-            </div>
-          </ng-template>
-        </div>
-      </div>
+      </ng-template>
     </div>
 
     <!-- History Tab -->
@@ -803,6 +837,7 @@
   *ngIf="cvEmployee"
   [employee]="cvEmployee"
   [businessRuc]="businessRuc || ''"
+  [savedProfile]="cvSavedProfile()"
   (closed)="closeEmployeeCv()">
 </app-employee-cv-overlay>
 

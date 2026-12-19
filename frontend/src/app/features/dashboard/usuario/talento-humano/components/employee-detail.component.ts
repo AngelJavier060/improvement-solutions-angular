@@ -10,6 +10,7 @@ import { HttpClient } from '@angular/common/http';
 import { AuthService } from '../../../../../core/services/auth.service';
 import { ThFilePreviewService } from '../services/th-file-preview.service';
 import { BusinessService } from '../../../../../services/business.service';
+import { EmployeeResumeDraftService } from '../services/employee-resume-draft.service';
 
 // Tipos auxiliares locales (para Employees tab unificada)
 type EmployeeUnifiedItem = {
@@ -52,7 +53,7 @@ export class EmployeeDetailComponent implements OnInit, OnDestroy {
   cedula: string | null = null;
   businessRuc: string | null = null;
   businessId: number | null = null;
-  activeTab: 'employees' | 'profile' | 'docs-certs' | 'courses' | 'documents' | 'cards' | 'history' = 'employees';
+  activeTab: 'employees' | 'profile' | 'experience' | 'education' | 'skills' | 'references' | 'courses' | 'documents' | 'cards' | 'history' = 'employees';
   showEditModal = false;
   private queryParamsSubscription: Subscription | null = null;
   private paramsSubscription: Subscription | null = null;
@@ -837,7 +838,7 @@ export class EmployeeDetailComponent implements OnInit, OnDestroy {
     this.openMenuForId = this.openMenuForId === beId ? null : beId;
   }
 
-  goToEmployeeTab(emp: EmployeeResponse, tab: 'profile' | 'documents' | 'courses' | 'cards' | 'history' | 'docs-certs'): void {
+  goToEmployeeTab(emp: EmployeeResponse, tab: 'profile' | 'documents' | 'courses' | 'cards' | 'history' | 'experience' | 'education' | 'skills' | 'references'): void {
     this.openMenuForId = null;
     this.zipMenuOpenFor = null;
     if (this.businessRuc) {
@@ -845,6 +846,14 @@ export class EmployeeDetailComponent implements OnInit, OnDestroy {
         queryParams: { tab }
       });
     }
+  }
+
+  cvSavedProfile(): string {
+    const cv = this.cvEmployee;
+    if (!cv) return '';
+    const sameCedula = String(cv.cedula || '') === String(this.cedula || '');
+    const sameId = this.getBusinessEmployeeIdFor(cv) === this.businessEmployeeId;
+    return sameCedula || sameId ? (this.professionalProfile || '') : '';
   }
 
   openEmployeeCv(emp: EmployeeResponse, ev?: Event): void {
@@ -1143,12 +1152,15 @@ export class EmployeeDetailComponent implements OnInit, OnDestroy {
     private renderer: Renderer2,
     private authService: AuthService,
     private filePreview: ThFilePreviewService,
-    private businessService: BusinessService,
+      private businessService: BusinessService,
     private cdr: ChangeDetectorRef,
+    private resumeDraft: EmployeeResumeDraftService,
   ) {}
 
   /** Fase C */
   canWrite = false;
+  professionalProfile = '';
+  professionalProfileMsg = '';
 
   ngOnInit(): void {
     this.canWrite = this.authService.canWrite();
@@ -1156,7 +1168,12 @@ export class EmployeeDetailComponent implements OnInit, OnDestroy {
     // Intentar extraer businessRuc desde rutas padre
     this.businessRuc = this.findParamUp('businessRuc') || this.findParamUp('ruc');
     const initTab = this.route.snapshot.queryParams['tab'];
-    if (initTab && ['employees','courses', 'documents', 'profile', 'cards', 'history', 'docs-certs'].includes(initTab)) {
+    const tabs = ['employees','courses', 'documents', 'profile', 'cards', 'history', 'experience', 'education', 'skills', 'references'];
+    if (initTab === 'docs-certs') {
+      this.activeTab = 'employees';
+    } else if (initTab === 'resume') {
+      this.activeTab = 'experience';
+    } else if (initTab && tabs.includes(initTab)) {
       this.activeTab = initTab as any;
     }
     if (this.cedula) {
@@ -1175,8 +1192,13 @@ export class EmployeeDetailComponent implements OnInit, OnDestroy {
     // Suscribirse a cambios en query params para cambiar el tab
     this.queryParamsSubscription = this.route.queryParams.subscribe(params => {
       const tab = params['tab'];
-      if (tab && ['employees','courses', 'documents', 'profile', 'cards', 'history', 'docs-certs'].includes(tab)) {
-        this.activeTab = tab as 'employees' | 'courses' | 'documents' | 'profile' | 'cards' | 'history' | 'docs-certs';
+      const tabs = ['employees','courses', 'documents', 'profile', 'cards', 'history', 'experience', 'education', 'skills', 'references'];
+      if (tab === 'docs-certs') {
+        this.activeTab = 'employees';
+      } else if (tab === 'resume') {
+        this.activeTab = 'experience';
+      } else if (tab && tabs.includes(tab)) {
+        this.activeTab = tab as typeof this.activeTab;
         // Si se navega directamente a documentos vía URL, asegurarnos de cargar
         if (this.activeTab === 'documents') {
           this.loadEmployeeDocuments();
@@ -1243,6 +1265,29 @@ export class EmployeeDetailComponent implements OnInit, OnDestroy {
     }
   }
 
+  async loadProfessionalProfile(): Promise<void> {
+    const id = this.businessEmployeeId;
+    if (!id) return;
+    try {
+      const draft = await this.resumeDraft.load(id);
+      this.professionalProfile = draft.profile || '';
+      this.professionalProfileMsg = '';
+    } catch {
+      this.professionalProfileMsg = 'No se pudo leer el perfil profesional.';
+    }
+  }
+
+  async saveProfessionalProfile(): Promise<void> {
+    const id = this.businessEmployeeId;
+    if (!id) return;
+    try {
+      await this.resumeDraft.saveProfile(id, this.professionalProfile || '');
+      this.professionalProfileMsg = 'Guardado. Sale en la hoja de vida.';
+    } catch {
+      this.professionalProfileMsg = 'No se pudo guardar el perfil profesional.';
+    }
+  }
+
   loadEmployee(): void {
     if (!this.cedula) return;
     this.loading = true;
@@ -1256,6 +1301,7 @@ export class EmployeeDetailComponent implements OnInit, OnDestroy {
             this.businessId = (this.employee as any).businessId as number;
           }
           this.loading = false;
+          this.loadProfessionalProfile();
           this.loadLaborMovements();
           if (!this.employee) {
             this.tryNavigateToFirstEmployee();
@@ -1280,6 +1326,7 @@ export class EmployeeDetailComponent implements OnInit, OnDestroy {
             this.businessId = (this.employee as any).businessId as number; // fallback
           }
           this.loading = false;
+          this.loadProfessionalProfile();
           this.loadLaborMovements();
         },
         error: (error) => {
@@ -1412,7 +1459,7 @@ export class EmployeeDetailComponent implements OnInit, OnDestroy {
     });
   }
 
-  setActiveTab(tab: 'employees' | 'profile' | 'docs-certs' | 'courses' | 'documents' | 'cards' | 'history'): void {
+  setActiveTab(tab: 'employees' | 'profile' | 'experience' | 'education' | 'skills' | 'references' | 'courses' | 'documents' | 'cards' | 'history'): void {
     // Actualizar estado local
     this.activeTab = tab as any;
     if (tab === 'documents') this.loadEmployeeDocuments();

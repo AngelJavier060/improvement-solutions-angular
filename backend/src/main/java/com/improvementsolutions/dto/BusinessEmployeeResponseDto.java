@@ -98,6 +98,7 @@ public class BusinessEmployeeResponseDto {
     private String tipoSangre;
     private Double salario; // Agregado campo salario
     private String nivelEducacion;
+    private String professionalProfile;
     private String discapacidad;
     private String codigoIess;
     

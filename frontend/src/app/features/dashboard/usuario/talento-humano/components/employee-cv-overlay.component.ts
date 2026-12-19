@@ -4,13 +4,16 @@ import {
 } from '@angular/core';
 import { Overlay, OverlayRef } from '@angular/cdk/overlay';
 import { TemplatePortal } from '@angular/cdk/portal';
-import { forkJoin, of } from 'rxjs';
+import { forkJoin, from, of } from 'rxjs';
 import { catchError } from 'rxjs/operators';
 import { EmployeeResponse } from '../models/employee.model';
 import { DocumentService, EmployeeDocumentResponse } from '../services/document.service';
 import { EmployeeCourseService, EmployeeCourseResponse } from '../services/employee-course.service';
 import { EmployeeCardService, EmployeeCardResponse } from '../services/employee-card.service';
 import { EmployeeService } from '../services/employee.service';
+import { EmployeeResumeDraftService, ResumeDraft, ResumeSkill } from '../services/employee-resume-draft.service';
+import { BusinessService } from '../../../../../services/business.service';
+import { OccupationalExam, OccupationalExamService } from '../../../../usuario/medico/occupational-exam.service';
 
 @Component({
   selector: 'app-employee-cv-overlay',
@@ -21,6 +24,8 @@ import { EmployeeService } from '../services/employee.service';
 export class EmployeeCvOverlayComponent implements AfterViewInit, OnChanges, OnDestroy {
   @Input() employee: EmployeeResponse | null = null;
   @Input() businessRuc = '';
+  /** Texto escrito en la pestaña Perfil del mismo trabajador. */
+  @Input() savedProfile = '';
   @Output() closed = new EventEmitter<void>();
 
   @ViewChild('cvTpl') cvTpl!: TemplateRef<unknown>;
@@ -30,7 +35,17 @@ export class EmployeeCvOverlayComponent implements AfterViewInit, OnChanges, OnD
   documents: EmployeeDocumentResponse[] = [];
   courses: EmployeeCourseResponse[] = [];
   cards: EmployeeCardResponse[] = [];
-  movements: Array<{ movementType: string; effectiveDate: string; reason?: string | null }> = [];
+  exams: OccupationalExam[] = [];
+  resume: ResumeDraft = {
+    profile: '',
+    skills: [],
+    experience: [],
+    education: [],
+    references: []
+  };
+  companyName = '';
+  companyRuc = '';
+  companyLogo = '';
 
   private overlayRef: OverlayRef | null = null;
   private attached = false;
@@ -41,7 +56,10 @@ export class EmployeeCvOverlayComponent implements AfterViewInit, OnChanges, OnD
     private employeeService: EmployeeService,
     private documentService: DocumentService,
     private courseService: EmployeeCourseService,
-    private cardService: EmployeeCardService
+    private cardService: EmployeeCardService,
+    private resumeDraft: EmployeeResumeDraftService,
+    private businessService: BusinessService,
+    private examsApi: OccupationalExamService
   ) {}
 
   ngAfterViewInit(): void {
@@ -115,8 +133,27 @@ export class EmployeeCvOverlayComponent implements AfterViewInit, OnChanges, OnD
     const v = this.daysLeft(dateStr);
     if (v === null) return '—';
     if (v < 0) return 'Caducado';
-    if (v <= 30) return 'Próximo a vencer';
+    if (v === 0) return 'Por vencer · hoy';
+    if (v <= 30) return `Por vencer · ${v} ${v === 1 ? 'día' : 'días'}`;
     return 'Vigente';
+  }
+
+  examTypeLabel(type?: string): string {
+    const labels: Record<string, string> = {
+      PERIODICO: 'Aptitud periódica',
+      PREOCUPACIONAL: 'Preocupacional',
+      ALTURA: 'Trabajo en altura',
+      REINTEGRO: 'Reintegro laboral'
+    };
+    return labels[(type || '').toUpperCase()] || type || '—';
+  }
+
+  examClass(dateStr?: string | null): string {
+    const days = this.daysLeft(dateStr);
+    if (days === null) return '';
+    if (days < 0) return 'is-expired';
+    if (days <= 30) return 'is-soon';
+    return 'is-ok';
   }
 
   expiryClass(dateStr?: string | null): string {
@@ -127,16 +164,120 @@ export class EmployeeCvOverlayComponent implements AfterViewInit, OnChanges, OnD
     return '';
   }
 
-  movementLabel(type: string | undefined | null): string {
-    if (type === 'DEACTIVATION') return 'Salida / desvinculación';
-    if (type === 'REACTIVATION') return 'Reingreso';
-    return type || '—';
+  areaLabel(area: string): string {
+    const value = (area || '').trim();
+    if (value === 'herramientas') return 'Herramientas';
+    if (value === 'sistemas') return 'Sistemas';
+    if (value === 'equipos') return 'Equipos y maquinaria';
+    return value;
   }
 
-  movementClass(type: string | undefined | null): string {
-    if (type === 'REACTIVATION') return 'is-ok';
-    if (type === 'DEACTIVATION') return 'is-muted';
-    return '';
+  laboralRefs() {
+    return this.resume.references.filter(item => item.kind === 'laboral');
+  }
+
+  personalRefs() {
+    return this.resume.references.filter(item => item.kind === 'personal');
+  }
+
+  emergencyLine(emp: EmployeeResponse | null): string {
+    if (!emp) return '—';
+    const name = emp.contactName || emp.contact_name || '';
+    const kinship = emp.contactKinship || emp.contact_kinship || '';
+    const phone = emp.contactPhone || emp.contact_phone || '';
+    const who = [name, kinship ? `(${kinship})` : ''].filter(Boolean).join(' ');
+    if (!who && !phone) return '—';
+    return [who, phone].filter(Boolean).join(' · ');
+  }
+
+  issuedOn(): string {
+    const d = new Date();
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()}`;
+  }
+
+  sheetProfile(emp: EmployeeResponse | null): string {
+    const fromResume = (this.resume?.profile || '').trim();
+    const fromEmployee = String((emp as any)?.professionalProfile || '').trim();
+    const fromScreen = this.sameWorker(emp) ? (this.savedProfile || '').trim() : '';
+    return fromScreen || fromResume || fromEmployee;
+  }
+
+  roleLine(emp: EmployeeResponse | null): string {
+    const parts = [emp?.positionName, emp?.departmentName].filter(Boolean);
+    return parts.join(' · ') || '—';
+  }
+
+  skillGroups(): { label: string; text: string }[] {
+    const order = ['equipos', 'herramientas', 'sistemas'];
+    const labels: Record<string, string> = {
+      equipos: 'Equipos y maquinaria',
+      herramientas: 'Herramientas',
+      sistemas: 'Sistemas'
+    };
+    const used = new Set<string>();
+    const groups = order.map(area => {
+      used.add(area);
+      return { label: labels[area], text: this.joinSkills(area) };
+    }).filter(group => group.text);
+    const extra = this.resume.skills
+      .map(item => item.area || 'equipos')
+      .filter(area => !used.has(area));
+    extra.forEach(area => {
+      if (used.has(area)) return;
+      used.add(area);
+      const text = this.joinSkills(area);
+      if (text) groups.push({ label: this.areaLabel(area), text });
+    });
+    return groups;
+  }
+
+  private joinSkills(area: string): string {
+    return this.resume.skills
+      .filter((item: ResumeSkill) => (item.area || 'equipos') === area)
+      .map(item => (item.detail || '').trim())
+      .filter(Boolean)
+      .join('. ');
+  }
+
+  monthLabel(value: string): string {
+    const match = /^(\d{4})-(\d{2})$/.exec(value || '');
+    if (!match) return value || '—';
+    const names = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+    return `${names[Number(match[2]) - 1]} ${match[1]}`;
+  }
+
+  private sameWorker(emp: EmployeeResponse | null): boolean {
+    if (!emp || !this.employee) return false;
+    const cedula = String(emp.cedula || '');
+    return !!cedula && cedula === String(this.employee.cedula || '');
+  }
+
+  private loadCompany(): void {
+    const ruc = (this.businessRuc || '').trim();
+    this.companyRuc = ruc;
+    this.companyName = '';
+    this.companyLogo = '';
+    if (!ruc) return;
+    this.businessService.getByRuc(ruc).subscribe({
+      next: (business) => {
+        this.companyName = (business?.name || business?.nameShort || '').toString();
+        this.companyRuc = (business?.ruc || ruc).toString();
+        this.companyLogo = this.resolveLogo(business?.logo || '');
+      },
+      error: () => {
+        this.companyRuc = ruc;
+      }
+    });
+  }
+
+  private resolveLogo(value: string): string {
+    const logo = (value || '').trim();
+    if (!logo) return '';
+    if (/^https?:\/\//i.test(logo)) return logo;
+    if (logo.startsWith('/api/')) return logo;
+    if (logo.startsWith('logos/')) return `/api/files/${logo}`;
+    return `/api/files/logos/${logo.replace(/^\/+/, '')}`;
   }
 
   private daysLeft(dateStr?: string | null): number | null {
@@ -179,7 +320,9 @@ export class EmployeeCvOverlayComponent implements AfterViewInit, OnChanges, OnD
     if (!seed) return;
     this.loading = true;
     this.profile = seed;
-    const beId = typeof seed.id === 'number' ? seed.id : null;
+    this.loadCompany();
+    const rawId = Number((seed as any).id);
+    const beId = Number.isFinite(rawId) && rawId > 0 ? rawId : null;
     const cedula = seed.cedula;
     const profile$ = (this.businessRuc && cedula)
       ? this.employeeService.getEmployeeByCedulaScopedByRuc(this.businessRuc, cedula).pipe(catchError(() => of(seed)))
@@ -193,17 +336,28 @@ export class EmployeeCvOverlayComponent implements AfterViewInit, OnChanges, OnD
     const cards$ = beId
       ? this.cardService.getByBusinessEmployeeId(beId, false).pipe(catchError(() => of([])))
       : of([]);
-    const moves$ = beId
-      ? this.employeeService.getEmployeeMovements(beId).pipe(catchError(() => of([])))
-      : of([]);
+    const resume$ = from(this.resumeDraft.load(beId)).pipe(catchError(() => of(this.resumeDraft.empty())));
+    const exams$ = this.businessRuc
+      ? this.examsApi.list(this.businessRuc).pipe(catchError(() => of([] as OccupationalExam[])))
+      : of([] as OccupationalExam[]);
 
-    forkJoin({ profile: profile$, docs: docs$, courses: courses$, cards: cards$, moves: moves$ }).subscribe({
-      next: ({ profile, docs, courses, cards, moves }) => {
+    forkJoin({ profile: profile$, docs: docs$, courses: courses$, cards: cards$, resume: resume$, exams: exams$ }).subscribe({
+      next: ({ profile, docs, courses, cards, resume, exams }) => {
         this.profile = profile || seed;
+        const workerCedula = String(this.profile?.cedula || cedula || '');
+        const workerId = Number(this.profile?.id || beId || 0);
+        this.exams = (exams || []).filter(exam =>
+          (!!workerCedula && String(exam.cedula || '') === workerCedula)
+          || (!!workerId && Number(exam.businessEmployeeId) === workerId)
+        );
         this.documents = docs || [];
         this.courses = courses || [];
         this.cards = cards || [];
-        this.movements = moves || [];
+        const draft = resume || this.resumeDraft.empty();
+        const fromEmployee = String((this.profile as any)?.professionalProfile || '').trim();
+        const fromScreen = this.sameWorker(this.profile) ? (this.savedProfile || '').trim() : '';
+        draft.profile = fromScreen || (draft.profile || '').trim() || fromEmployee;
+        this.resume = draft;
         this.loading = false;
       },
       error: () => {

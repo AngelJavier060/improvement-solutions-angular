@@ -1,0 +1,800 @@
+<ng-container *ngIf="ready && section === 'experience'">
+  <div class="dp">
+    <div class="dp-head">
+      <div class="dp-title">
+        <span class="dp-mark" aria-hidden="true"><span class="material-symbols-outlined">work_history</span></span>
+        <div>
+          <h2>Experiencia laboral previa</h2>
+          <p>Trabajos anteriores. El histórico interno de la empresa no entra aquí.</p>
+        </div>
+      </div>
+      <button type="button" class="dp-btn" (click)="openWorkers.emit()">
+        <span class="material-symbols-outlined" aria-hidden="true">groups</span>
+        Listado de trabajadores
+      </button>
+    </div>
+
+    <section class="dp-person" aria-label="Resumen del colaborador">
+      <div class="dp-person-main">
+        <img *ngIf="showPhoto()" class="dp-photo" [src]="employeePhoto" [alt]="'Foto de ' + (employeeName || 'trabajador')" (error)="photoFailed = true" />
+        <span *ngIf="!showPhoto()" class="dp-avatar" aria-hidden="true">{{ workerInitials() }}</span>
+        <div class="dp-person-copy">
+          <div class="dp-person-name">
+            <h3>{{ employeeName || 'Trabajador' }}</h3>
+            <span class="dp-pill">{{ draft.experience.length }} registro{{ draft.experience.length === 1 ? '' : 's' }}</span>
+          </div>
+          <div class="dp-facts">
+            <span class="dp-fact dp-mono">
+              <span class="material-symbols-outlined" aria-hidden="true">badge</span>
+              CI: {{ employeeCedula || '—' }}
+            </span>
+            <span class="dp-fact" *ngIf="cleanMeta(employeePosition)">
+              <span class="material-symbols-outlined" aria-hidden="true">work</span>
+              {{ employeePosition }}
+            </span>
+            <span class="dp-fact" *ngIf="workplaceLine()">
+              <span class="material-symbols-outlined" aria-hidden="true">apartment</span>
+              {{ workplaceLine() }}
+            </span>
+            <span class="dp-fact" *ngIf="cleanMeta(employeeEmail)">
+              <span class="material-symbols-outlined" aria-hidden="true">mail</span>
+              {{ employeeEmail }}
+            </span>
+          </div>
+        </div>
+      </div>
+      <div class="dp-person-actions">
+        <button type="button" class="dp-btn" (click)="reload()">
+          <span class="material-symbols-outlined" aria-hidden="true">refresh</span>
+          Recargar
+        </button>
+        <button type="button" class="dp-btn dp-btn--primary" (click)="openAdd()">
+          <span class="material-symbols-outlined" aria-hidden="true">add</span>
+          Agregar experiencia
+        </button>
+      </div>
+    </section>
+
+    <p class="dp-note" *ngIf="notice">{{ notice }}</p>
+
+    <section class="dp-panel" aria-label="Experiencia del empleado">
+      <div class="dp-toolbar">
+        <h3>Experiencia registrada</h3>
+        <label class="dp-search">
+          <span class="material-symbols-outlined" aria-hidden="true">search</span>
+          <input type="search" [(ngModel)]="expQuery" placeholder="Buscar por cargo, empresa o descripción..." aria-label="Buscar experiencia" />
+        </label>
+      </div>
+
+      <div class="dp-scroll" *ngIf="visibleExperience().length">
+        <table>
+          <thead>
+            <tr>
+              <th>Cargo</th>
+              <th>Empresa</th>
+              <th>Periodo</th>
+              <th>Descripción</th>
+              <th>Respaldo</th>
+              <th class="is-end">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let row of visibleExperience()">
+              <td>
+                <div class="dp-type">
+                  <span class="dp-type-ico" aria-hidden="true"><span class="material-symbols-outlined">work</span></span>
+                  <span>{{ row.role }}</span>
+                </div>
+              </td>
+              <td>{{ row.company }}</td>
+              <td class="dp-mono">{{ period(row) }}</td>
+              <td>{{ row.description || '—' }}</td>
+              <td>
+                <button type="button" class="dp-pdf" *ngIf="row.fileName" (click)="openStored(row.id)" [title]="row.fileName">
+                  <span class="material-symbols-outlined" aria-hidden="true">picture_as_pdf</span>
+                  Ver PDF
+                </button>
+                <span class="dp-muted" *ngIf="!row.fileName">—</span>
+              </td>
+              <td class="is-end">
+                <div class="dp-actions">
+                  <button type="button" class="dp-icon" aria-label="Editar experiencia" title="Editar" (click)="openEditExperience(row)">
+                    <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                  </button>
+                  <button type="button" class="dp-icon is-danger" aria-label="Quitar experiencia" title="Quitar" (click)="remove(row.id)">
+                    <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="dp-empty" *ngIf="!visibleExperience().length">
+        <span class="material-symbols-outlined" aria-hidden="true">work_off</span>
+        <p>{{ draft.experience.length ? 'Sin experiencia en esta vista' : 'No hay experiencia previa' }}</p>
+        <p class="dp-muted">{{ draft.experience.length ? 'No hay registros que coincidan con la búsqueda.' : 'Agrega un trabajo anterior del colaborador.' }}</p>
+      </div>
+      <footer class="dp-foot">
+        <span>Mostrando {{ visibleExperience().length }} registro{{ visibleExperience().length === 1 ? '' : 's' }}</span>
+        <span>El histórico interno de la empresa no se lista aquí</span>
+      </footer>
+    </section>
+  </div>
+</ng-container>
+
+<ng-container *ngIf="ready && section === 'education'">
+  <div class="dp">
+    <div class="dp-head">
+      <div class="dp-title">
+        <span class="dp-mark" aria-hidden="true"><span class="material-symbols-outlined">menu_book</span></span>
+        <div>
+          <h2>Formación académica</h2>
+          <p>Estudios y títulos del colaborador. El respaldo PDF es opcional.</p>
+        </div>
+      </div>
+      <button type="button" class="dp-btn" (click)="openWorkers.emit()">
+        <span class="material-symbols-outlined" aria-hidden="true">groups</span>
+        Listado de trabajadores
+      </button>
+    </div>
+
+    <section class="dp-person" aria-label="Resumen del colaborador">
+      <div class="dp-person-main">
+        <img *ngIf="showPhoto()" class="dp-photo" [src]="employeePhoto" [alt]="'Foto de ' + (employeeName || 'trabajador')" (error)="photoFailed = true" />
+        <span *ngIf="!showPhoto()" class="dp-avatar" aria-hidden="true">{{ workerInitials() }}</span>
+        <div class="dp-person-copy">
+          <div class="dp-person-name">
+            <h3>{{ employeeName || 'Trabajador' }}</h3>
+            <span class="dp-pill">{{ draft.education.length }} registro{{ draft.education.length === 1 ? '' : 's' }}</span>
+          </div>
+          <div class="dp-facts">
+            <span class="dp-fact dp-mono">
+              <span class="material-symbols-outlined" aria-hidden="true">badge</span>
+              CI: {{ employeeCedula || '—' }}
+            </span>
+            <span class="dp-fact" *ngIf="cleanMeta(employeePosition)">
+              <span class="material-symbols-outlined" aria-hidden="true">work</span>
+              {{ employeePosition }}
+            </span>
+            <span class="dp-fact" *ngIf="workplaceLine()">
+              <span class="material-symbols-outlined" aria-hidden="true">apartment</span>
+              {{ workplaceLine() }}
+            </span>
+            <span class="dp-fact" *ngIf="cleanMeta(employeeEmail)">
+              <span class="material-symbols-outlined" aria-hidden="true">mail</span>
+              {{ employeeEmail }}
+            </span>
+          </div>
+        </div>
+      </div>
+      <div class="dp-person-actions">
+        <button type="button" class="dp-btn" (click)="reload()">
+          <span class="material-symbols-outlined" aria-hidden="true">refresh</span>
+          Recargar
+        </button>
+        <button type="button" class="dp-btn dp-btn--primary" (click)="openAdd()">
+          <span class="material-symbols-outlined" aria-hidden="true">add</span>
+          Agregar formación
+        </button>
+      </div>
+    </section>
+
+    <p class="dp-note" *ngIf="notice">{{ notice }}</p>
+
+    <section class="dp-panel" aria-label="Formación del empleado">
+      <div class="dp-toolbar">
+        <h3>Formación registrada</h3>
+        <label class="dp-search">
+          <span class="material-symbols-outlined" aria-hidden="true">search</span>
+          <input type="search" [(ngModel)]="eduQuery" placeholder="Buscar por título, institución o año..." aria-label="Buscar formación" />
+        </label>
+      </div>
+
+      <div class="dp-scroll" *ngIf="visibleEducation().length">
+        <table>
+          <thead>
+            <tr>
+              <th>Título</th>
+              <th>Institución</th>
+              <th>Año</th>
+              <th>Respaldo</th>
+              <th class="is-end">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let row of visibleEducation()">
+              <td>
+                <div class="dp-type">
+                  <span class="dp-type-ico" aria-hidden="true"><span class="material-symbols-outlined">school</span></span>
+                  <span>{{ row.title }}</span>
+                </div>
+              </td>
+              <td>{{ row.institution }}</td>
+              <td class="dp-mono">{{ row.year || '—' }}</td>
+              <td>
+                <button type="button" class="dp-pdf" *ngIf="row.fileName" (click)="openStored(row.id)" [title]="row.fileName">
+                  <span class="material-symbols-outlined" aria-hidden="true">picture_as_pdf</span>
+                  Ver PDF
+                </button>
+                <span class="dp-muted" *ngIf="!row.fileName">—</span>
+              </td>
+              <td class="is-end">
+                <div class="dp-actions">
+                  <button type="button" class="dp-icon" aria-label="Editar formación" title="Editar" (click)="openEditEducation(row)">
+                    <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                  </button>
+                  <button type="button" class="dp-icon is-danger" aria-label="Quitar formación" title="Quitar" (click)="remove(row.id)">
+                    <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="dp-empty" *ngIf="!visibleEducation().length">
+        <span class="material-symbols-outlined" aria-hidden="true">menu_book</span>
+        <p>{{ draft.education.length ? 'Sin formación en esta vista' : 'No hay formación' }}</p>
+        <p class="dp-muted">{{ draft.education.length ? 'No hay registros que coincidan con la búsqueda.' : 'Agrega un título o estudio del colaborador.' }}</p>
+      </div>
+      <footer class="dp-foot">
+        <span>Mostrando {{ visibleEducation().length }} registro{{ visibleEducation().length === 1 ? '' : 's' }}</span>
+        <span>El respaldo PDF es opcional</span>
+      </footer>
+    </section>
+  </div>
+</ng-container>
+
+<ng-container *ngIf="ready && section === 'skills'">
+  <div class="dp">
+    <div class="dp-head">
+      <div class="dp-title">
+        <span class="dp-mark" aria-hidden="true"><span class="material-symbols-outlined">build</span></span>
+        <div>
+          <h2>Habilidades técnicas</h2>
+          <p>Habilidades técnicas del colaborador. El respaldo PDF es opcional.</p>
+        </div>
+      </div>
+      <button type="button" class="dp-btn" (click)="openWorkers.emit()">
+        <span class="material-symbols-outlined" aria-hidden="true">groups</span>
+        Listado de trabajadores
+      </button>
+    </div>
+
+    <section class="dp-person" aria-label="Resumen del colaborador">
+      <div class="dp-person-main">
+        <img *ngIf="showPhoto()" class="dp-photo" [src]="employeePhoto" [alt]="'Foto de ' + (employeeName || 'trabajador')" (error)="photoFailed = true" />
+        <span *ngIf="!showPhoto()" class="dp-avatar" aria-hidden="true">{{ workerInitials() }}</span>
+        <div class="dp-person-copy">
+          <div class="dp-person-name">
+            <h3>{{ employeeName || 'Trabajador' }}</h3>
+            <span class="dp-pill">{{ draft.skills.length }} registro{{ draft.skills.length === 1 ? '' : 's' }}</span>
+          </div>
+          <div class="dp-facts">
+            <span class="dp-fact dp-mono">
+              <span class="material-symbols-outlined" aria-hidden="true">badge</span>
+              CI: {{ employeeCedula || '—' }}
+            </span>
+            <span class="dp-fact" *ngIf="cleanMeta(employeePosition)">
+              <span class="material-symbols-outlined" aria-hidden="true">work</span>
+              {{ employeePosition }}
+            </span>
+            <span class="dp-fact" *ngIf="workplaceLine()">
+              <span class="material-symbols-outlined" aria-hidden="true">apartment</span>
+              {{ workplaceLine() }}
+            </span>
+            <span class="dp-fact" *ngIf="cleanMeta(employeeEmail)">
+              <span class="material-symbols-outlined" aria-hidden="true">mail</span>
+              {{ employeeEmail }}
+            </span>
+          </div>
+        </div>
+      </div>
+      <div class="dp-person-actions">
+        <button type="button" class="dp-btn" (click)="reload()">
+          <span class="material-symbols-outlined" aria-hidden="true">refresh</span>
+          Recargar
+        </button>
+        <button type="button" class="dp-btn dp-btn--primary" (click)="openAdd()">
+          <span class="material-symbols-outlined" aria-hidden="true">add</span>
+          Agregar habilidad
+        </button>
+      </div>
+    </section>
+
+    <p class="dp-note" *ngIf="notice">{{ notice }}</p>
+
+    <section class="dp-panel" aria-label="Habilidades del empleado">
+      <div class="dp-toolbar">
+        <h3>Habilidades registradas</h3>
+        <label class="dp-search">
+          <span class="material-symbols-outlined" aria-hidden="true">search</span>
+          <input type="search" [(ngModel)]="skillQuery" placeholder="Buscar por área o detalle..." aria-label="Buscar habilidad" />
+        </label>
+      </div>
+
+      <div class="dp-scroll" *ngIf="visibleSkills().length">
+        <table>
+          <thead>
+            <tr>
+              <th>Área</th>
+              <th>Detalle</th>
+              <th>Respaldo</th>
+              <th class="is-end">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let row of visibleSkills()">
+              <td>
+                <div class="dp-type">
+                  <span class="dp-type-ico" aria-hidden="true"><span class="material-symbols-outlined">build</span></span>
+                  <span>{{ areaLabel(row.area) }}</span>
+                </div>
+              </td>
+              <td>{{ row.detail }}</td>
+              <td>
+                <button type="button" class="dp-pdf" *ngIf="row.fileName" (click)="openStored(row.id)" [title]="row.fileName">
+                  <span class="material-symbols-outlined" aria-hidden="true">picture_as_pdf</span>
+                  Ver PDF
+                </button>
+                <span class="dp-muted" *ngIf="!row.fileName">—</span>
+              </td>
+              <td class="is-end">
+                <div class="dp-actions">
+                  <button type="button" class="dp-icon" aria-label="Editar habilidad" title="Editar" (click)="openEditSkill(row)">
+                    <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                  </button>
+                  <button type="button" class="dp-icon is-danger" aria-label="Quitar habilidad" title="Quitar" (click)="remove(row.id)">
+                    <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="dp-empty" *ngIf="!visibleSkills().length">
+        <span class="material-symbols-outlined" aria-hidden="true">build</span>
+        <p>{{ draft.skills.length ? 'Sin habilidades en esta vista' : 'No hay habilidades' }}</p>
+        <p class="dp-muted">{{ draft.skills.length ? 'No hay registros que coincidan con la búsqueda.' : 'Agrega una habilidad técnica del colaborador.' }}</p>
+      </div>
+      <footer class="dp-foot">
+        <span>Mostrando {{ visibleSkills().length }} registro{{ visibleSkills().length === 1 ? '' : 's' }}</span>
+        <span>El respaldo PDF es opcional</span>
+      </footer>
+    </section>
+  </div>
+</ng-container>
+
+<ng-container *ngIf="ready && section === 'references'">
+  <div class="dp">
+    <div class="dp-head">
+      <div class="dp-title">
+        <span class="dp-mark" aria-hidden="true"><span class="material-symbols-outlined">contact_page</span></span>
+        <div>
+          <h2>Referencias</h2>
+          <p>Referencias laborales y personales del colaborador. El respaldo PDF es opcional.</p>
+        </div>
+      </div>
+      <button type="button" class="dp-btn" (click)="openWorkers.emit()">
+        <span class="material-symbols-outlined" aria-hidden="true">groups</span>
+        Listado de trabajadores
+      </button>
+    </div>
+
+    <section class="dp-person" aria-label="Resumen del colaborador">
+      <div class="dp-person-main">
+        <img *ngIf="showPhoto()" class="dp-photo" [src]="employeePhoto" [alt]="'Foto de ' + (employeeName || 'trabajador')" (error)="photoFailed = true" />
+        <span *ngIf="!showPhoto()" class="dp-avatar" aria-hidden="true">{{ workerInitials() }}</span>
+        <div class="dp-person-copy">
+          <div class="dp-person-name">
+            <h3>{{ employeeName || 'Trabajador' }}</h3>
+            <span class="dp-pill">{{ draft.references.length }} registro{{ draft.references.length === 1 ? '' : 's' }}</span>
+          </div>
+          <div class="dp-facts">
+            <span class="dp-fact dp-mono">
+              <span class="material-symbols-outlined" aria-hidden="true">badge</span>
+              CI: {{ employeeCedula || '—' }}
+            </span>
+            <span class="dp-fact" *ngIf="cleanMeta(employeePosition)">
+              <span class="material-symbols-outlined" aria-hidden="true">work</span>
+              {{ employeePosition }}
+            </span>
+            <span class="dp-fact" *ngIf="workplaceLine()">
+              <span class="material-symbols-outlined" aria-hidden="true">apartment</span>
+              {{ workplaceLine() }}
+            </span>
+            <span class="dp-fact" *ngIf="cleanMeta(employeeEmail)">
+              <span class="material-symbols-outlined" aria-hidden="true">mail</span>
+              {{ employeeEmail }}
+            </span>
+          </div>
+        </div>
+      </div>
+      <div class="dp-person-actions">
+        <button type="button" class="dp-btn" (click)="reload()">
+          <span class="material-symbols-outlined" aria-hidden="true">refresh</span>
+          Recargar
+        </button>
+        <button type="button" class="dp-btn dp-btn--primary" (click)="openAdd()">
+          <span class="material-symbols-outlined" aria-hidden="true">add</span>
+          Agregar referencia
+        </button>
+      </div>
+    </section>
+
+    <p class="dp-note" *ngIf="notice">{{ notice }}</p>
+
+    <section class="dp-panel" aria-label="Referencias del empleado">
+      <div class="dp-toolbar">
+        <h3>Referencias registradas</h3>
+        <label class="dp-search">
+          <span class="material-symbols-outlined" aria-hidden="true">search</span>
+          <input type="search" [(ngModel)]="refQuery" placeholder="Buscar por tipo, nombre o teléfono..." aria-label="Buscar referencia" />
+        </label>
+      </div>
+
+      <div class="dp-scroll" *ngIf="visibleReferences().length">
+        <table>
+          <thead>
+            <tr>
+              <th>Tipo</th>
+              <th>Nombre</th>
+              <th>Relación</th>
+              <th>Teléfono</th>
+              <th>Respaldo</th>
+              <th class="is-end">Acciones</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr *ngFor="let row of visibleReferences()">
+              <td>
+                <div class="dp-type">
+                  <span class="dp-type-ico" aria-hidden="true"><span class="material-symbols-outlined">contact_page</span></span>
+                  <span>{{ kindLabel(row.kind) }}</span>
+                </div>
+              </td>
+              <td>{{ row.name }}</td>
+              <td>{{ row.relation || '—' }}</td>
+              <td class="dp-mono">{{ row.phone || '—' }}</td>
+              <td>
+                <button type="button" class="dp-pdf" *ngIf="row.fileName" (click)="openStored(row.id)" [title]="row.fileName">
+                  <span class="material-symbols-outlined" aria-hidden="true">picture_as_pdf</span>
+                  Ver PDF
+                </button>
+                <span class="dp-muted" *ngIf="!row.fileName">—</span>
+              </td>
+              <td class="is-end">
+                <div class="dp-actions">
+                  <button type="button" class="dp-icon" aria-label="Editar referencia" title="Editar" (click)="openEditReference(row)">
+                    <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                  </button>
+                  <button type="button" class="dp-icon is-danger" aria-label="Quitar referencia" title="Quitar" (click)="remove(row.id)">
+                    <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="dp-empty" *ngIf="!visibleReferences().length">
+        <span class="material-symbols-outlined" aria-hidden="true">contact_page</span>
+        <p>{{ draft.references.length ? 'Sin referencias en esta vista' : 'No hay referencias' }}</p>
+        <p class="dp-muted">{{ draft.references.length ? 'No hay registros que coincidan con la búsqueda.' : 'Agrega una referencia laboral o personal.' }}</p>
+      </div>
+      <footer class="dp-foot">
+        <span>Mostrando {{ visibleReferences().length }} registro{{ visibleReferences().length === 1 ? '' : 's' }}</span>
+        <span>El respaldo PDF es opcional</span>
+      </footer>
+    </section>
+  </div>
+</ng-container>
+
+<ng-template #experienceFormTpl>
+    <div class="dp-fly" (click)="closeModal()">
+      <div class="dp-sheet dp-fly-sheet" role="dialog" aria-modal="true" aria-labelledby="xpTitle" (click)="$event.stopPropagation()">
+        <header class="dp-sheet-head">
+          <div>
+            <h2 id="xpTitle">{{ editingId ? 'Editar experiencia' : 'Agregar experiencia' }}</h2>
+            <p>Registra un trabajo anterior de {{ employeeName || 'este trabajador' }}<span *ngIf="employeeCedula"> (CI: {{ employeeCedula }})</span>.</p>
+          </div>
+          <button type="button" class="dp-sheet-close" aria-label="Cerrar ventana" (click)="closeModal()" [disabled]="saving">
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
+          </button>
+        </header>
+        <form id="xpForm" (ngSubmit)="save()">
+          <fieldset>
+            <legend>Datos del trabajo</legend>
+            <div class="dp-grid">
+              <div>
+                <label for="xpCargo">Cargo <span class="dp-req">*</span></label>
+                <input id="xpCargo" [(ngModel)]="experienceForm.role" name="cargo" maxlength="120" required />
+              </div>
+              <div>
+                <label for="xpEmpresa">Empresa <span class="dp-req">*</span></label>
+                <input id="xpEmpresa" [(ngModel)]="experienceForm.company" name="empresa" maxlength="160" required />
+              </div>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Periodo</legend>
+            <div class="dp-grid">
+              <div>
+                <label for="xpDesde">Desde</label>
+                <input id="xpDesde" type="month" [(ngModel)]="experienceForm.from" name="desde" />
+              </div>
+              <div>
+                <label for="xpHasta">Hasta</label>
+                <input id="xpHasta" type="month" [(ngModel)]="experienceForm.to" name="hasta" />
+              </div>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend class="is-plain">Descripción</legend>
+            <textarea id="xpDesc" rows="3" maxlength="400" [(ngModel)]="experienceForm.description" name="descripcion"></textarea>
+          </fieldset>
+          <fieldset>
+            <legend class="is-plain">Respaldo PDF</legend>
+            <label class="dp-drop" for="xpFile">
+              <span class="dp-drop-ico" aria-hidden="true"><span class="material-symbols-outlined">cloud_upload</span></span>
+              <span class="dp-drop-copy">
+                <span>{{ experienceFileTitle() }}</span>
+                <span>{{ experienceFileHint() }}</span>
+              </span>
+              <span class="dp-drop-btn">Elegir archivo</span>
+              <input id="xpFile" class="dp-sr" type="file" accept="application/pdf,.pdf" (change)="pickFile($event)" />
+            </label>
+            <button type="button" class="dp-clear" *ngIf="currentFileName() !== 'Sin archivo'" (click)="clearPendingFile()">Quitar archivo</button>
+            <p class="dp-error" *ngIf="fileError">{{ fileError }}</p>
+          </fieldset>
+        </form>
+        <footer class="dp-sheet-foot">
+          <span><span class="dp-req">*</span> Cargo y empresa son obligatorios</span>
+          <div>
+            <button type="button" class="dp-btn" (click)="closeModal()" [disabled]="saving">Cancelar</button>
+            <button type="submit" form="xpForm" class="dp-btn dp-btn--primary" [disabled]="saving || !experienceForm.role.trim() || !experienceForm.company.trim()">
+              <span class="material-symbols-outlined" aria-hidden="true">save</span>
+              {{ saving ? 'Guardando...' : 'Guardar' }}
+            </button>
+          </div>
+        </footer>
+      </div>
+    </div>
+  </ng-template>
+
+  <ng-template #educationFormTpl>
+    <div class="dp-fly" (click)="closeModal()">
+      <div class="dp-sheet dp-fly-sheet" role="dialog" aria-modal="true" aria-labelledby="eduTitle" (click)="$event.stopPropagation()">
+        <header class="dp-sheet-head">
+          <div>
+            <h2 id="eduTitle">{{ editingId ? 'Editar formación' : 'Agregar formación' }}</h2>
+            <p>Registra un estudio de {{ employeeName || 'este trabajador' }}<span *ngIf="employeeCedula"> (CI: {{ employeeCedula }})</span>.</p>
+          </div>
+          <button type="button" class="dp-sheet-close" aria-label="Cerrar ventana" (click)="closeModal()" [disabled]="saving">
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
+          </button>
+        </header>
+        <form id="eduForm" (ngSubmit)="save()">
+          <fieldset>
+            <legend>Datos del estudio</legend>
+            <div class="dp-grid">
+              <div>
+                <label for="eduTitulo">Título <span class="dp-req">*</span></label>
+                <input id="eduTitulo" [(ngModel)]="educationForm.title" name="titulo" maxlength="160" required />
+              </div>
+              <div>
+                <label for="eduInst">Institución <span class="dp-req">*</span></label>
+                <input id="eduInst" [(ngModel)]="educationForm.institution" name="institucion" maxlength="160" required />
+              </div>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend class="is-plain">Año</legend>
+            <input id="eduAnio" [(ngModel)]="educationForm.year" name="anio" maxlength="4" inputmode="numeric" placeholder="Ej. 2024" />
+          </fieldset>
+          <fieldset>
+            <legend class="is-plain">Respaldo PDF</legend>
+            <label class="dp-drop" for="eduFile">
+              <span class="dp-drop-ico" aria-hidden="true"><span class="material-symbols-outlined">cloud_upload</span></span>
+              <span class="dp-drop-copy">
+                <span>{{ experienceFileTitle() }}</span>
+                <span>{{ experienceFileHint() }}</span>
+              </span>
+              <span class="dp-drop-btn">Elegir archivo</span>
+              <input id="eduFile" class="dp-sr" type="file" accept="application/pdf,.pdf" (change)="pickFile($event)" />
+            </label>
+            <button type="button" class="dp-clear" *ngIf="currentFileName() !== 'Sin archivo'" (click)="clearPendingFile()">Quitar archivo</button>
+            <p class="dp-error" *ngIf="fileError">{{ fileError }}</p>
+          </fieldset>
+        </form>
+        <footer class="dp-sheet-foot">
+          <span><span class="dp-req">*</span> Título e institución son obligatorios</span>
+          <div>
+            <button type="button" class="dp-btn" (click)="closeModal()" [disabled]="saving">Cancelar</button>
+            <button type="submit" form="eduForm" class="dp-btn dp-btn--primary" [disabled]="saving || !educationForm.title.trim() || !educationForm.institution.trim()">
+              <span class="material-symbols-outlined" aria-hidden="true">save</span>
+              {{ saving ? 'Guardando...' : 'Guardar' }}
+            </button>
+          </div>
+        </footer>
+      </div>
+    </div>
+  </ng-template>
+
+  <ng-template #skillFormTpl>
+    <div class="dp-fly" (click)="closeModal()">
+      <div class="dp-sheet dp-fly-sheet" role="dialog" aria-modal="true" aria-labelledby="skTitle" (click)="$event.stopPropagation()">
+        <header class="dp-sheet-head">
+          <div>
+            <h2 id="skTitle">{{ editingId ? 'Editar habilidad' : 'Agregar habilidad' }}</h2>
+            <p>Registra una habilidad de {{ employeeName || 'este trabajador' }}<span *ngIf="employeeCedula"> (CI: {{ employeeCedula }})</span>.</p>
+          </div>
+          <button type="button" class="dp-sheet-close" aria-label="Cerrar ventana" (click)="closeModal()" [disabled]="saving">
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
+          </button>
+        </header>
+        <form id="skForm" (ngSubmit)="save()">
+          <fieldset>
+            <legend>Datos de la habilidad</legend>
+            <label for="skArea">Área <span class="dp-req">*</span></label>
+            <input id="skArea" [(ngModel)]="skillForm.area" name="area" maxlength="180" placeholder="Escriba el área" required />
+          </fieldset>
+          <fieldset>
+            <legend class="is-plain">Detalle <span class="dp-req">*</span></legend>
+            <textarea id="skDetail" rows="3" maxlength="300" [(ngModel)]="skillForm.detail" name="detalle" required></textarea>
+          </fieldset>
+          <fieldset>
+            <legend class="is-plain">Respaldo PDF</legend>
+            <label class="dp-drop" for="skFile">
+              <span class="dp-drop-ico" aria-hidden="true"><span class="material-symbols-outlined">cloud_upload</span></span>
+              <span class="dp-drop-copy">
+                <span>{{ experienceFileTitle() }}</span>
+                <span>{{ experienceFileHint() }}</span>
+              </span>
+              <span class="dp-drop-btn">Elegir archivo</span>
+              <input id="skFile" class="dp-sr" type="file" accept="application/pdf,.pdf" (change)="pickFile($event)" />
+            </label>
+            <button type="button" class="dp-clear" *ngIf="currentFileName() !== 'Sin archivo'" (click)="clearPendingFile()">Quitar archivo</button>
+            <p class="dp-error" *ngIf="fileError">{{ fileError }}</p>
+          </fieldset>
+        </form>
+        <footer class="dp-sheet-foot">
+          <span><span class="dp-req">*</span> Área y detalle son obligatorios</span>
+          <div>
+            <button type="button" class="dp-btn" (click)="closeModal()" [disabled]="saving">Cancelar</button>
+            <button type="submit" form="skForm" class="dp-btn dp-btn--primary" [disabled]="saving || !skillForm.area.trim() || !skillForm.detail.trim()">
+              <span class="material-symbols-outlined" aria-hidden="true">save</span>
+              {{ saving ? 'Guardando...' : 'Guardar' }}
+            </button>
+          </div>
+        </footer>
+      </div>
+    </div>
+  </ng-template>
+
+  <ng-template #referenceFormTpl>
+    <div class="dp-fly" (click)="closeModal()">
+      <div class="dp-sheet dp-fly-sheet" role="dialog" aria-modal="true" aria-labelledby="refTitle" (click)="$event.stopPropagation()">
+        <header class="dp-sheet-head">
+          <div>
+            <h2 id="refTitle">{{ editingId ? 'Editar referencia' : 'Agregar referencia' }}</h2>
+            <p>Registra una referencia de {{ employeeName || 'este trabajador' }}<span *ngIf="employeeCedula"> (CI: {{ employeeCedula }})</span>.</p>
+          </div>
+          <button type="button" class="dp-sheet-close" aria-label="Cerrar ventana" (click)="closeModal()" [disabled]="saving">
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
+          </button>
+        </header>
+        <form id="refForm" (ngSubmit)="save()">
+          <fieldset>
+            <legend>Datos de la referencia</legend>
+            <div class="dp-grid">
+              <div>
+                <label for="refTipo">Tipo</label>
+                <select id="refTipo" [(ngModel)]="referenceForm.kind" name="tipo">
+                  <option value="laboral">Laboral</option>
+                  <option value="personal">Personal</option>
+                </select>
+              </div>
+              <div>
+                <label for="refNombre">Nombre <span class="dp-req">*</span></label>
+                <input id="refNombre" [(ngModel)]="referenceForm.name" name="nombre" maxlength="140" required />
+              </div>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Contacto</legend>
+            <div class="dp-grid">
+              <div>
+                <label for="refRel">Relación</label>
+                <input id="refRel" [(ngModel)]="referenceForm.relation" name="relacion" maxlength="140" placeholder="Cargo, empresa o parentesco" />
+              </div>
+              <div>
+                <label for="refTel">Teléfono</label>
+                <input id="refTel" [(ngModel)]="referenceForm.phone" name="telefono" maxlength="40" />
+              </div>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend class="is-plain">Respaldo PDF</legend>
+            <label class="dp-drop" for="refFile">
+              <span class="dp-drop-ico" aria-hidden="true"><span class="material-symbols-outlined">cloud_upload</span></span>
+              <span class="dp-drop-copy">
+                <span>{{ experienceFileTitle() }}</span>
+                <span>{{ experienceFileHint() }}</span>
+              </span>
+              <span class="dp-drop-btn">Elegir archivo</span>
+              <input id="refFile" class="dp-sr" type="file" accept="application/pdf,.pdf" (change)="pickFile($event)" />
+            </label>
+            <button type="button" class="dp-clear" *ngIf="currentFileName() !== 'Sin archivo'" (click)="clearPendingFile()">Quitar archivo</button>
+            <p class="dp-error" *ngIf="fileError">{{ fileError }}</p>
+          </fieldset>
+        </form>
+        <footer class="dp-sheet-foot">
+          <span><span class="dp-req">*</span> El nombre es obligatorio</span>
+          <div>
+            <button type="button" class="dp-btn" (click)="closeModal()" [disabled]="saving">Cancelar</button>
+            <button type="submit" form="refForm" class="dp-btn dp-btn--primary" [disabled]="saving || !referenceForm.name.trim()">
+              <span class="material-symbols-outlined" aria-hidden="true">save</span>
+              {{ saving ? 'Guardando...' : 'Guardar' }}
+            </button>
+          </div>
+        </footer>
+      </div>
+    </div>
+  </ng-template>
+
+  <ng-template #formTpl>
+    <div class="hv-modal" (click)="closeModal()">
+      <div class="hv-modal__dialog" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+        <div class="hv-modal__header">
+          <h2>{{ editingId ? 'Editar' : addLabel() }}</h2>
+          <button type="button" (click)="closeModal()" aria-label="Cerrar">×</button>
+        </div>
+        <div class="hv-modal__body">
+          <ng-container *ngIf="section === 'experience'">
+            <label>Cargo<input [(ngModel)]="experienceForm.role" maxlength="120"></label>
+            <label>Empresa<input [(ngModel)]="experienceForm.company" maxlength="160"></label>
+            <div class="hv-modal__grid">
+              <label>Desde<input type="month" [(ngModel)]="experienceForm.from"></label>
+              <label>Hasta<input type="month" [(ngModel)]="experienceForm.to"></label>
+            </div>
+            <label>Descripción<textarea rows="3" maxlength="400" [(ngModel)]="experienceForm.description"></textarea></label>
+          </ng-container>
+          <ng-container *ngIf="section === 'education'">
+            <label>Título<input [(ngModel)]="educationForm.title" maxlength="160"></label>
+            <label>Institución<input [(ngModel)]="educationForm.institution" maxlength="160"></label>
+            <label>Año<input [(ngModel)]="educationForm.year" maxlength="4" inputmode="numeric"></label>
+          </ng-container>
+          <ng-container *ngIf="section === 'skills'">
+            <label>Área<input [(ngModel)]="skillForm.area" maxlength="180" placeholder="Escriba el área"></label>
+            <label>Detalle<textarea rows="3" maxlength="300" [(ngModel)]="skillForm.detail"></textarea></label>
+          </ng-container>
+          <ng-container *ngIf="section === 'references'">
+            <label>Tipo
+              <select [(ngModel)]="referenceForm.kind">
+                <option value="laboral">Laboral</option>
+                <option value="personal">Personal</option>
+              </select>
+            </label>
+            <label>Nombre<input [(ngModel)]="referenceForm.name" maxlength="140"></label>
+            <label>Relación<input [(ngModel)]="referenceForm.relation" maxlength="140" placeholder="Cargo, empresa o parentesco"></label>
+            <label>Teléfono<input [(ngModel)]="referenceForm.phone" maxlength="40"></label>
+          </ng-container>
+          <div class="hv-modal__file">
+            <label>Respaldo PDF, opcional
+              <input type="file" accept="application/pdf,.pdf" (change)="pickFile($event)">
+            </label>
+            <span>{{ currentFileName() }}</span>
+            <button type="button" *ngIf="currentFileName() !== 'Sin archivo'" (click)="clearPendingFile()">Quitar archivo</button>
+          </div>
+          <p class="hv-modal__error" *ngIf="fileError">{{ fileError }}</p>
+        </div>
+        <div class="hv-modal__footer">
+          <button type="button" class="is-ghost" (click)="closeModal()">Cancelar</button>
+          <button type="button" class="is-primary" (click)="save()">Guardar</button>
+        </div>
+      </div>
+    </div>
+  </ng-template>

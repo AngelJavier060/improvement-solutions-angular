@@ -3,7 +3,7 @@
     <header class="ed-cv-bar ed-cv-no-print">
       <div class="ed-cv-bar-left">
         <span class="material-symbols-outlined" aria-hidden="true">description</span>
-        <h1 class="ed-cv-bar-title" id="edCvTitle">Curriculum Vitae</h1>
+        <h1 class="ed-cv-bar-title" id="edCvTitle">Hoja de vida</h1>
       </div>
       <div class="ed-cv-bar-actions">
         <button type="button" class="ed-cv-btn ed-cv-btn--primary" (click)="downloadPdf()" [disabled]="loading">
@@ -18,141 +18,188 @@
     </header>
 
     <div class="ed-cv-scroll">
-      <div class="ed-cv-sheet" *ngIf="profile as emp">
-        <section class="ed-cv-hero">
-          <img class="ed-cv-photo" [src]="photoUrl(emp)" [alt]="'Foto de ' + fullName(emp)" (error)="onImgError($event)" />
-          <div class="ed-cv-hero-main">
-            <div class="ed-cv-name-row">
-              <h2 class="ed-cv-name">{{ fullName(emp) | capitalize }}</h2>
-              <span class="ed-cv-status" [class.is-ok]="emp.active !== false" [class.is-muted]="emp.active === false">
-                {{ emp.active === false ? 'Inactivo' : 'Activo' }}
-              </span>
-            </div>
-            <p class="ed-cv-role">{{ emp.positionName || '—' }}</p>
-            <div class="ed-cv-chips">
-              <span class="ed-cv-chip">
-                <span class="material-symbols-outlined" aria-hidden="true">badge</span>
-                Cédula: {{ emp.cedula || '—' }}
-              </span>
-              <span class="ed-cv-chip">
-                <span class="material-symbols-outlined" aria-hidden="true">mail</span>
-                {{ emp.email || '—' }}
-              </span>
-            </div>
+      <p class="ed-cv-loading ed-cv-no-print" *ngIf="loading">Cargando hoja de vida...</p>
+      <article class="ed-cv-sheet" *ngIf="profile as emp">
+        <div class="ed-cv-classbar">
+          <div class="ed-cv-classbar-left">
+            <span class="ed-cv-dot" aria-hidden="true"></span>
+            <span>Ficha interna del empleado · Uso confidencial RR.HH.</span>
           </div>
-          <div class="ed-cv-company">{{ emp.businessName || '—' }}</div>
-        </section>
-
-        <div class="ed-cv-cols">
-          <section>
-            <h3 class="ed-cv-h">
-              <span class="material-symbols-outlined" aria-hidden="true">person</span>
-              Información Personal
-            </h3>
-            <div class="ed-cv-grid">
-              <div>
-                <p class="ed-cv-label">Nombres</p>
-                <p class="ed-cv-value">{{ emp.nombres || emp.name || '—' }}</p>
-              </div>
-              <div>
-                <p class="ed-cv-label">Apellidos</p>
-                <p class="ed-cv-value">{{ emp.apellidos || '—' }}</p>
-              </div>
-              <div>
-                <p class="ed-cv-label">Fecha Nacimiento</p>
-                <p class="ed-cv-value">{{ emp.dateBirth | dateDmy }}</p>
-              </div>
-              <div>
-                <p class="ed-cv-label">Género</p>
-                <p class="ed-cv-value">{{ emp.genderName || '—' }}</p>
-              </div>
-              <div>
-                <p class="ed-cv-label">Estado Civil</p>
-                <p class="ed-cv-value">{{ emp.civilStatusName || '—' }}</p>
-              </div>
-              <div>
-                <p class="ed-cv-label">Tipo Sangre</p>
-                <p class="ed-cv-value">{{ emp.tipoSangre || '—' }}</p>
-              </div>
-              <div class="ed-cv-span2">
-                <p class="ed-cv-label">Dirección</p>
-                <p class="ed-cv-value">{{ emp.direccionDomiciliaria || emp.address || '—' }}</p>
-              </div>
-              <div class="ed-cv-span2">
-                <p class="ed-cv-label">Nivel Educación</p>
-                <p class="ed-cv-value">{{ emp.nivelEducacion || emp.degreeName || '—' }}</p>
-              </div>
-            </div>
-          </section>
-
-          <section>
-            <h3 class="ed-cv-h">
-              <span class="material-symbols-outlined" aria-hidden="true">work</span>
-              Información de Empresa
-            </h3>
-            <div class="ed-cv-grid">
-              <div class="ed-cv-span2">
-                <p class="ed-cv-label">Empresa</p>
-                <p class="ed-cv-value">{{ companyLine(emp) }}</p>
-              </div>
-              <div>
-                <p class="ed-cv-label">Cargo</p>
-                <p class="ed-cv-value">{{ emp.positionName || '—' }}</p>
-              </div>
-              <div>
-                <p class="ed-cv-label">Departamento</p>
-                <p class="ed-cv-value">{{ emp.departmentName || '—' }}</p>
-              </div>
-              <div>
-                <p class="ed-cv-label">Tipo Contrato</p>
-                <p class="ed-cv-value">{{ emp.contractTypeName || '—' }}</p>
-              </div>
-              <div>
-                <p class="ed-cv-label">Fecha Ingreso</p>
-                <p class="ed-cv-value">{{ emp.fechaIngreso | dateDmy }}</p>
-              </div>
-              <div class="ed-cv-span2">
-                <p class="ed-cv-label">Código IESS</p>
-                <p class="ed-cv-value">{{ emp.codigoIess || '—' }}</p>
-              </div>
-            </div>
-          </section>
+          <div class="ed-cv-nums">Emisión PDF: {{ issuedOn() }} · Código: EMP-{{ emp.cedula || '—' }}</div>
         </div>
 
-        <section>
+        <header class="ed-cv-head">
+          <div class="ed-cv-identity">
+            <img class="ed-cv-photo" [src]="photoUrl(emp)" [alt]="'Foto de ' + fullName(emp)" (error)="onImgError($event)" />
+            <div>
+              <div class="ed-cv-name-row">
+                <h2 class="ed-cv-name">{{ fullName(emp) | capitalize }}</h2>
+                <span class="ed-cv-status" [class.is-muted]="emp.active === false">
+                  {{ emp.active === false ? 'Inactivo' : 'Activo' }}
+                </span>
+              </div>
+              <p class="ed-cv-role">{{ roleLine(emp) }}</p>
+              <div class="ed-cv-chips">
+                <span class="ed-cv-chip">
+                  <span class="material-symbols-outlined" aria-hidden="true">badge</span>
+                  Cédula: <strong>{{ emp.cedula || '—' }}</strong>
+                </span>
+                <span class="ed-cv-chip">
+                  <span class="material-symbols-outlined" aria-hidden="true">call</span>
+                  {{ emp.phone || '—' }}
+                </span>
+                <span class="ed-cv-chip">
+                  <span class="material-symbols-outlined" aria-hidden="true">mail</span>
+                  {{ emp.email || '—' }}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="ed-cv-seal">
+            <img *ngIf="companyLogo" class="ed-cv-seal-logo" [src]="companyLogo" alt="" (error)="companyLogo = ''" />
+            <svg *ngIf="!companyLogo" class="ed-cv-seal-mark" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+              <circle cx="20" cy="20" r="18" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2.5 1.5"></circle>
+              <circle cx="20" cy="20" r="13.5" stroke="currentColor" stroke-width="1.2"></circle>
+              <path d="M14.5 20.5L18.2 24L25.8 16.2" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path>
+            </svg>
+            <div>
+              <div class="ed-cv-seal-name">{{ companyName || emp.businessName || '—' }}</div>
+              <div class="ed-cv-seal-ruc ed-cv-nums">RUC {{ companyRuc || businessRuc || '—' }}</div>
+            </div>
+          </div>
+        </header>
+
+        <section class="ed-cv-cols avoid-break">
+          <div>
+            <h3 class="ed-cv-h">
+              <span class="material-symbols-outlined" aria-hidden="true">person</span>
+              Información personal
+            </h3>
+            <dl class="ed-cv-grid">
+              <div>
+                <dt>Nombres</dt>
+                <dd>{{ emp.nombres || emp.name || '—' }}</dd>
+              </div>
+              <div>
+                <dt>Apellidos</dt>
+                <dd>{{ emp.apellidos || '—' }}</dd>
+              </div>
+              <div>
+                <dt>Fecha nacimiento</dt>
+                <dd class="ed-cv-nums">{{ emp.dateBirth | dateDmy }}</dd>
+              </div>
+              <div>
+                <dt>Género</dt>
+                <dd>{{ emp.genderName || '—' }}</dd>
+              </div>
+              <div>
+                <dt>Estado civil</dt>
+                <dd>{{ emp.civilStatusName || '—' }}</dd>
+              </div>
+              <div>
+                <dt>Tipo de sangre</dt>
+                <dd class="ed-cv-blood">{{ emp.tipoSangre || '—' }}</dd>
+              </div>
+              <div>
+                <dt>Teléfono celular</dt>
+                <dd class="ed-cv-nums">{{ emp.phone || '—' }}</dd>
+              </div>
+              <div>
+                <dt>Nivel de educación</dt>
+                <dd>{{ emp.nivelEducacion || emp.degreeName || '—' }}</dd>
+              </div>
+              <div class="ed-cv-span2">
+                <dt>Dirección</dt>
+                <dd>{{ emp.direccionDomiciliaria || emp.address || '—' }}</dd>
+              </div>
+              <div class="ed-cv-span2 ed-cv-emergency">
+                <dt>Contacto de emergencia (solo ficha interna)</dt>
+                <dd class="ed-cv-nums">{{ emergencyLine(emp) }}</dd>
+              </div>
+            </dl>
+          </div>
+
+          <div>
+            <h3 class="ed-cv-h">
+              <span class="material-symbols-outlined" aria-hidden="true">business_center</span>
+              Información de empresa
+            </h3>
+            <dl class="ed-cv-grid">
+              <div class="ed-cv-span2">
+                <dt>Razón social</dt>
+                <dd class="is-strong">{{ companyName || emp.businessName || '—' }}</dd>
+              </div>
+              <div>
+                <dt>RUC</dt>
+                <dd class="ed-cv-nums">{{ companyRuc || businessRuc || '—' }}</dd>
+              </div>
+              <div>
+                <dt>Código IESS</dt>
+                <dd class="ed-cv-nums">{{ emp.codigoIess || '—' }}</dd>
+              </div>
+              <div>
+                <dt>Cargo</dt>
+                <dd>{{ emp.positionName || '—' }}</dd>
+              </div>
+              <div>
+                <dt>Departamento</dt>
+                <dd>{{ emp.departmentName || '—' }}</dd>
+              </div>
+              <div>
+                <dt>Tipo de contrato</dt>
+                <dd class="is-strong">{{ emp.contractTypeName || '—' }}</dd>
+              </div>
+              <div>
+                <dt>Fecha de ingreso</dt>
+                <dd class="ed-cv-nums">{{ emp.fechaIngreso | dateDmy }}</dd>
+              </div>
+            </dl>
+            <div class="ed-cv-profile">
+              <h4>Perfil profesional</h4>
+              <p *ngIf="sheetProfile(emp); else noProfile">{{ sheetProfile(emp) }}</p>
+              <ng-template #noProfile><p class="is-empty">Sin perfil profesional.</p></ng-template>
+            </div>
+          </div>
+        </section>
+
+        <section class="ed-cv-block avoid-break">
           <h3 class="ed-cv-h">
-            <span class="material-symbols-outlined" aria-hidden="true">history</span>
-            Historial Laboral
+            <span class="material-symbols-outlined" aria-hidden="true">medical_services</span>
+            Salud ocupacional
           </h3>
-          <div class="ed-cv-table-wrap" *ngIf="movements.length; else noMoves">
+          <div class="ed-cv-table-wrap" *ngIf="exams.length; else noExams">
             <table class="ed-cv-table">
               <thead>
                 <tr>
-                  <th>Fecha efectiva</th>
+                  <th>Certificado</th>
                   <th>Tipo</th>
-                  <th>Motivo / notas</th>
+                  <th>Emisión</th>
+                  <th>Vencimiento</th>
+                  <th>Vigencia</th>
                 </tr>
               </thead>
               <tbody>
-                <tr *ngFor="let mv of movements">
-                  <td>{{ mv.effectiveDate | dateDmy }}</td>
+                <tr *ngFor="let exam of exams" [class.is-soon]="examClass(exam.expiryDate) === 'is-soon'" [class.is-expired]="examClass(exam.expiryDate) === 'is-expired'">
                   <td>
-                    <span class="ed-cv-pill" [ngClass]="movementClass(mv.movementType)">{{ movementLabel(mv.movementType) }}</span>
+                    <div>{{ exam.title || '—' }}</div>
+                    <div class="ed-cv-note" *ngIf="exam.detail">{{ exam.detail }}</div>
                   </td>
-                  <td>{{ mv.reason || '—' }}</td>
+                  <td>{{ examTypeLabel(exam.examType) }}</td>
+                  <td class="ed-cv-nums">{{ exam.issueDate | dateDmy }}</td>
+                  <td class="ed-cv-nums">{{ exam.expiryDate | dateDmy }}</td>
+                  <td><span class="ed-cv-pill" [ngClass]="examClass(exam.expiryDate)">{{ expiryStatus(exam.expiryDate) }}</span></td>
                 </tr>
               </tbody>
             </table>
           </div>
-          <ng-template #noMoves>
-            <div class="ed-cv-empty">Sin movimientos registrados</div>
-          </ng-template>
+          <ng-template #noExams><div class="ed-cv-empty">No hay certificado médico registrado.</div></ng-template>
         </section>
 
-        <section>
+        <section class="ed-cv-block avoid-break">
           <h3 class="ed-cv-h">
             <span class="material-symbols-outlined" aria-hidden="true">folder_open</span>
-            Documentos y Certificaciones
+            Documentos
           </h3>
           <div class="ed-cv-table-wrap" *ngIf="documents.length; else noDocs">
             <table class="ed-cv-table">
@@ -166,82 +213,163 @@
                 </tr>
               </thead>
               <tbody>
-                <tr *ngFor="let d of documents">
+                <tr *ngFor="let d of documents" [class.is-soon]="expiryClass(d.end_date) === 'is-soon'" [class.is-expired]="expiryClass(d.end_date) === 'is-expired'">
                   <td>{{ d.type_document.name || '—' }}</td>
-                  <td>{{ d.start_date | dateDmy }}</td>
-                  <td>{{ d.end_date | dateDmy }}</td>
-                  <td>
-                    <span class="ed-cv-pill" [ngClass]="expiryClass(d.end_date)">{{ expiryStatus(d.end_date) }}</span>
-                  </td>
+                  <td class="ed-cv-nums">{{ d.start_date | dateDmy }}</td>
+                  <td class="ed-cv-nums">{{ d.end_date | dateDmy }}</td>
+                  <td><span class="ed-cv-pill" [ngClass]="expiryClass(d.end_date)">{{ expiryStatus(d.end_date) }}</span></td>
                   <td>{{ d.description || '—' }}</td>
                 </tr>
               </tbody>
             </table>
           </div>
-          <ng-template #noDocs>
-            <div class="ed-cv-empty">No hay documentos</div>
-          </ng-template>
+          <ng-template #noDocs><div class="ed-cv-empty">No hay documentos</div></ng-template>
         </section>
 
-        <div class="ed-cv-split">
-          <section>
+        <section class="ed-cv-split avoid-break">
+          <div>
             <h3 class="ed-cv-h">
               <span class="material-symbols-outlined" aria-hidden="true">school</span>
               Cursos y certificaciones
             </h3>
             <div class="ed-cv-table-wrap" *ngIf="courses.length; else noCourses">
-              <table class="ed-cv-table">
+              <table class="ed-cv-table ed-cv-table--tight">
                 <thead>
                   <tr>
                     <th>Curso</th>
                     <th>Emisión</th>
-                    <th>Vencimiento</th>
+                    <th>Venc.</th>
+                    <th>Vigencia</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr *ngFor="let c of courses">
                     <td>{{ c.course.name || '—' }}</td>
-                    <td>{{ c.issue_date | dateDmy }}</td>
-                    <td>{{ c.expiry_date | dateDmy }}</td>
+                    <td class="ed-cv-nums">{{ c.issue_date | dateDmy }}</td>
+                    <td class="ed-cv-nums">{{ c.expiry_date | dateDmy }}</td>
+                    <td><span class="ed-cv-pill" [ngClass]="expiryClass(c.expiry_date)">{{ expiryStatus(c.expiry_date) }}</span></td>
                   </tr>
                 </tbody>
               </table>
             </div>
-            <ng-template #noCourses>
-              <div class="ed-cv-empty">No hay cursos/certificaciones</div>
-            </ng-template>
-          </section>
-          <section>
+            <ng-template #noCourses><div class="ed-cv-empty">No hay cursos</div></ng-template>
+          </div>
+          <div>
             <h3 class="ed-cv-h">
               <span class="material-symbols-outlined" aria-hidden="true">credit_card</span>
               Tarjetas del empleado
             </h3>
             <div class="ed-cv-table-wrap" *ngIf="cards.length; else noCards">
-              <table class="ed-cv-table">
+              <table class="ed-cv-table ed-cv-table--tight">
                 <thead>
                   <tr>
                     <th>Tarjeta</th>
                     <th>Emisión</th>
-                    <th>Vencimiento</th>
+                    <th>Venc.</th>
+                    <th>Vigencia</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr *ngFor="let r of cards">
-                    <td>{{ r.card.name || '—' }}</td>
-                    <td>{{ r.issue_date | dateDmy }}</td>
-                    <td>{{ r.expiry_date | dateDmy }}</td>
+                    <td class="is-strong">{{ r.card.name || '—' }}</td>
+                    <td class="ed-cv-nums">{{ r.issue_date | dateDmy }}</td>
+                    <td class="ed-cv-nums">{{ r.expiry_date | dateDmy }}</td>
+                    <td><span class="ed-cv-pill" [ngClass]="expiryClass(r.expiry_date)">{{ expiryStatus(r.expiry_date) }}</span></td>
                   </tr>
                 </tbody>
               </table>
             </div>
-            <ng-template #noCards>
-              <div class="ed-cv-empty">No hay tarjetas</div>
-            </ng-template>
-          </section>
-        </div>
+            <ng-template #noCards><div class="ed-cv-empty">No hay tarjetas</div></ng-template>
+          </div>
+        </section>
 
-        <p class="ed-cv-loading" *ngIf="loading">Cargando hoja de vida...</p>
-      </div>
+        <section class="ed-cv-block avoid-break">
+          <h3 class="ed-cv-h">
+            <span class="material-symbols-outlined" aria-hidden="true">work_history</span>
+            Experiencia laboral previa
+          </h3>
+          <div class="ed-cv-cards" *ngIf="resume.experience.length; else noExperience">
+            <article *ngFor="let row of resume.experience">
+              <div class="ed-cv-card-top">
+                <span class="is-strong">{{ row.role }}</span>
+                <span class="ed-cv-nums ed-cv-muted">{{ monthLabel(row.from) }} – {{ row.to ? monthLabel(row.to) : 'Actual' }}</span>
+              </div>
+              <div class="ed-cv-card-company">{{ row.company }}</div>
+              <p *ngIf="row.description">{{ row.description }}</p>
+            </article>
+          </div>
+          <ng-template #noExperience><div class="ed-cv-empty">Sin experiencia previa</div></ng-template>
+        </section>
+
+        <section class="ed-cv-split avoid-break">
+          <div>
+            <h3 class="ed-cv-h">
+              <span class="material-symbols-outlined" aria-hidden="true">menu_book</span>
+              Formación académica
+            </h3>
+            <div class="ed-cv-edu" *ngIf="resume.education.length; else noEducation">
+              <article *ngFor="let row of resume.education; let first = first" [class.is-first]="first">
+                <div class="is-strong">{{ row.title }}</div>
+                <div class="ed-cv-muted">{{ row.institution }}<span *ngIf="row.year"> · <span class="ed-cv-nums">{{ row.year }}</span></span></div>
+              </article>
+            </div>
+            <ng-template #noEducation><div class="ed-cv-empty">Sin formación detallada</div></ng-template>
+          </div>
+          <div>
+            <h3 class="ed-cv-h">
+              <span class="material-symbols-outlined" aria-hidden="true">build</span>
+              Habilidades técnicas
+            </h3>
+            <dl class="ed-cv-skills" *ngIf="skillGroups().length; else noSkills">
+              <div *ngFor="let group of skillGroups()">
+                <dt>{{ group.label }}:</dt>
+                <dd>{{ group.text }}</dd>
+              </div>
+            </dl>
+            <ng-template #noSkills><div class="ed-cv-empty">Sin habilidades cargadas</div></ng-template>
+          </div>
+        </section>
+
+        <section class="ed-cv-split ed-cv-split--last avoid-break">
+          <div>
+            <h3 class="ed-cv-h">
+              <span class="material-symbols-outlined" aria-hidden="true">contacts</span>
+              Referencias laborales
+            </h3>
+            <div *ngIf="laboralRefs().length; else noLaboral">
+              <article class="ed-cv-ref" *ngFor="let row of laboralRefs()">
+                <div>
+                  <div class="is-strong">{{ row.name }}</div>
+                  <div class="ed-cv-muted">{{ row.relation || '—' }}</div>
+                </div>
+                <div class="ed-cv-nums">{{ row.phone || '—' }}</div>
+              </article>
+            </div>
+            <ng-template #noLaboral><div class="ed-cv-empty">Sin referencias laborales</div></ng-template>
+          </div>
+          <div>
+            <h3 class="ed-cv-h">
+              <span class="material-symbols-outlined" aria-hidden="true">group</span>
+              Referencias personales
+            </h3>
+            <div *ngIf="personalRefs().length; else noPersonal">
+              <article class="ed-cv-ref" *ngFor="let row of personalRefs()">
+                <div>
+                  <div class="is-strong">{{ row.name }}</div>
+                  <div class="ed-cv-muted">{{ row.relation || '—' }}</div>
+                </div>
+                <div class="ed-cv-nums">{{ row.phone || '—' }}</div>
+              </article>
+            </div>
+            <ng-template #noPersonal><div class="ed-cv-empty">Sin referencias personales</div></ng-template>
+          </div>
+        </section>
+
+        <footer class="ed-cv-foot">
+          <span>Documento interno confidencial · Departamento de Talento Humano</span>
+          <span class="ed-cv-nums">{{ companyName || emp.businessName || 'Empresa' }}</span>
+        </footer>
+      </article>
     </div>
   </div>
 </ng-template>

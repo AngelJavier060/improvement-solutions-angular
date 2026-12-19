@@ -1,114 +1,228 @@
-<div class="employee-cards">
-  <div class="d-flex justify-content-between align-items-center mb-3">
-    <h5 class="mb-0">Tarjetas del empleado</h5>
-    <div class="d-flex align-items-center gap-3">
-      <button class="btn btn-sm btn-outline-secondary" (click)="loadCards()">
-        <i class="fas fa-sync-alt"></i> Recargar
+<div class="employee-cards dp">
+  <div class="dp-head">
+    <div class="dp-title">
+      <span class="dp-mark" aria-hidden="true"><span class="material-symbols-outlined">badge</span></span>
+      <div>
+        <h2>Tarjetas</h2>
+        <p>Número, vigencia y archivos PDF del expediente del colaborador.</p>
+      </div>
+    </div>
+    <button type="button" class="dp-btn" (click)="openWorkers.emit()">
+      <span class="material-symbols-outlined" aria-hidden="true">groups</span>
+      Listado de trabajadores
+    </button>
+  </div>
+
+  <section class="dp-person" aria-label="Resumen del colaborador">
+    <div class="dp-person-main">
+      <img *ngIf="showPhoto()" class="dp-photo" [src]="employeePhoto" [alt]="'Foto de ' + (employeeName || 'trabajador')" (error)="photoFailed = true" />
+      <span *ngIf="!showPhoto()" class="dp-avatar" aria-hidden="true">{{ workerInitials() }}</span>
+      <div class="dp-person-copy">
+        <div class="dp-person-name">
+          <h3>{{ employeeName || 'Trabajador' }}</h3>
+          <span class="dp-pill is-bad" *ngIf="statusCount('expired')">
+            <span class="dp-dot"></span>
+            {{ statusCount('expired') }} tarjeta{{ statusCount('expired') === 1 ? '' : 's' }} caducada{{ statusCount('expired') === 1 ? '' : 's' }}
+          </span>
+          <span class="dp-pill is-ok" *ngIf="!statusCount('expired') && statusCount('all')">
+            <span class="dp-dot"></span>
+            Al día
+          </span>
+        </div>
+        <div class="dp-facts">
+          <span class="dp-fact dp-mono">
+            <span class="material-symbols-outlined" aria-hidden="true">badge</span>
+            CI: {{ employeeCedula || '—' }}
+          </span>
+          <span class="dp-fact" *ngIf="cleanMeta(employeePosition)">
+            <span class="material-symbols-outlined" aria-hidden="true">work</span>
+            {{ employeePosition }}
+          </span>
+          <span class="dp-fact" *ngIf="workplaceLine()">
+            <span class="material-symbols-outlined" aria-hidden="true">apartment</span>
+            {{ workplaceLine() }}
+          </span>
+          <span class="dp-fact" *ngIf="cleanMeta(employeeEmail)">
+            <span class="material-symbols-outlined" aria-hidden="true">mail</span>
+            {{ employeeEmail }}
+          </span>
+        </div>
+      </div>
+    </div>
+    <div class="dp-person-actions">
+      <button type="button" class="dp-btn" (click)="loadCards()">
+        <span class="material-symbols-outlined" aria-hidden="true">refresh</span>
+        Recargar
+      </button>
+      <button type="button" class="dp-btn dp-btn--primary" *ngIf="canWrite" (click)="openUpload()">
+        <span class="material-symbols-outlined" aria-hidden="true">upload_file</span>
+        Subir tarjeta
       </button>
     </div>
-  </div>
+  </section>
 
-  <div class="card mb-3" *ngIf="canWrite">
-    <div class="card-body">
-      <div class="row g-3 align-items-end">
-        <div class="col-md-4">
-          <label class="form-label">Tarjeta</label>
-          <select class="form-select" [(ngModel)]="selectedCardId">
-            <option value="">Seleccione</option>
-            <option *ngFor="let c of availableCards()" [value]="c.id">{{ c.name }}</option>
-          </select>
-          <div class="form-text" *ngIf="catalog.length && !availableCards().length">
-            Todas las tarjetas ya están subidas. Solo vuelven al listado si caducan (para renovar) o si se eliminan.
+  <section class="dp-panel" aria-label="Tarjetas del empleado">
+    <div class="dp-toolbar">
+      <div class="dp-toolbar-left">
+        <h3>Tarjetas del empleado</h3>
+        <div class="dp-tabs" role="tablist" aria-label="Filtrar tarjetas por vigencia">
+          <button type="button" role="tab" [class.is-on]="cardFilter === 'all'" (click)="cardFilter = 'all'">Todos ({{ statusCount('all') }})</button>
+          <button type="button" role="tab" [class.is-on]="cardFilter === 'expired'" (click)="cardFilter = 'expired'">Caducados ({{ statusCount('expired') }})</button>
+          <button type="button" role="tab" [class.is-on]="cardFilter === 'valid'" (click)="cardFilter = 'valid'">Vigentes ({{ statusCount('valid') }})</button>
+        </div>
+      </div>
+      <label class="dp-search">
+        <span class="material-symbols-outlined" aria-hidden="true">search</span>
+        <input type="search" [(ngModel)]="cardQuery" placeholder="Buscar por tarjeta, número u observación..." aria-label="Buscar tarjeta" />
+      </label>
+    </div>
+    <div class="dp-loading" *ngIf="loading">Cargando tarjetas...</div>
+    <div class="dp-scroll" *ngIf="!loading && visibleCards().length">
+      <table>
+        <thead>
+          <tr>
+            <th>Tarjeta</th>
+            <th>Número</th>
+            <th>Emisión</th>
+            <th>Vencimiento</th>
+            <th>Vigencia</th>
+            <th>Días</th>
+            <th>Observaciones</th>
+            <th>Archivo</th>
+            <th class="is-end">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let r of visibleCards()">
+            <td>
+              <div class="dp-type">
+                <span class="dp-type-ico" aria-hidden="true"><span class="material-symbols-outlined">badge</span></span>
+                <span>{{ r.card.name }}</span>
+              </div>
+            </td>
+            <td class="dp-mono">{{ r.card_number || '—' }}</td>
+            <td class="dp-mono">{{ r.issue_date | dateDmy }}</td>
+            <td class="dp-mono" [class.is-bad]="getExpiryStatus(r.expiry_date) === 'Caducado'">{{ r.expiry_date | dateDmy }}</td>
+            <td>
+              <span class="dp-pill" [ngClass]="pillClass(r.expiry_date)">
+                <span class="dp-dot"></span>
+                {{ getExpiryStatus(r.expiry_date) }}
+              </span>
+            </td>
+            <td class="dp-mono" [class.is-bad]="getExpiryStatus(r.expiry_date) === 'Caducado'">{{ daysLabel(r.expiry_date) }}</td>
+            <td>{{ r.observations || '—' }}</td>
+            <td>
+              <ng-container *ngIf="r.files?.length; else nofiles">
+                <button type="button" class="dp-pdf" *ngFor="let f of r.files" (click)="openFile(f)" [title]="f.file_name || 'Ver PDF'">
+                  <span class="material-symbols-outlined" aria-hidden="true">picture_as_pdf</span>
+                  Ver PDF
+                </button>
+              </ng-container>
+              <ng-template #nofiles><span class="dp-muted">—</span></ng-template>
+            </td>
+            <td class="is-end">
+              <div class="dp-actions" *ngIf="canWrite">
+                <button type="button" class="dp-renew" (click)="openRenewConfirm(r)">
+                  <span class="material-symbols-outlined" aria-hidden="true">autorenew</span>
+                  Renovar
+                </button>
+                <button type="button" class="dp-icon" aria-label="Editar tarjeta" title="Editar" (click)="openEdit(r)">
+                  <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                </button>
+                <button type="button" class="dp-icon is-danger" aria-label="Eliminar tarjeta" title="Eliminar" (click)="deleteCard(r)">
+                  <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                </button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="dp-empty" *ngIf="!loading && !visibleCards().length">
+      <span class="material-symbols-outlined" aria-hidden="true">badge</span>
+      <p>Sin tarjetas en esta vista</p>
+      <p class="dp-muted">No hay registros que coincidan con el filtro aplicado.</p>
+    </div>
+    <footer class="dp-foot">
+      <span>Mostrando {{ visibleCards().length }} tarjeta{{ visibleCards().length === 1 ? '' : 's' }}</span>
+      <span *ngIf="statusCount('expired')">Las tarjetas caducadas requieren renovación</span>
+    </footer>
+  </section>
+
+  <ng-template #uploadFormTpl>
+    <div class="dp-fly" (click)="closeUpload()">
+      <div class="dp-sheet dp-fly-sheet" role="dialog" aria-modal="true" aria-labelledby="cardUploadTitle" (click)="$event.stopPropagation()">
+        <header class="dp-sheet-head">
+          <div>
+            <h2 id="cardUploadTitle">Subir tarjeta</h2>
+            <p>Registra una tarjeta de {{ employeeName || 'este trabajador' }}<span *ngIf="employeeCedula"> (CI: {{ employeeCedula }})</span>.</p>
           </div>
-        </div>
-        <div class="col-md-4">
-          <label class="form-label">Número de tarjeta</label>
-          <input type="text" class="form-control" [(ngModel)]="cardNumber" placeholder="Opcional" />
-        </div>
-        <div class="col-md-2">
-          <label class="form-label">Fecha emisión</label>
-          <input type="date" class="form-control" [(ngModel)]="issueDate" />
-        </div>
-        <div class="col-md-2">
-          <label class="form-label">Fecha expiración</label>
-          <input type="date" class="form-control" [(ngModel)]="expiryDate" />
-        </div>
-        <div class="col-md-12">
-          <label class="form-label">Observaciones</label>
-          <textarea class="form-control" rows="2" [(ngModel)]="observations" placeholder="Opcional"></textarea>
-        </div>
-        <div class="col-md-6">
-          <label class="form-label">Archivos (PDF)</label>
-          <input type="file" class="form-control" accept="application/pdf" (change)="onFilesSelected($event)" multiple />
-        </div>
-        <div class="col-md-6 text-end">
-          <button type="button" class="btn btn-primary" (click)="createCard()" [disabled]="saving">
-            <i class="fas" [ngClass]="saving ? 'fa-spinner fa-spin' : 'fa-upload'"></i>
-            {{ saving ? 'Guardando...' : 'Subir registro' }}
+          <button type="button" class="dp-sheet-close" aria-label="Cerrar ventana" (click)="closeUpload()" [disabled]="saving">
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
           </button>
-        </div>
-        <div class="col-12" *ngIf="error">
-          <div class="alert alert-danger py-2">{{ error }}</div>
-        </div>
+        </header>
+        <form id="cardUploadForm" (ngSubmit)="createCard()">
+          <fieldset>
+            <legend>Datos de la tarjeta</legend>
+            <div class="dp-grid">
+              <div>
+                <label for="cardTipo">Tarjeta <span class="dp-req">*</span></label>
+                <select id="cardTipo" [(ngModel)]="selectedCardId" name="tarjeta" required>
+                  <option value="">Seleccione</option>
+                  <option *ngFor="let c of availableCards()" [value]="c.id">{{ c.name }}</option>
+                </select>
+                <p class="dp-hint" *ngIf="catalog.length && !availableCards().length">
+                  Todas las tarjetas ya están subidas. Solo vuelven al listado si caducan (para renovar) o si se eliminan.
+                </p>
+              </div>
+              <div>
+                <label for="cardNumero">Número de tarjeta</label>
+                <input id="cardNumero" [(ngModel)]="cardNumber" name="numero" placeholder="Opcional" />
+              </div>
+            </div>
+            <label for="cardObs">Observaciones</label>
+            <textarea id="cardObs" rows="2" [(ngModel)]="observations" name="observaciones" placeholder="Opcional"></textarea>
+          </fieldset>
+          <fieldset>
+            <legend>Vigencia</legend>
+            <div class="dp-grid">
+              <div>
+                <label for="cardEmision">Fecha de emisión</label>
+                <input id="cardEmision" type="date" [(ngModel)]="issueDate" name="emision" />
+              </div>
+              <div>
+                <label for="cardExpira">Fecha de expiración</label>
+                <input id="cardExpira" type="date" [(ngModel)]="expiryDate" name="expira" />
+              </div>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend class="is-plain">Archivos de la tarjeta (PDF)</legend>
+            <label class="dp-drop" for="cardFiles">
+              <span class="dp-drop-ico" aria-hidden="true"><span class="material-symbols-outlined">cloud_upload</span></span>
+              <span class="dp-drop-copy">
+                <span>{{ filePrimary() }}</span>
+                <span>{{ fileSecondary() }}</span>
+              </span>
+              <span class="dp-drop-btn">Elegir archivos</span>
+              <input id="cardFiles" class="dp-sr" type="file" accept="application/pdf,.pdf" multiple (change)="onFilesSelected($event)" />
+            </label>
+            <p class="dp-error" *ngIf="error">{{ error }}</p>
+          </fieldset>
+        </form>
+        <footer class="dp-sheet-foot">
+          <span><span class="dp-req">*</span> La tarjeta es obligatoria</span>
+          <div>
+            <button type="button" class="dp-btn" (click)="closeUpload()" [disabled]="saving">Cancelar</button>
+            <button type="submit" form="cardUploadForm" class="dp-btn dp-btn--primary" [disabled]="saving || !selectedCardId">
+              <span class="material-symbols-outlined" aria-hidden="true">upload</span>
+              {{ saving ? 'Guardando...' : 'Subir tarjeta' }}
+            </button>
+          </div>
+        </footer>
       </div>
     </div>
-  </div>
-
-  <div class="card">
-    <div class="card-body p-0">
-      <div *ngIf="loading" class="text-center py-4">Cargando tarjetas...</div>
-      <div *ngIf="!loading && filteredCards().length === 0" class="text-center py-4 text-muted">No hay tarjetas</div>
-      <div *ngIf="!loading && filteredCards().length > 0" class="table-responsive">
-        <table class="table table-hover mb-0">
-          <thead class="table-light">
-            <tr>
-              <th>Tarjeta</th>
-              <th>Número</th>
-              <th>Emisión</th>
-              <th>Vencimiento</th>
-              <th>Vigencia</th>
-              <th>Días</th>
-              <th>Observaciones</th>
-              <th>Archivos</th>
-              <th class="text-end">Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let r of filteredCards()">
-              <td>{{ r.card.name }}</td>
-              <td>{{ r.card_number || '-' }}</td>
-              <td>{{ r.issue_date | dateDmy }}</td>
-              <td>{{ r.expiry_date | dateDmy }}</td>
-              <td>
-                <span class="badge" [ngClass]="getExpiryBadgeClass(r.expiry_date)">{{ getExpiryStatus(r.expiry_date) }}</span>
-              </td>
-              <td>{{ getDaysLeft(r.expiry_date) }}</td>
-              <td>{{ r.observations || '-' }}</td>
-              <td>
-                <ng-container *ngIf="r.files && r.files.length > 0; else nofiles">
-                  <button type="button" class="btn btn-link p-0 me-2" *ngFor="let f of r.files" (click)="openFile(f)" [title]="f.file_name || 'Visualizar'">
-                    <i class="far fa-file-pdf"></i>
-                  </button>
-                </ng-container>
-                <ng-template #nofiles>-</ng-template>
-              </td>
-              <td class="text-end" *ngIf="canWrite">
-                <button class="btn btn-sm btn-outline-secondary me-2" (click)="openEdit(r)" title="Editar">
-                  <i class="fas fa-edit"></i>
-                </button>
-                <button class="btn btn-sm btn-outline-primary me-2" (click)="openRenewConfirm(r)" title="Renovar">
-                  <i class="fas fa-sync"></i>
-                </button>
-                <button class="btn btn-sm btn-outline-danger" (click)="deleteCard(r)" title="Eliminar">
-                  <i class="fas fa-trash"></i>
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </div>
+  </ng-template>
 
   <!-- Confirmación de renovación -->
   <div class="ed-renew-layer" *ngIf="showRenewConfirm">

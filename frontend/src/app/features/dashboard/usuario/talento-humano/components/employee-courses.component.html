@@ -1,117 +1,235 @@
-<div class="employee-courses">
-  <div class="d-flex justify-content-between align-items-center mb-3">
-    <h5 class="mb-0">Cursos y certificaciones</h5>
-    <div class="d-flex align-items-center gap-3">
-      <button class="btn btn-sm btn-outline-secondary" (click)="loadCourses()">
-        <i class="fas fa-sync-alt"></i> Recargar
+<div class="employee-courses dp">
+  <div class="dp-head">
+    <div class="dp-title">
+      <span class="dp-mark" aria-hidden="true"><span class="material-symbols-outlined">school</span></span>
+      <div>
+        <h2>Cursos y certificaciones</h2>
+        <p>Vigencia, horas, calificación y archivos PDF del expediente del colaborador.</p>
+      </div>
+    </div>
+    <button type="button" class="dp-btn" (click)="openWorkers.emit()">
+      <span class="material-symbols-outlined" aria-hidden="true">groups</span>
+      Listado de trabajadores
+    </button>
+  </div>
+
+  <section class="dp-person" aria-label="Resumen del colaborador">
+    <div class="dp-person-main">
+      <img *ngIf="showPhoto()" class="dp-photo" [src]="employeePhoto" [alt]="'Foto de ' + (employeeName || 'trabajador')" (error)="photoFailed = true" />
+      <span *ngIf="!showPhoto()" class="dp-avatar" aria-hidden="true">{{ workerInitials() }}</span>
+      <div class="dp-person-copy">
+        <div class="dp-person-name">
+          <h3>{{ employeeName || 'Trabajador' }}</h3>
+          <span class="dp-pill is-bad" *ngIf="statusCount('expired')">
+            <span class="dp-dot"></span>
+            {{ statusCount('expired') }} curso{{ statusCount('expired') === 1 ? '' : 's' }} caducado{{ statusCount('expired') === 1 ? '' : 's' }}
+          </span>
+          <span class="dp-pill is-ok" *ngIf="!statusCount('expired') && statusCount('all')">
+            <span class="dp-dot"></span>
+            Al día
+          </span>
+        </div>
+        <div class="dp-facts">
+          <span class="dp-fact dp-mono">
+            <span class="material-symbols-outlined" aria-hidden="true">badge</span>
+            CI: {{ employeeCedula || '—' }}
+          </span>
+          <span class="dp-fact" *ngIf="cleanMeta(employeePosition)">
+            <span class="material-symbols-outlined" aria-hidden="true">work</span>
+            {{ employeePosition }}
+          </span>
+          <span class="dp-fact" *ngIf="workplaceLine()">
+            <span class="material-symbols-outlined" aria-hidden="true">apartment</span>
+            {{ workplaceLine() }}
+          </span>
+          <span class="dp-fact" *ngIf="cleanMeta(employeeEmail)">
+            <span class="material-symbols-outlined" aria-hidden="true">mail</span>
+            {{ employeeEmail }}
+          </span>
+        </div>
+      </div>
+    </div>
+    <div class="dp-person-actions">
+      <button type="button" class="dp-btn" (click)="loadCourses()">
+        <span class="material-symbols-outlined" aria-hidden="true">refresh</span>
+        Recargar
+      </button>
+      <button type="button" class="dp-btn dp-btn--primary" *ngIf="canWrite" (click)="openUpload()">
+        <span class="material-symbols-outlined" aria-hidden="true">upload_file</span>
+        Subir curso
       </button>
     </div>
-  </div>
+  </section>
 
-  <div class="card mb-3" *ngIf="canWrite && !showRenewForm">
-    <div class="card-body">
-      <div class="row g-3 align-items-end">
-        <div class="col-md-4">
-          <label class="form-label">Curso/Certificación</label>
-          <select class="form-select" [(ngModel)]="selectedCourseId">
-            <option value="">Seleccione</option>
-            <option *ngFor="let c of catalog" [value]="c.id">{{ c.name }}</option>
-          </select>
+  <section class="dp-panel" aria-label="Cursos del empleado">
+    <div class="dp-toolbar">
+      <div class="dp-toolbar-left">
+        <h3>Cursos del empleado</h3>
+        <div class="dp-tabs" role="tablist" aria-label="Filtrar cursos por vigencia">
+          <button type="button" role="tab" [class.is-on]="courseFilter === 'all'" (click)="courseFilter = 'all'">Todos ({{ statusCount('all') }})</button>
+          <button type="button" role="tab" [class.is-on]="courseFilter === 'expired'" (click)="courseFilter = 'expired'">Caducados ({{ statusCount('expired') }})</button>
+          <button type="button" role="tab" [class.is-on]="courseFilter === 'valid'" (click)="courseFilter = 'valid'">Vigentes ({{ statusCount('valid') }})</button>
         </div>
-        <div class="col-md-2">
-          <label class="form-label">Fecha emisión</label>
-          <input type="date" class="form-control" [(ngModel)]="issueDate" />
-        </div>
-        <div class="col-md-2">
-          <label class="form-label">Fecha expiración</label>
-          <input type="date" class="form-control" [(ngModel)]="expiryDate" />
-        </div>
-        <div class="col-md-2">
-          <label class="form-label">Horas</label>
-          <input type="number" min="0" class="form-control" [(ngModel)]="hours" />
-        </div>
-        <div class="col-md-2">
-          <label class="form-label">Calificación</label>
-          <input type="text" class="form-control" [(ngModel)]="score" />
-        </div>
-        <div class="col-md-12">
-          <label class="form-label">Observaciones</label>
-          <textarea class="form-control" rows="2" [(ngModel)]="observations" placeholder="Opcional"></textarea>
-        </div>
-        <div class="col-md-6">
-          <label class="form-label">Archivos (PDF)</label>
-          <input type="file" class="form-control" accept="application/pdf" (change)="onFilesSelected($event)" multiple />
-        </div>
-        <div class="col-md-6 text-end">
-          <button type="button" class="btn btn-primary" (click)="createCourse()" [disabled]="saving">
-            <i class="fas" [ngClass]="saving ? 'fa-spinner fa-spin' : 'fa-upload'"></i>
-            {{ saving ? 'Guardando...' : 'Subir registro' }}
+      </div>
+      <label class="dp-search">
+        <span class="material-symbols-outlined" aria-hidden="true">search</span>
+        <input type="search" [(ngModel)]="courseQuery" placeholder="Buscar por curso u observación..." aria-label="Buscar curso" />
+      </label>
+    </div>
+    <div class="dp-loading" *ngIf="loading">Cargando cursos...</div>
+    <div class="dp-scroll" *ngIf="!loading && visibleCourses().length">
+      <table>
+        <thead>
+          <tr>
+            <th>Curso</th>
+            <th>Emisión</th>
+            <th>Vencimiento</th>
+            <th>Vigencia</th>
+            <th>Días</th>
+            <th>Horas</th>
+            <th>Calif.</th>
+            <th>Observaciones</th>
+            <th>Archivo</th>
+            <th class="is-end">Acciones</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let c of visibleCourses()">
+            <td>
+              <div class="dp-type">
+                <span class="dp-type-ico" aria-hidden="true"><span class="material-symbols-outlined">school</span></span>
+                <span>{{ c.course.name }}</span>
+              </div>
+            </td>
+            <td class="dp-mono">{{ c.issue_date | dateDmy }}</td>
+            <td class="dp-mono" [class.is-bad]="getExpiryStatus(c.expiry_date) === 'Caducado'">{{ c.expiry_date | dateDmy }}</td>
+            <td>
+              <span class="dp-pill" [ngClass]="pillClass(c.expiry_date)">
+                <span class="dp-dot"></span>
+                {{ getExpiryStatus(c.expiry_date) }}
+              </span>
+            </td>
+            <td class="dp-mono" [class.is-bad]="getExpiryStatus(c.expiry_date) === 'Caducado'">{{ daysLabel(c.expiry_date) }}</td>
+            <td>{{ c.hours || '—' }}</td>
+            <td>{{ c.score || '—' }}</td>
+            <td>{{ c.observations || '—' }}</td>
+            <td>
+              <ng-container *ngIf="c.files?.length; else nofiles">
+                <button type="button" class="dp-pdf" *ngFor="let f of c.files" (click)="openFile(f)" [title]="f.file_name || 'Ver PDF'">
+                  <span class="material-symbols-outlined" aria-hidden="true">picture_as_pdf</span>
+                  Ver PDF
+                </button>
+              </ng-container>
+              <ng-template #nofiles><span class="dp-muted">—</span></ng-template>
+            </td>
+            <td class="is-end">
+              <div class="dp-actions" *ngIf="canWrite">
+                <button type="button" class="dp-renew" (click)="openRenewConfirm(c)">
+                  <span class="material-symbols-outlined" aria-hidden="true">autorenew</span>
+                  Renovar
+                </button>
+                <button type="button" class="dp-icon" aria-label="Editar curso" title="Editar" (click)="openEdit(c)">
+                  <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                </button>
+                <button type="button" class="dp-icon is-danger" aria-label="Eliminar curso" title="Eliminar" (click)="deleteCourse(c)">
+                  <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                </button>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="dp-empty" *ngIf="!loading && !visibleCourses().length">
+      <span class="material-symbols-outlined" aria-hidden="true">school</span>
+      <p>Sin cursos en esta vista</p>
+      <p class="dp-muted">No hay registros que coincidan con el filtro aplicado.</p>
+    </div>
+    <footer class="dp-foot">
+      <span>Mostrando {{ visibleCourses().length }} curso{{ visibleCourses().length === 1 ? '' : 's' }}</span>
+      <span *ngIf="statusCount('expired')">Los cursos caducados requieren renovación</span>
+    </footer>
+  </section>
+
+  <ng-template #uploadFormTpl>
+    <div class="dp-fly" (click)="closeUpload()">
+      <div class="dp-sheet dp-fly-sheet" role="dialog" aria-modal="true" aria-labelledby="courseUploadTitle" (click)="$event.stopPropagation()">
+        <header class="dp-sheet-head">
+          <div>
+            <h2 id="courseUploadTitle">Subir curso</h2>
+            <p>Registra un curso o certificación de {{ employeeName || 'este trabajador' }}<span *ngIf="employeeCedula"> (CI: {{ employeeCedula }})</span>.</p>
+          </div>
+          <button type="button" class="dp-sheet-close" aria-label="Cerrar ventana" (click)="closeUpload()" [disabled]="saving">
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
           </button>
-        </div>
-        <div class="col-12" *ngIf="error">
-          <div class="alert alert-danger py-2">{{ error }}</div>
-        </div>
+        </header>
+        <form id="courseUploadForm" (ngSubmit)="createCourse()">
+          <fieldset>
+            <legend>Datos del curso</legend>
+            <div class="dp-grid">
+              <div>
+                <label for="courseTipo">Curso/Certificación <span class="dp-req">*</span></label>
+                <select id="courseTipo" [(ngModel)]="selectedCourseId" name="curso" required>
+                  <option value="">Seleccione</option>
+                  <option *ngFor="let c of catalog" [value]="c.id">{{ c.name }}</option>
+                </select>
+              </div>
+              <div>
+                <label for="courseHoras">Horas</label>
+                <input id="courseHoras" type="number" min="0" [(ngModel)]="hours" name="horas" />
+              </div>
+            </div>
+            <div class="dp-grid">
+              <div>
+                <label for="courseCalif">Calificación</label>
+                <input id="courseCalif" [(ngModel)]="score" name="calificacion" />
+              </div>
+              <div>
+                <label for="courseObs">Observaciones</label>
+                <input id="courseObs" [(ngModel)]="observations" name="observaciones" placeholder="Opcional" />
+              </div>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Vigencia</legend>
+            <div class="dp-grid">
+              <div>
+                <label for="courseEmision">Fecha de emisión</label>
+                <input id="courseEmision" type="date" [(ngModel)]="issueDate" name="emision" />
+              </div>
+              <div>
+                <label for="courseExpira">Fecha de expiración</label>
+                <input id="courseExpira" type="date" [(ngModel)]="expiryDate" name="expira" />
+              </div>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend class="is-plain">Archivos del curso (PDF)</legend>
+            <label class="dp-drop" for="courseFiles">
+              <span class="dp-drop-ico" aria-hidden="true"><span class="material-symbols-outlined">cloud_upload</span></span>
+              <span class="dp-drop-copy">
+                <span>{{ filePrimary() }}</span>
+                <span>{{ fileSecondary() }}</span>
+              </span>
+              <span class="dp-drop-btn">Elegir archivos</span>
+              <input id="courseFiles" class="dp-sr" type="file" accept="application/pdf,.pdf" multiple (change)="onFilesSelected($event)" />
+            </label>
+            <p class="dp-error" *ngIf="error">{{ error }}</p>
+          </fieldset>
+        </form>
+        <footer class="dp-sheet-foot">
+          <span><span class="dp-req">*</span> El curso es obligatorio</span>
+          <div>
+            <button type="button" class="dp-btn" (click)="closeUpload()" [disabled]="saving">Cancelar</button>
+            <button type="submit" form="courseUploadForm" class="dp-btn dp-btn--primary" [disabled]="saving || !selectedCourseId">
+              <span class="material-symbols-outlined" aria-hidden="true">upload</span>
+              {{ saving ? 'Guardando...' : 'Subir curso' }}
+            </button>
+          </div>
+        </footer>
       </div>
     </div>
-  </div>
-
-  <div class="card">
-    <div class="card-body p-0">
-      <div *ngIf="loading" class="text-center py-4">Cargando cursos...</div>
-      <div *ngIf="!loading && filteredCourses().length === 0" class="text-center py-4 text-muted">No hay cursos/certificaciones</div>
-      <div *ngIf="!loading && filteredCourses().length > 0" class="table-responsive">
-        <table class="table table-hover mb-0">
-          <thead class="table-light">
-            <tr>
-              <th>Curso</th>
-              <th>Emisión</th>
-              <th>Vencimiento</th>
-              <th>Vigencia</th>
-              <th>Días</th>
-              <th>Horas</th>
-              <th>Calif.</th>
-              <th>Observaciones</th>
-              <th>Archivos</th>
-              <th class="text-end">Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr *ngFor="let c of filteredCourses()">
-              <td>{{ c.course.name }}</td>
-              <td>{{ c.issue_date | dateDmy }}</td>
-              <td>{{ c.expiry_date | dateDmy }}</td>
-              <td>
-                <span class="badge" [ngClass]="getExpiryBadgeClass(c.expiry_date)">{{ getExpiryStatus(c.expiry_date) }}</span>
-              </td>
-              <td>{{ getDaysLeft(c.expiry_date) }}</td>
-              <td>{{ c.hours || '-' }}</td>
-              <td>{{ c.score || '-' }}</td>
-              <td>{{ c.observations || '-' }}</td>
-              <td>
-                <ng-container *ngIf="c.files && c.files.length > 0; else nofiles">
-                  <button type="button" class="btn btn-link p-0 me-2" *ngFor="let f of c.files" (click)="openFile(f)" [title]="f.file_name || 'Visualizar'">
-                    <i class="far fa-file-pdf"></i>
-                  </button>
-                </ng-container>
-                <ng-template #nofiles>-</ng-template>
-              </td>
-              <td class="text-end" *ngIf="canWrite">
-                <button class="btn btn-sm btn-outline-secondary me-2" (click)="openEdit(c)" title="Editar">
-                  <i class="fas fa-edit"></i>
-                </button>
-                <button class="btn btn-sm btn-outline-primary me-2" (click)="openRenewConfirm(c)" title="Renovar">
-                  <i class="fas fa-sync"></i>
-                </button>
-                <button class="btn btn-sm btn-outline-danger" (click)="deleteCourse(c)" title="Eliminar">
-                  <i class="fas fa-trash"></i>
-                </button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-  </div>
+  </ng-template>
 
   <!-- Confirmación de renovación -->
   <div class="ed-renew-layer" *ngIf="showRenewConfirm">

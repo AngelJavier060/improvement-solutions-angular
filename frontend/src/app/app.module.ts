@@ -141,6 +141,11 @@ import { FileService } from './services/file.service';
       },
       
       {
+        path: 'usuario/:ruc/medico',
+        loadComponent: () => import('./features/usuario/medico/medico.component').then(m => m.MedicoComponent),
+        canActivate: [AuthGuard]
+      },
+      {
         path: 'usuario/:ruc/calidad',
         loadComponent: () => import('./features/usuario/calidad/calidad-layout.component').then(m => m.CalidadLayoutComponent),
         canActivate: [AuthGuard],

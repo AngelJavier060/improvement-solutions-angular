@@ -405,3 +405,334 @@ html:has(.talento-humano-container.th-theme-indigo) {
     border-color: #44474e;
   }
 }
+
+/* Expediente: documentos, experiencia, formación, habilidades, referencias, cursos y tarjetas.
+   Cada modo pinta solo sus colores. Claro no hereda oscuro ni panel. */
+
+html:has(.talento-humano-container:not(.th-theme-dark):not(.th-theme-panel):not(.th-theme-indigo)) {
+  .dp { color: #1b1b1e; }
+  .dp h2,
+  .dp h3,
+  .dp-person-name h3,
+  .dp-fly-sheet h2 { color: #0f172a; }
+  .dp-title p,
+  .dp-sheet-head p,
+  .dp-facts,
+  .dp-mono,
+  .dp-muted,
+  .dp-empty,
+  .dp-loading,
+  .dp-foot,
+  .dp-hint,
+  .dp-sheet legend,
+  .dp th,
+  .dp-search .material-symbols-outlined { color: #44474e; }
+  .dp-mark,
+  .dp-avatar { background: #031635; color: #ffffff; }
+  .dp-btn {
+    background: #ffffff;
+    color: #031635;
+    border-color: #c5c6cf;
+  }
+  .dp-btn--primary {
+    background: #2563eb;
+    border-color: #2563eb;
+    color: #ffffff;
+  }
+  .dp-person,
+  .dp-panel,
+  .dp-sheet,
+  .dp-pdf,
+  .dp-renew,
+  .dp-icon,
+  .dp-tabs button.is-on,
+  .dp-sheet input,
+  .dp-sheet select,
+  .dp-sheet textarea,
+  .dp-search input { background: #ffffff; color: #1b1b1e; border-color: #c5c6cf; }
+  .dp-sheet legend.is-plain,
+  .dp-tabs button.is-on { color: #0f172a; }
+  .dp th,
+  .dp-tabs,
+  .dp-foot,
+  .dp-type-ico,
+  .dp-drop,
+  .dp-sheet-foot { background: #f5f3f6; }
+  .dp-type-ico { color: #031635; }
+  .dp-person,
+  .dp-panel,
+  .dp-sheet,
+  .dp-pdf,
+  .dp-renew,
+  .dp-icon,
+  .dp-tabs,
+  .dp-drop { border-color: #c5c6cf; }
+  .dp-toolbar,
+  .dp td,
+  .dp-foot,
+  .dp-sheet-head,
+  .dp-sheet-foot,
+  .dp-sheet fieldset + fieldset { border-color: #c5c6cf; }
+  .dp-pill { background: #f5f3f6; color: #44474e; }
+  .dp-pill.is-bad,
+  .dp-pill.is-expired { background: #ffdad6; color: #93000a; }
+  .dp-pill.is-ok { background: #dcfce7; color: #14532d; }
+  .dp-pill.is-soon { background: #fef3c7; color: #78350f; }
+  .dp-mono.is-bad,
+  .dp-icon.is-danger,
+  .dp-req { color: #ba1a1a; }
+  .dp-icon { color: #44474e; }
+  .dp tr:hover td { background: #f5f3f6; }
+}
+
+html:has(.talento-humano-container.th-theme-dark) {
+  .dp { color: #f1f5f9; color-scheme: dark; }
+  .dp h2,
+  .dp h3,
+  .dp-person-name h3,
+  .dp-fly-sheet h2,
+  .dp-sheet legend.is-plain,
+  .dp-tabs button.is-on { color: #ffffff; }
+  .dp-title p,
+  .dp-sheet-head p,
+  .dp-facts,
+  .dp-mono,
+  .dp-muted,
+  .dp-empty,
+  .dp-loading,
+  .dp-foot,
+  .dp-hint,
+  .dp-sheet legend,
+  .dp-sheet label,
+  .dp th,
+  .dp-search .material-symbols-outlined,
+  .dp-icon { color: #94a3b8; }
+  .dp-mark { background: #1b2740; color: #38bdf8; }
+  .dp-avatar { background: #1b2740; color: #ffffff; }
+  .dp-btn {
+    background: #131b2e;
+    color: #f1f5f9;
+    border-color: #1f2d47;
+  }
+  .dp-btn--primary {
+    background: #2563eb;
+    border-color: #2563eb;
+    color: #ffffff;
+  }
+  .dp-person,
+  .dp-panel,
+  .dp-sheet,
+  .dp-pdf,
+  .dp-renew,
+  .dp-icon { background: #131b2e; border-color: #1f2d47; color: #f1f5f9; }
+  .dp-icon { color: #94a3b8; }
+  .dp-pdf,
+  .dp-renew { color: #38bdf8; }
+  .dp th,
+  .dp-tabs,
+  .dp-foot,
+  .dp-type-ico,
+  .dp-drop,
+  .dp-sheet-foot,
+  .dp-tabs button.is-on { background: #1b2740; }
+  .dp-type-ico { color: #38bdf8; border-color: #1f2d47; }
+  .dp-tabs,
+  .dp-drop,
+  .dp-sheet input,
+  .dp-sheet select,
+  .dp-sheet textarea,
+  .dp-search input {
+    background: #0d1322;
+    color: #f1f5f9;
+    border-color: #1f2d47;
+  }
+  .dp-tabs button { color: #94a3b8; }
+  .dp-tabs button.is-on { background: #2563eb; color: #ffffff; }
+  .dp-toolbar,
+  .dp td,
+  .dp-foot,
+  .dp-sheet-head,
+  .dp-sheet-foot,
+  .dp-sheet fieldset + fieldset { border-color: #1f2d47; }
+  .dp-pill { background: #1b2740; color: #94a3b8; }
+  .dp-pill.is-bad,
+  .dp-pill.is-expired { background: #93000a; color: #ffb4ab; }
+  .dp-pill.is-ok { background: #14532d; color: #34d399; }
+  .dp-pill.is-soon { background: #3f2f12; color: #fbbf24; }
+  .dp-mono.is-bad,
+  .dp-icon.is-danger,
+  .dp-req { color: #ffb4ab; }
+  .dp tr:hover td { background: #1b2740; color: #f1f5f9; }
+  .dp-sheet-close { color: #f1f5f9; }
+  .dp-photo { box-shadow: 0 0 0 2px #1f2d47; }
+
+  .ed-renew,
+  .ed-rform {
+    background: #131b2e;
+    color: #f1f5f9;
+    border-color: #1f2d47;
+  }
+  .ed-renew__header,
+  .ed-renew__footer,
+  .ed-rform__header,
+  .ed-rform__footer {
+    background: #0d1322;
+    border-color: #1f2d47;
+  }
+  .ed-renew__title,
+  .ed-renew__q,
+  .ed-renew__value,
+  .ed-rform__title { color: #ffffff; }
+  .ed-renew__help,
+  .ed-renew__label,
+  .ed-rform__field label,
+  .ed-rform__file-name { color: #94a3b8; }
+  .ed-renew__icon { background: #1b2740; color: #38bdf8; }
+  .ed-renew__meta,
+  .ed-rform__alert { background: #0d1322; border-color: #1f2d47; }
+  .ed-rform__alert p,
+  .ed-rform__header .material-symbols-outlined { color: #38bdf8; }
+  .ed-renew__btn--ghost,
+  .ed-rform__btn--ghost,
+  .ed-rform__file-btn {
+    background: #131b2e;
+    color: #f1f5f9;
+    border-color: #1f2d47;
+  }
+  .ed-renew__btn--primary,
+  .ed-rform__btn--primary { background: #2563eb; color: #ffffff; }
+  .ed-rform__field input,
+  .ed-rform__field textarea,
+  .th-date__input {
+    background: #0d1322;
+    color: #f1f5f9;
+    border-color: #1f2d47;
+  }
+  .th-date__pop { background: #131b2e; color: #f1f5f9; border-color: #1f2d47; }
+  .th-date__day { color: #f1f5f9; }
+  .th-date__day.is-selected { background: #2563eb; color: #ffffff; }
+  .th-date__nav-btn,
+  .th-date__btn { color: #38bdf8; }
+}
+
+html:has(.talento-humano-container.th-theme-panel) {
+  .dp { color: #0f172a; }
+  .dp h2,
+  .dp h3,
+  .dp-person-name h3,
+  .dp-fly-sheet h2,
+  .dp-sheet legend.is-plain { color: #0f172a; }
+  .dp-title p,
+  .dp-sheet-head p,
+  .dp-facts,
+  .dp-mono,
+  .dp-muted,
+  .dp-empty,
+  .dp-loading,
+  .dp-foot,
+  .dp-hint,
+  .dp-sheet legend,
+  .dp th,
+  .dp-search .material-symbols-outlined { color: #64748b; }
+  .dp-mark,
+  .dp-avatar { background: #1e3a5f; color: #ffffff; }
+  .dp-btn {
+    background: #ffffff;
+    color: #0f172a;
+    border-color: #e6ebf2;
+    border-radius: 12px;
+  }
+  .dp-btn--primary {
+    background: #1e3a5f;
+    border-color: #1e3a5f;
+    color: #ffffff;
+  }
+  .dp-person,
+  .dp-panel,
+  .dp-sheet {
+    background: #ffffff;
+    border-color: #e6ebf2;
+    border-radius: 16px;
+    box-shadow: none;
+  }
+  .dp-pdf,
+  .dp-renew,
+  .dp-icon,
+  .dp-sheet input,
+  .dp-sheet select,
+  .dp-sheet textarea,
+  .dp-search input {
+    background: #ffffff;
+    color: #0f172a;
+    border-color: #e6ebf2;
+  }
+  .dp-pdf,
+  .dp-renew,
+  .dp-icon { border-radius: 12px; }
+  .dp th,
+  .dp-tabs,
+  .dp-foot,
+  .dp-drop,
+  .dp-sheet-foot { background: #f4f7fb; }
+  .dp-type-ico { background: #e8eef6; color: #1e3a5f; }
+  .dp-tabs,
+  .dp-drop,
+  .dp-pdf,
+  .dp-renew,
+  .dp-icon { border-color: #e6ebf2; }
+  .dp-tabs button { color: #64748b; }
+  .dp-tabs button.is-on { background: #1e3a5f; color: #ffffff; }
+  .dp-toolbar,
+  .dp td,
+  .dp-foot,
+  .dp-sheet-head,
+  .dp-sheet-foot,
+  .dp-sheet fieldset + fieldset { border-color: #e6ebf2; }
+  .dp-pill { background: #f4f7fb; color: #64748b; }
+  .dp-pill.is-bad,
+  .dp-pill.is-expired { background: #fee2e2; color: #b91c1c; }
+  .dp-pill.is-ok { background: #ecfdf5; color: #059669; }
+  .dp-pill.is-soon { background: #fffbeb; color: #f59e0b; }
+  .dp-mono.is-bad,
+  .dp-icon.is-danger,
+  .dp-req { color: #b91c1c; }
+  .dp-icon { color: #64748b; }
+  .dp tr:hover td { background: #f4f7fb; }
+  .dp-photo { box-shadow: 0 0 0 2px #e6ebf2; }
+
+  .ed-renew,
+  .ed-rform {
+    background: #ffffff;
+    color: #0f172a;
+    border-color: #e6ebf2;
+    border-radius: 16px;
+  }
+  .ed-renew__header,
+  .ed-renew__footer,
+  .ed-rform__header,
+  .ed-rform__footer {
+    background: #ffffff;
+    border-color: #e6ebf2;
+  }
+  .ed-renew__title,
+  .ed-renew__q,
+  .ed-renew__value,
+  .ed-rform__title { color: #0f172a; }
+  .ed-renew__help,
+  .ed-renew__label,
+  .ed-rform__field label,
+  .ed-rform__file-name { color: #64748b; }
+  .ed-renew__icon { background: #e8eef6; color: #1e3a5f; }
+  .ed-renew__meta { background: #f4f7fb; border-color: #e6ebf2; }
+  .ed-renew__btn--ghost,
+  .ed-rform__btn--ghost { color: #0f172a; border-color: #e6ebf2; background: #ffffff; }
+  .ed-renew__btn--primary,
+  .ed-rform__btn--primary { background: #1e3a5f; color: #ffffff; }
+  .ed-rform__field input,
+  .ed-rform__field textarea,
+  .th-date__input {
+    background: #ffffff;
+    color: #0f172a;
+    border-color: #e6ebf2;
+  }
+}

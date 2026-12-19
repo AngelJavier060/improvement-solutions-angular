@@ -130,14 +130,22 @@ export class TalentoHumanoComponent implements OnInit, OnDestroy {
     this.themeService.set(theme);
   }
 
-  isDocumentosCertificacionesActive(): boolean {
+  isDocumentacionActive(): boolean {
     return (this.router.url || '').includes('/talento-humano/employee');
   }
 
-  openDocumentosCertificaciones(event?: Event): void {
+  openDocumentacion(event?: Event): void {
     event?.preventDefault();
     if (!this.businessRuc) this.loadBusinessInfo();
     if (!this.businessRuc) return;
+    const current = (this.router.url || '').match(/\/talento-humano\/employee\/([^/?]+)/);
+    if (current?.[1]) {
+      this.router.navigate(
+        ['/usuario', this.businessRuc, 'talento-humano', 'employee', decodeURIComponent(current[1])],
+        { queryParams: { tab: 'employees' } }
+      );
+      return;
+    }
     this.employeeService.getEmployeesByBusinessRuc(this.businessRuc).subscribe({
       next: (employees) => {
         const first = (employees || []).find(e => !!e?.cedula);
@@ -150,4 +158,5 @@ export class TalentoHumanoComponent implements OnInit, OnDestroy {
       }
     });
   }
+
 }

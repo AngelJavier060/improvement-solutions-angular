@@ -181,3 +181,56 @@
   padding: 0 0.2rem;
   cursor: pointer;
 }
+
+:host-context(.th-theme-dark) {
+  .ed-hist__title,
+  .ed-hist__emp-name,
+  .ed-hist__type { color: #ffffff; }
+  .ed-hist__lead,
+  .ed-hist__extra,
+  .ed-hist__notes,
+  .ed-hist__count,
+  .ed-hist__field label,
+  .ed-hist__table th { color: #94a3b8; }
+  .ed-hist__btn-ghost,
+  .ed-hist__field input,
+  .ed-hist__field select {
+    background: #0d1322;
+    color: #f1f5f9;
+    border-color: #1f2d47;
+  }
+  .ed-hist__table-wrap { background: #131b2e; border-color: #1f2d47; }
+  .ed-hist__table th,
+  .ed-hist__emp { background: #1b2740; border-color: #1f2d47; }
+  .ed-hist__table td { border-color: #1f2d47; color: #f1f5f9; }
+  .ed-hist__badge.is-doc { background: #1b2740; color: #38bdf8; }
+  .ed-hist__badge.is-course { background: #14532d; color: #34d399; }
+  .ed-hist__badge.is-card { background: #3f2f12; color: #fbbf24; }
+  .ed-hist__pdf-btn { color: #38bdf8; }
+}
+
+:host-context(.th-theme-panel) {
+  .ed-hist__title,
+  .ed-hist__emp-name,
+  .ed-hist__type { color: #0f172a; }
+  .ed-hist__lead,
+  .ed-hist__extra,
+  .ed-hist__notes,
+  .ed-hist__count,
+  .ed-hist__field label,
+  .ed-hist__table th { color: #64748b; }
+  .ed-hist__btn-ghost,
+  .ed-hist__field input,
+  .ed-hist__field select,
+  .ed-hist__table-wrap { background: #ffffff; border-color: #e6ebf2; color: #0f172a; }
+  .ed-hist__table-wrap { border-radius: 16px; }
+  .ed-hist__btn-ghost { border-radius: 12px; }
+  .ed-hist__table th,
+  .ed-hist__emp { background: #f4f7fb; }
+  .ed-hist__table th,
+  .ed-hist__table td { border-color: #e6ebf2; }
+  .ed-hist__badge.is-doc { background: #e8eef6; color: #1e3a5f; }
+  .ed-hist__badge.is-course { background: #ecfdf5; color: #059669; }
+  .ed-hist__badge.is-card { background: #fffbeb; color: #f59e0b; }
+  .ed-hist__pdf-btn { color: #1e3a5f; }
+}

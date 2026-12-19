@@ -18,8 +18,16 @@ import { ThFilePreviewService } from '../services/th-file-preview.service';
 export class EmployeeDocumentsComponent implements OnInit, OnChanges, OnDestroy {
   @Input() employeeId!: number;
   @Input() employeeCedula!: string;
+  @Input() employeeName = '';
+  @Input() employeePhoto = '';
+  @Input() employeePosition = '';
+  @Input() employeeArea = '';
+  @Input() employeeCompany = '';
+  @Input() employeeEmail = '';
   @Output() changed = new EventEmitter<void>();
+  @Output() openWorkers = new EventEmitter<void>();
 
+  @ViewChild('uploadFormTpl') uploadFormTpl!: TemplateRef<unknown>;
   @ViewChild('renewConfirmTpl') renewConfirmTpl!: TemplateRef<unknown>;
   @ViewChild('renewFormTpl') renewFormTpl!: TemplateRef<unknown>;
   @ViewChild('editFormTpl') editFormTpl!: TemplateRef<unknown>;
@@ -39,6 +47,10 @@ export class EmployeeDocumentsComponent implements OnInit, OnChanges, OnDestroy 
   endDate: string = '';
   selectedFiles: File[] = [];
   fileError: string | null = null;
+  showUpload = false;
+  docFilter: 'all' | 'expired' | 'valid' = 'all';
+  docQuery = '';
+  photoFailed = false;
 
   // Confirmación de renovación
   showRenewConfirm = false;
@@ -84,6 +96,10 @@ export class EmployeeDocumentsComponent implements OnInit, OnChanges, OnDestroy 
 
   @HostListener('document:keydown.escape')
   onEscapeModals(): void {
+    if (this.showUpload) {
+      this.closeUpload();
+      return;
+    }
     if (this.showEditForm) {
       this.cancelEditForm();
       return;
@@ -112,6 +128,9 @@ export class EmployeeDocumentsComponent implements OnInit, OnChanges, OnDestroy 
   }
 
   ngOnChanges(changes: SimpleChanges): void {
+    if (changes['employeePhoto']) {
+      this.photoFailed = false;
+    }
     if (changes['employeeId'] || changes['employeeCedula']) {
       this.loadDocuments();
     }
@@ -196,6 +215,77 @@ export class EmployeeDocumentsComponent implements OnInit, OnChanges, OnDestroy 
   }
 
   // Lista vigente: último registro activo por tipo. El histórico vive en la pestaña Histórico.
+  openUpload(): void {
+    if (!this.canWrite) return;
+    this.error = null;
+    this.fileError = null;
+    this.showUpload = true;
+    setTimeout(() => this.openFlyOverlay(this.uploadFormTpl, () => this.closeUpload()), 0);
+  }
+
+  closeUpload(): void {
+    if (this.saving) return;
+    this.showUpload = false;
+    this.closeRenewOverlay();
+  }
+
+  statusCount(kind: 'all' | 'expired' | 'valid'): number {
+    const rows = this.filteredDocuments();
+    if (kind === 'all') return rows.length;
+    if (kind === 'expired') return rows.filter(d => this.getExpiryStatus(d.end_date) === 'Caducado').length;
+    return rows.filter(d => this.getExpiryStatus(d.end_date) !== 'Caducado').length;
+  }
+
+  visibleDocuments(): EmployeeDocumentResponse[] {
+    const q = this.docQuery.trim().toLowerCase();
+    return this.filteredDocuments().filter(d => {
+      const status = this.getExpiryStatus(d.end_date);
+      const tabOk = this.docFilter === 'all'
+        || (this.docFilter === 'expired' && status === 'Caducado')
+        || (this.docFilter === 'valid' && status !== 'Caducado');
+      const text = `${d.type_document?.name || ''} ${d.description || ''}`.toLowerCase();
+      return tabOk && (!q || text.includes(q));
+    });
+  }
+
+  workerInitials(): string {
+    const parts = this.employeeName.trim().split(/\s+/).filter(Boolean);
+    return ((parts[0]?.[0] || '') + (parts[1]?.[0] || '')).toUpperCase() || '—';
+  }
+
+  showPhoto(): boolean {
+    return !!this.employeePhoto && !this.photoFailed;
+  }
+
+  workplaceLine(): string {
+    const area = this.cleanMeta(this.employeeArea);
+    const company = this.cleanMeta(this.employeeCompany);
+    return [area, company].filter(Boolean).join(' · ');
+  }
+
+  cleanMeta(value: string): string {
+    const text = (value || '').trim();
+    return text === '—' || text === '-' ? '' : text;
+  }
+
+  daysLabel(dateStr?: string | null): string {
+    const raw = this.getDaysLeft(dateStr);
+    const n = Number(raw);
+    if (!Number.isFinite(n)) return '—';
+    return `${n} ${Math.abs(n) === 1 ? 'día' : 'días'}`;
+  }
+
+  filePrimary(): string {
+    if (!this.selectedFiles.length) return 'Seleccionar o arrastrar archivos PDF';
+    if (this.selectedFiles.length === 1) return this.selectedFiles[0].name;
+    return `${this.selectedFiles.length} archivos PDF seleccionados`;
+  }
+
+  fileSecondary(): string {
+    if (!this.selectedFiles.length) return 'Puede adjuntar uno o varios archivos PDF';
+    return 'Listos para adjuntar al expediente del trabajador';
+  }
+
   filteredDocuments(): EmployeeDocumentResponse[] {
     const visible = [...this.currentActiveDocuments()];
     visible.sort((a, b) => ((a as any)?.type_document?.name || '').localeCompare(((b as any)?.type_document?.name || '')));
@@ -263,6 +353,8 @@ export class EmployeeDocumentsComponent implements OnInit, OnChanges, OnDestroy 
       next: () => {
         this.saving = false;
         this.clearForm();
+        this.showUpload = false;
+        this.closeRenewOverlay();
         this.loadDocuments();
         this.changed.emit();
       },
@@ -640,11 +732,15 @@ export class EmployeeDocumentsComponent implements OnInit, OnChanges, OnDestroy 
 
   /** Abre el modal en document.body (fuera del recuadro con overflow:hidden). */
   private openRenewOverlay(tpl: TemplateRef<unknown> | undefined, onBackdrop: () => void): void {
+    this.openFlyOverlay(tpl, onBackdrop, 'ed-renew-backdrop');
+  }
+
+  private openFlyOverlay(tpl: TemplateRef<unknown> | undefined, onBackdrop: () => void, backdropClass = 'dp-fly-backdrop'): void {
     if (!tpl) return;
     this.closeRenewOverlay();
     this.renewOverlayRef = this.overlay.create({
       hasBackdrop: true,
-      backdropClass: 'ed-renew-backdrop',
+      backdropClass,
       panelClass: 'ed-renew-panel',
       scrollStrategy: this.overlay.scrollStrategies.block(),
       positionStrategy: this.overlay.position().global().centerHorizontally().centerVertically(),

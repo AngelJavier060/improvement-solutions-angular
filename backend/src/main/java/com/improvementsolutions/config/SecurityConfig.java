@@ -50,6 +50,8 @@ public class SecurityConfig {    private final JwtAuthenticationEntryPoint unaut
             "/api/employee_course/**",
             "/api/employee_card",
             "/api/employee_card/**",
+            "/api/employee-resume",
+            "/api/employee-resume/**",
             "/api/employee_contract",
             "/api/employee_contract/**",
             "/api/files/upload",
@@ -95,6 +97,10 @@ public class SecurityConfig {    private final JwtAuthenticationEntryPoint unaut
                 .requestMatchers("/health").permitAll()
                 .requestMatchers("/api/health").permitAll()
                 .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                .requestMatchers(HttpMethod.POST, "/api/occupational-exams", "/api/occupational-exams/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/api/occupational-exams", "/api/occupational-exams/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
+                .requestMatchers(HttpMethod.PATCH, "/api/occupational-exams", "/api/occupational-exams/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
+                .requestMatchers(HttpMethod.DELETE, "/api/occupational-exams", "/api/occupational-exams/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
                 // Escritura operativa: Admin, Superadmin o Gestor (MANAGER).
                 // Supervisor (USER) también puede llegar aquí; SupervisorWriteCapabilityFilter exige matriz.
                 .requestMatchers(HttpMethod.POST, COMPANY_WRITE_PATHS).hasAnyRole("ADMIN", "SUPER_ADMIN", "MANAGER", "USER")

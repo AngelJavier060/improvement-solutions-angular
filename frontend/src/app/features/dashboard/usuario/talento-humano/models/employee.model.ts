@@ -192,6 +192,7 @@ export interface EmployeeResponse {
   tipoSangre?: string;
   salario?: number;
   nivelEducacion?: string;
+  professionalProfile?: string;
   discapacidad?: string;
   codigoIess?: string;
   active?: boolean;

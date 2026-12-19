@@ -22,6 +22,7 @@ import { EmployeeCardsComponent } from './components/employee-cards.component';
 import { EmployeeHistoryComponent } from './components/employee-history.component';
 import { ThDateFieldComponent } from './components/th-date-field.component';
 import { EmployeeCvOverlayComponent } from './components/employee-cv-overlay.component';
+import { EmployeeResumeComponent } from './components/employee-resume.component';
 import { DateDmyPipe } from './pipes/date-dmy.pipe';
 import { TalentoHumanoChartsComponent } from './components/talento-humano-charts.component';
 import { CapitalizePipe } from '../../../../pipes/capitalize.pipe';
@@ -49,6 +50,7 @@ import { AccidentesComponent } from './components/accidentes.component';
     EmployeeHistoryComponent,
     ThDateFieldComponent,
     EmployeeCvOverlayComponent,
+    EmployeeResumeComponent,
     DateDmyPipe,
     TalentoHumanoChartsComponent,
     CapitalizePipe,

@@ -89,6 +89,10 @@ public class BusinessEmployee {
     
     @Column(name = "nivel_educacion")
     private String nivelEducacion;
+
+    /** Texto libre de la hoja de vida. No reemplaza los datos de la ficha. */
+    @Column(name = "professional_profile", length = 900)
+    private String professionalProfile;
     
     private String discapacidad;
     

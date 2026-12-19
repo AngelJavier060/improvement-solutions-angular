@@ -3,8 +3,6 @@ import { RouterModule, Routes } from '@angular/router';
 import { TalentoHumanoComponent } from './talento-humano.component';
 import { GestionEmpleadosComponent } from './components/gestion-empleados.component';
 import { EmployeeDetailComponent } from './components/employee-detail.component';
-import { DocumentsCertificationsComponent } from './components/documents-certifications.component';
-
 import { TalentoHumanoDashboardComponent } from './talento-humano-dashboard.component';
 import { PlanillaMensualComponent } from './components/planilla-mensual.component';
 import { HorasExtraComponent } from './components/horas-extra.component';
@@ -45,10 +43,9 @@ const routes: Routes = [
         path: 'employee/:cedula',
         component: EmployeeDetailComponent
       },
-      // Ruta para documentos y certificaciones
       {
         path: 'documentos-certificaciones',
-        component: DocumentsCertificationsComponent
+        redirectTo: 'gestion-empleados'
       },
       // ── Módulos de Control de Asistencia ──
       {
