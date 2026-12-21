@@ -2,7 +2,10 @@ import { Component, OnInit } from '@angular/core';
 import { Router } from '@angular/router';
 import { EntidadRemitente } from '../../../../../models/entidad-remitente.model';
 import { EntidadRemitenteService } from '../../../../../services/entidad-remitente.service';
-import { fleetDocCategoryLabel } from '../../../../../models/tipo-documento-vehiculo.model';
+import {
+  FLEET_DOC_CATEGORIES,
+  fleetDocCategoryLabel
+} from '../../../../../models/tipo-documento-vehiculo.model';
 
 @Component({
   selector: 'app-lista-entidad-remitente',
@@ -11,6 +14,10 @@ import { fleetDocCategoryLabel } from '../../../../../models/tipo-documento-vehi
 })
 export class ListaEntidadRemitenteComponent implements OnInit {
   items: EntidadRemitente[] = [];
+  filteredItems: EntidadRemitente[] = [];
+  searchTerm = '';
+  categoryFilter = '';
+  readonly categoryOptions = FLEET_DOC_CATEGORIES;
   loading = true;
   error = '';
 
@@ -25,6 +32,7 @@ export class ListaEntidadRemitenteComponent implements OnInit {
     this.service.getAll().subscribe({
       next: (data) => {
         this.items = data;
+        this.applyFilter();
         this.loading = false;
       },
       error: (err) => {
@@ -61,5 +69,42 @@ export class ListaEntidadRemitenteComponent implements OnInit {
 
   categoryLabel(code: string | null | undefined): string {
     return fleetDocCategoryLabel(code);
+  }
+
+  onSearchChange(): void {
+    this.applyFilter();
+  }
+
+  clearFilters(): void {
+    this.searchTerm = '';
+    this.categoryFilter = '';
+    this.applyFilter();
+  }
+
+  applyFilter(): void {
+    const q = this.normalizeText(this.searchTerm);
+    this.filteredItems = this.items.filter(item => {
+      if (this.categoryFilter && (item.category || '') !== this.categoryFilter) {
+        return false;
+      }
+      if (!q) return true;
+      const blob = [
+        item.name,
+        item.description,
+        this.categoryLabel(item.category),
+        item.category
+      ]
+        .map(v => this.normalizeText(v))
+        .join(' ');
+      return blob.includes(q);
+    });
+  }
+
+  private normalizeText(value: unknown): string {
+    return String(value ?? '')
+      .trim()
+      .toLowerCase()
+      .normalize('NFD')
+      .replace(/\p{M}/gu, '');
   }
 }

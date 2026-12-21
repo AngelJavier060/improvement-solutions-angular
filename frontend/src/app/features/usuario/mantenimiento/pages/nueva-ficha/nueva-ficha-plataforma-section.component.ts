@@ -2,6 +2,7 @@ import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { FichaCatalogsResponse } from '../../../../../models/vehicle.model';
+import { compareCatalogId } from './ficha-catalog-select.util';
 
 @Component({
   selector: 'app-nueva-ficha-plataforma-section',
@@ -11,6 +12,7 @@ import { FichaCatalogsResponse } from '../../../../../models/vehicle.model';
   styleUrls: ['./nueva-ficha-grua-section.component.scss']
 })
 export class NuevaFichaPlataformaSectionComponent {
+  readonly compareCatalogId = compareCatalogId;
   @Input({ required: true }) form!: FormGroup;
   @Input() catalogs: FichaCatalogsResponse | null = null;
   @Input() fotoPrincipalPreview = '';

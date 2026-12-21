@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { DomSanitizer, SafeResourceUrl, Title } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import { HttpClient } from '@angular/common/http';
@@ -312,6 +312,7 @@ export class DetalleEmpresaAdminComponent implements OnInit {
   docsPorTipoSummary: Array<{ tipoVehiculoId: number; tipoVehiculoName: string; documentCount: number }> = [];
   selectedDocsTipoId: number | null = null;
   selectedDocsTipoIds: number[] = [];
+  private selectedDocsTipoIdSet = new Set<number>();
   docsPorTipoGroups: Array<{ code: string; label: string; items: any[] }> = [];
   loadingDocsPorTipo = false;
   savingDocsPorTipo = false;
@@ -599,7 +600,8 @@ export class DetalleEmpresaAdminComponent implements OnInit {
     private iso9001CatalogService: Iso9001CatalogService,
     private eppCatalogService: EppCatalogService,
     private configurationService: ConfigurationService,
-    private sanitizer: DomSanitizer
+    private sanitizer: DomSanitizer,
+    private cdr: ChangeDetectorRef
   ) {}
 
   ngOnInit(): void {
@@ -6231,10 +6233,14 @@ export class DetalleEmpresaAdminComponent implements OnInit {
       next: (res) => {
         this.docsPorTipoSummary = Array.isArray(res?.items) ? res.items : [];
         if (this.selectedDocsTipoId != null) {
-          const still = this.docsPorTipoSummary.some(i => i.tipoVehiculoId === this.selectedDocsTipoId);
-          if (!still) {
+          const tipoId = Number(this.selectedDocsTipoId);
+          const stillInSummary = this.docsPorTipoSummary.some(
+            i => Number(i.tipoVehiculoId) === tipoId
+          );
+          const stillAssigned = (this.tipoVehiculos || []).some((t: any) => Number(t.id) === tipoId);
+          if (!stillInSummary && !stillAssigned) {
             this.selectedDocsTipoId = null;
-            this.selectedDocsTipoIds = [];
+            this.applySelectedDocsTipoIds([]);
           }
         }
       },
@@ -6260,53 +6266,77 @@ export class DetalleEmpresaAdminComponent implements OnInit {
     return t?.name || '';
   }
 
-  onSelectDocsTipo(tipoId: number | null): void {
+  onSelectDocsTipo(tipoId: number | string | null): void {
     this.docsPorTipoError = '';
     this.docsPorTipoOk = '';
-    this.selectedDocsTipoId = tipoId;
-    this.selectedDocsTipoIds = [];
-    if (tipoId == null || !this.empresaId) return;
+    const normalized =
+      tipoId === null || tipoId === '' || tipoId === undefined ? null : Number(tipoId);
+    if (normalized !== null && !Number.isFinite(normalized)) return;
+    this.selectedDocsTipoId = normalized;
+    this.applySelectedDocsTipoIds([]);
+    if (normalized == null || !this.empresaId) {
+      this.cdr.markForCheck();
+      return;
+    }
     this.loadingDocsPorTipo = true;
-    this.businessService.listDocumentosByTipoVehiculo(this.empresaId, tipoId).subscribe({
+    this.businessService.listDocumentosByTipoVehiculo(this.empresaId, normalized).subscribe({
       next: (docs) => {
-        this.selectedDocsTipoIds = (docs || [])
+        const ids = (docs || [])
           .map(d => Number(d.id))
           .filter(id => Number.isFinite(id) && id > 0);
+        this.applySelectedDocsTipoIds(ids);
         this.loadingDocsPorTipo = false;
+        this.cdr.markForCheck();
       },
       error: (err) => {
         console.error(err);
         this.loadingDocsPorTipo = false;
         this.docsPorTipoError = err?.error?.message || 'No se pudieron cargar los documentos del tipo.';
+        this.cdr.markForCheck();
       }
     });
   }
 
-  isDocSelectedForTipo(erId: number): boolean {
-    return this.selectedDocsTipoIds.includes(Number(erId));
+  private applySelectedDocsTipoIds(ids: number[]): void {
+    this.selectedDocsTipoIdSet = new Set(ids.map(id => Number(id)).filter(id => id > 0));
+    this.selectedDocsTipoIds = Array.from(this.selectedDocsTipoIdSet);
   }
 
-  /** Evita que el navegador pelee con Angular al marcar el checkbox. */
+  /** IDs efectivos al guardar (estado en memoria, normalizado). */
+  private collectDocsTipoIdsForSave(): number[] {
+    return Array.from(this.selectedDocsTipoIdSet)
+      .map(id => Number(id))
+      .filter(id => Number.isFinite(id) && id > 0)
+      .sort((a, b) => a - b);
+  }
+
+  isDocSelectedForTipo(erId: number): boolean {
+    return this.selectedDocsTipoIdSet.has(Number(erId));
+  }
+
   onDocCheckClick(event: Event, erId: number): void {
     event.preventDefault();
     event.stopPropagation();
     const id = Number(erId);
     if (!Number.isFinite(id) || id <= 0) return;
-    const nextChecked = !this.isDocSelectedForTipo(id);
-    this.toggleDocForTipo(id, nextChecked);
+    this.toggleDocForTipo(id, !this.isDocSelectedForTipo(id));
+  }
+
+  onDocCheckboxChange(erId: number, checked: boolean): void {
+    this.toggleDocForTipo(erId, checked);
   }
 
   toggleDocForTipo(erId: number, checked: boolean): void {
     const id = Number(erId);
-    if (!Number.isFinite(id)) return;
+    if (!Number.isFinite(id) || id <= 0) return;
     if (checked) {
-      if (!this.selectedDocsTipoIds.includes(id)) {
-        this.selectedDocsTipoIds = [...this.selectedDocsTipoIds, id];
-      }
+      this.selectedDocsTipoIdSet.add(id);
     } else {
-      this.selectedDocsTipoIds = this.selectedDocsTipoIds.filter(x => x !== id);
+      this.selectedDocsTipoIdSet.delete(id);
     }
+    this.selectedDocsTipoIds = Array.from(this.selectedDocsTipoIdSet);
     this.docsPorTipoOk = '';
+    this.cdr.markForCheck();
   }
 
   refreshDocsPorTipoGroups(): void {
@@ -6342,15 +6372,17 @@ export class DetalleEmpresaAdminComponent implements OnInit {
     this.savingDocsPorTipo = true;
     this.docsPorTipoError = '';
     this.docsPorTipoOk = '';
-    const ids = [...this.selectedDocsTipoIds];
-    const tipoId = this.selectedDocsTipoId;
+    const ids = this.collectDocsTipoIdsForSave();
+    const tipoId = Number(this.selectedDocsTipoId);
     const tipoName = this.selectedDocsTipoName() || 'el tipo';
     this.businessService.replaceDocumentosByTipoVehiculo(this.empresaId, tipoId, ids).subscribe({
       next: (saved) => {
         this.savingDocsPorTipo = false;
-        this.selectedDocsTipoIds = (saved || [])
-          .map(d => Number(d.id))
-          .filter(id => Number.isFinite(id) && id > 0);
+        this.applySelectedDocsTipoIds(
+          (saved || [])
+            .map(d => Number(d.id))
+            .filter(id => Number.isFinite(id) && id > 0)
+        );
         const n = this.selectedDocsTipoIds.length;
         this.docsPorTipoOk = n === 0
           ? `Sin documentos asociados a “${tipoName}”. Las unidades de este tipo no podrán registrar docs hasta configurar al menos uno.`
@@ -6364,11 +6396,13 @@ export class DetalleEmpresaAdminComponent implements OnInit {
         }
         this.refreshDocsPorTipoGroups();
         this.loadDocsPorTipoSummary();
+        this.cdr.markForCheck();
       },
       error: (err) => {
         this.savingDocsPorTipo = false;
         console.error(err);
         this.docsPorTipoError = err?.error?.message || 'Error al guardar documentos del tipo.';
+        this.cdr.markForCheck();
       }
     });
   }

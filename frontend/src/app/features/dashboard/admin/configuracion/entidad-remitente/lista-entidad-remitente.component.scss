@@ -1,1 +1,89 @@
 @import '../marca-vehiculo/lista-marca-vehiculo.component.scss';
+
+.config-list-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.config-search {
+  position: relative;
+  flex: 1 1 220px;
+  min-width: 0;
+  max-width: 28rem;
+}
+
+.config-search__icon {
+  position: absolute;
+  left: 0.85rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #94a3b8;
+  pointer-events: none;
+}
+
+.config-search__input {
+  width: 100%;
+  padding: 0.6rem 2.25rem 0.6rem 2.35rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  font-size: 0.9375rem;
+  color: #334155;
+  background: #fff;
+
+  &:focus {
+    outline: none;
+    border-color: #3b82f6;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+  }
+}
+
+.config-search__clear {
+  position: absolute;
+  right: 0.35rem;
+  top: 50%;
+  transform: translateY(-50%);
+  border: none;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+  padding: 0.35rem 0.5rem;
+  border-radius: 6px;
+
+  &:hover {
+    background: #f1f5f9;
+    color: #1e293b;
+  }
+}
+
+.config-filter-select {
+  flex: 0 1 auto;
+  min-width: 11rem;
+  padding: 0.58rem 0.75rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  font-size: 0.9375rem;
+  color: #334155;
+  background: #fff;
+}
+
+.config-list-count {
+  font-size: 0.875rem;
+  color: #64748b;
+  margin-left: auto;
+}
+
+.btn-link-clear {
+  border: none;
+  background: none;
+  color: #2563eb;
+  font-weight: 600;
+  cursor: pointer;
+  margin-top: 0.5rem;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}

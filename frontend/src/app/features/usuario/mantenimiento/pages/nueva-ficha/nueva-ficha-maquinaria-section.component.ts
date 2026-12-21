@@ -2,6 +2,7 @@ import { Component, EventEmitter, Input, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { FichaCatalogsResponse } from '../../../../../models/vehicle.model';
+import { compareCatalogId } from './ficha-catalog-select.util';
 import { FichaTipoProfile } from './ficha-tipo-profile.util';
 
 @Component({
@@ -12,6 +13,7 @@ import { FichaTipoProfile } from './ficha-tipo-profile.util';
   styleUrls: ['./nueva-ficha-grua-section.component.scss']
 })
 export class NuevaFichaMaquinariaSectionComponent {
+  readonly compareCatalogId = compareCatalogId;
   @Input({ required: true }) form!: FormGroup;
   @Input() catalogs: FichaCatalogsResponse | null = null;
   @Input() profile: FichaTipoProfile = 'excavadora';

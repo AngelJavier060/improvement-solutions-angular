@@ -40,7 +40,7 @@
         <div class="row g-3">
           <div class="col-md-4">
             <label class="form-label small fw-bold text-uppercase text-muted">Tipo de vehículo / Maquinaria</label>
-            <select formControlName="tipoVehiculoId" class="form-select bg-light border-0">
+            <select formControlName="tipoVehiculoId" class="form-select bg-light border-0" [compareWith]="compareCatalogId">
               <option [ngValue]="null">Seleccionar…</option>
               <option *ngFor="let t of (catalogs?.tipoVehiculos || [])" [ngValue]="t.id">{{ t.name }}</option>
             </select>
@@ -48,7 +48,7 @@
           </div>
           <div class="col-md-4">
             <label class="form-label small fw-bold text-uppercase text-muted">Clase</label>
-            <select formControlName="claseVehiculoId" class="form-select bg-light border-0">
+            <select formControlName="claseVehiculoId" class="form-select bg-light border-0" [compareWith]="compareCatalogId">
               <option [ngValue]="null">Seleccionar…</option>
               <option *ngFor="let c of (catalogs?.claseVehiculos || [])" [ngValue]="c.id">{{ c.name }}</option>
             </select>
@@ -62,7 +62,7 @@
     </div>
 
     <app-nueva-ficha-grua-section
-      *ngIf="isGruaFicha()"
+      [hidden]="!isGruaFicha()"
       [form]="vehicleForm"
       [catalogs]="catalogs"
       [fotoPrincipalPreview]="fotoPrincipalPreview"
@@ -72,7 +72,7 @@
     </app-nueva-ficha-grua-section>
 
     <app-nueva-ficha-maquinaria-section
-      *ngIf="isMaquinariaFicha()"
+      [hidden]="!isMaquinariaFicha()"
       [form]="vehicleForm"
       [catalogs]="catalogs"
       [profile]="fichaProfile()"
@@ -84,7 +84,7 @@
     </app-nueva-ficha-maquinaria-section>
 
     <app-nueva-ficha-vacuum-section
-      *ngIf="isVacuumFicha()"
+      [hidden]="!isVacuumFicha()"
       [form]="vehicleForm"
       [catalogs]="catalogs"
       [fotoPrincipalPreview]="fotoPrincipalPreview"
@@ -94,7 +94,7 @@
     </app-nueva-ficha-vacuum-section>
 
     <app-nueva-ficha-montacargas-section
-      *ngIf="isMontacargasFicha()"
+      [hidden]="!isMontacargasFicha()"
       [form]="vehicleForm"
       [catalogs]="catalogs"
       [fotoPrincipalPreview]="fotoPrincipalPreview"
@@ -104,7 +104,7 @@
     </app-nueva-ficha-montacargas-section>
 
     <app-nueva-ficha-plataforma-section
-      *ngIf="isPlataformaFicha()"
+      [hidden]="!isPlataformaFicha()"
       [form]="vehicleForm"
       [catalogs]="catalogs"
       [fotoPrincipalPreview]="fotoPrincipalPreview"
@@ -113,7 +113,7 @@
       (fileSelected)="onProfileFileSelected($event)">
     </app-nueva-ficha-plataforma-section>
 
-    <div class="row g-4" *ngIf="isVehiculoFicha()">
+    <div class="row g-4" [hidden]="!isVehiculoFicha()">
       <div class="col-lg-8">
         <div class="card border-0 shadow-sm">
           <div class="card-body p-4">
@@ -130,7 +130,7 @@
               </div>
               <div class="col-md-4">
                 <label class="form-label small fw-bold text-uppercase text-muted">Marca</label>
-                <select formControlName="marcaVehiculoId" class="form-select bg-light border-0">
+                <select formControlName="marcaVehiculoId" class="form-select bg-light border-0" [compareWith]="compareCatalogId">
                   <option [ngValue]="null">Seleccionar…</option>
                   <option *ngFor="let t of (catalogs?.marcaVehiculos || [])" [ngValue]="t.id">{{ t.name }}</option>
                 </select>
@@ -153,7 +153,7 @@
               </div>
               <div class="col-md-4">
                 <label class="form-label small fw-bold text-uppercase text-muted">Propietario</label>
-                <select formControlName="propietarioVehiculoId" class="form-select bg-light border-0">
+                <select formControlName="propietarioVehiculoId" class="form-select bg-light border-0" [compareWith]="compareCatalogId">
                   <option [ngValue]="null">Seleccionar…</option>
                   <option *ngFor="let t of (catalogs?.propietarioVehiculos || [])" [ngValue]="t.id">{{ t.name }}</option>
                 </select>
@@ -161,28 +161,28 @@
               </div>
               <div class="col-md-4">
                 <label class="form-label small fw-bold text-uppercase text-muted">Color</label>
-                <select formControlName="colorVehiculoId" class="form-select bg-light border-0">
+                <select formControlName="colorVehiculoId" class="form-select bg-light border-0" [compareWith]="compareCatalogId">
                   <option [ngValue]="null">Seleccionar…</option>
                   <option *ngFor="let t of (catalogs?.colorVehiculos || [])" [ngValue]="t.id">{{ t.name }}</option>
                 </select>
               </div>
               <div class="col-md-4">
                 <label class="form-label small fw-bold text-uppercase text-muted">País de origen</label>
-                <select formControlName="paisOrigenId" class="form-select bg-light border-0">
+                <select formControlName="paisOrigenId" class="form-select bg-light border-0" [compareWith]="compareCatalogId">
                   <option [ngValue]="null">Seleccionar…</option>
                   <option *ngFor="let t of (catalogs?.paisOrigenes || [])" [ngValue]="t.id">{{ t.name }}</option>
                 </select>
               </div>
               <div class="col-md-4">
                 <label class="form-label small fw-bold text-uppercase text-muted">Tipo de combustible</label>
-                <select formControlName="tipoCombustibleId" class="form-select bg-light border-0">
+                <select formControlName="tipoCombustibleId" class="form-select bg-light border-0" [compareWith]="compareCatalogId">
                   <option [ngValue]="null">Seleccionar…</option>
                   <option *ngFor="let t of (catalogs?.tipoCombustibles || [])" [ngValue]="t.id">{{ t.name }}</option>
                 </select>
               </div>
               <div class="col-md-4">
                 <label class="form-label small fw-bold text-uppercase text-muted">Estado de la unidad</label>
-                <select formControlName="estadoUnidadId" class="form-select bg-light border-0">
+                <select formControlName="estadoUnidadId" class="form-select bg-light border-0" [compareWith]="compareCatalogId">
                   <option [ngValue]="null">Seleccionar…</option>
                   <option *ngFor="let t of (catalogs?.estadoUnidades || [])" [ngValue]="t.id">{{ t.name }}</option>
                 </select>
@@ -190,7 +190,7 @@
               </div>
               <div class="col-md-4">
                 <label class="form-label small fw-bold text-uppercase text-muted">Transmisión</label>
-                <select formControlName="transmisionId" class="form-select bg-light border-0">
+                <select formControlName="transmisionId" class="form-select bg-light border-0" [compareWith]="compareCatalogId">
                   <option [ngValue]="null">Seleccionar…</option>
                   <option *ngFor="let t of (catalogs?.transmisiones || [])" [ngValue]="t.id">{{ t.name }}</option>
                 </select>
@@ -391,7 +391,7 @@
               </div>
               <div class="col-md-4">
                 <label class="form-label small fw-bold text-uppercase text-muted">N° de Repuesto(s)</label>
-                <select formControlName="numeroRepuestos" class="form-select bg-light border-0">
+                <select formControlName="numeroRepuestos" class="form-select bg-light border-0" [compareWith]="compareCatalogId">
                   <option [ngValue]="0">0</option>
                   <option [ngValue]="1">1</option>
                   <option [ngValue]="2">2</option>

@@ -2,10 +2,20 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
-import { map, distinctUntilChanged, switchMap } from 'rxjs/operators';
+import { map, distinctUntilChanged, switchMap, tap } from 'rxjs/operators';
 import { of } from 'rxjs';
+import {
+  compareCatalogId,
+  coerceCatalogId,
+  ensureCatalogItem,
+  resolveCatalogIdByName
+} from './ficha-catalog-select.util';
 import { FleetService } from '../../../../../services/fleet.service';
-import { CreateVehicleRequest, FichaCatalogsResponse } from '../../../../../models/vehicle.model';
+import {
+  CreateVehicleRequest,
+  FichaCatalogsResponse,
+  MaintenanceCatalogItem
+} from '../../../../../models/vehicle.model';
 import {
   FichaTipoProfile,
   isMaquinariaProfile,
@@ -49,6 +59,8 @@ export class NuevaFichaComponent implements OnInit {
   fotoLateralPreview = '';
   fotoInteriorPreview = '';
 
+  readonly compareCatalogId = compareCatalogId;
+
   constructor(
     private fb: FormBuilder,
     private route: ActivatedRoute,
@@ -77,32 +89,40 @@ export class NuevaFichaComponent implements OnInit {
         }
         this.businessRuc = ruc;
         this.error = '';
-        return this.route.paramMap.pipe(
-          map(cpm => {
-            const vid = cpm.get('vehicleId');
-            return vid != null && vid !== '' ? +vid : null;
+        if (!this.catalogs) {
+          this.catalogsLoading = true;
+        }
+        return this.fleetService.getFichaCatalogs(ruc).pipe(
+          tap(cats => {
+            this.catalogs = cats;
+            this.catalogsLoading = false;
           }),
-          distinctUntilChanged(),
-          switchMap(vehicleId => {
-            this.editingVehicleId = vehicleId;
-            this.catalogsLoading = true;
-            return this.fleetService.getFichaCatalogs(ruc).pipe(
-              switchMap(cats => {
-                this.catalogs = cats;
-                if (vehicleId != null) {
-                  return this.fleetService.getVehicleById(ruc, vehicleId);
+          switchMap(cats =>
+            this.route.paramMap.pipe(
+              map(cpm => {
+                const vid = cpm.get('vehicleId');
+                return vid != null && vid !== '' ? +vid : null;
+              }),
+              distinctUntilChanged(),
+              switchMap(vehicleId => {
+                this.editingVehicleId = vehicleId;
+                if (vehicleId == null) {
+                  return of({ cats, vehicle: null as Record<string, unknown> | null });
                 }
-                return of(null);
+                return this.fleetService.getVehicleById(ruc, vehicleId).pipe(
+                  map(vehicle => ({ cats, vehicle: vehicle as unknown as Record<string, unknown> }))
+                );
               })
-            );
-          })
+            )
+          )
         );
       })
     ).subscribe({
-      next: vehicleOrNull => {
+      next: result => {
+        if (!result) return;
         this.catalogsLoading = false;
-        if (vehicleOrNull) {
-          this.patchFormFromVehicle(vehicleOrNull as unknown as Record<string, unknown>);
+        if (result.vehicle) {
+          this.patchFormFromVehicle(result.vehicle);
         }
       },
       error: err => {
@@ -117,21 +137,32 @@ export class NuevaFichaComponent implements OnInit {
   }
 
   private resolvePropietarioId(v: Record<string, unknown>): number | null {
-    const raw = v['propietarioVehiculoId'];
-    if (raw != null && raw !== '') {
-      const n = Number(raw);
-      if (!Number.isNaN(n)) {
-        return n;
-      }
-    }
-    const name = String(v['propietario'] || '').trim().toLowerCase();
-    if (!name) {
-      return null;
-    }
-    const found = this.catalogs?.propietarioVehiculos?.find(
-      x => (x.name || '').trim().toLowerCase() === name
+    return resolveCatalogIdByName(
+      this.catalogs?.propietarioVehiculos,
+      v['propietarioVehiculoId'],
+      v['propietario']
     );
-    return found?.id ?? null;
+  }
+
+  private enrichCatalogsFromVehicle(v: Record<string, unknown>): void {
+    if (!this.catalogs) return;
+    const pairs: Array<{ key: keyof FichaCatalogsResponse; id: number | null; name: unknown }> = [
+      { key: 'claseVehiculos', id: coerceCatalogId(v['claseVehiculoId']), name: v['clase'] },
+      { key: 'tipoVehiculos', id: coerceCatalogId(v['tipoVehiculoId']), name: v['tipoVehiculo'] },
+      { key: 'marcaVehiculos', id: coerceCatalogId(v['marcaVehiculoId']), name: v['marca'] },
+      { key: 'colorVehiculos', id: coerceCatalogId(v['colorVehiculoId']), name: v['color'] },
+      { key: 'paisOrigenes', id: coerceCatalogId(v['paisOrigenId']), name: v['paisOrigen'] },
+      { key: 'tipoCombustibles', id: coerceCatalogId(v['tipoCombustibleId']), name: v['tipoCombustible'] },
+      { key: 'estadoUnidades', id: coerceCatalogId(v['estadoUnidadId']), name: v['estadoUnidad'] },
+      { key: 'transmisiones', id: coerceCatalogId(v['transmisionId']), name: v['transmision'] },
+      { key: 'propietarioVehiculos', id: coerceCatalogId(v['propietarioVehiculoId']), name: v['propietario'] },
+      { key: 'numeroEjes', id: coerceCatalogId(v['numeroEjeId']), name: v['numeroEjesLabel'] },
+      { key: 'configuracionEjes', id: coerceCatalogId(v['configuracionEjeId']), name: v['configuracionEjes'] }
+    ];
+    for (const p of pairs) {
+      const list = ensureCatalogItem(this.catalogs[p.key] as MaintenanceCatalogItem[], p.id, String(p.name || ''));
+      (this.catalogs as unknown as Record<string, unknown>)[p.key] = list;
+    }
   }
 
   private propietarioNameById(id: number | null | undefined): string {
@@ -142,23 +173,28 @@ export class NuevaFichaComponent implements OnInit {
   }
 
   private patchFormFromVehicle(v: Record<string, unknown>): void {
+    this.enrichCatalogsFromVehicle(v);
     this.vehicleForm.patchValue({
       codigoEquipo: v['codigoEquipo'] ?? '',
       placa: v['placa'] ?? '',
-      claseVehiculoId: v['claseVehiculoId'] ?? null,
-      entidadRemitenteId: v['entidadRemitenteId'] ?? null,
-      tipoVehiculoId: v['tipoVehiculoId'] ?? null,
-      marcaVehiculoId: v['marcaVehiculoId'] ?? null,
+      claseVehiculoId: resolveCatalogIdByName(this.catalogs?.claseVehiculos, v['claseVehiculoId'], v['clase']),
+      entidadRemitenteId: coerceCatalogId(v['entidadRemitenteId']),
+      tipoVehiculoId: resolveCatalogIdByName(this.catalogs?.tipoVehiculos, v['tipoVehiculoId'], v['tipoVehiculo']),
+      marcaVehiculoId: resolveCatalogIdByName(this.catalogs?.marcaVehiculos, v['marcaVehiculoId'], v['marca']),
       modelo: v['modelo'] ?? '',
       anio: v['anio'] ?? null,
       serieChasis: v['serieChasis'] ?? '',
       serieMotor: v['serieMotor'] ?? '',
       propietarioVehiculoId: this.resolvePropietarioId(v),
-      colorVehiculoId: v['colorVehiculoId'] ?? null,
-      paisOrigenId: v['paisOrigenId'] ?? null,
-      tipoCombustibleId: v['tipoCombustibleId'] ?? null,
-      estadoUnidadId: v['estadoUnidadId'] ?? null,
-      transmisionId: v['transmisionId'] ?? null,
+      colorVehiculoId: resolveCatalogIdByName(this.catalogs?.colorVehiculos, v['colorVehiculoId'], v['color']),
+      paisOrigenId: resolveCatalogIdByName(this.catalogs?.paisOrigenes, v['paisOrigenId'], v['paisOrigen']),
+      tipoCombustibleId: resolveCatalogIdByName(
+        this.catalogs?.tipoCombustibles,
+        v['tipoCombustibleId'],
+        v['tipoCombustible']
+      ),
+      estadoUnidadId: resolveCatalogIdByName(this.catalogs?.estadoUnidades, v['estadoUnidadId'], v['estadoUnidad']),
+      transmisionId: resolveCatalogIdByName(this.catalogs?.transmisiones, v['transmisionId'], v['transmision']),
       estadoActivo: v['estadoActivo'] ?? 'ACTIVO',
       cilindraje: v['cilindraje'] ?? '',
       pasajeros: v['pasajeros'] ?? null,
@@ -170,8 +206,12 @@ export class NuevaFichaComponent implements OnInit {
       ancho: v['ancho'] ?? '',
       alto: v['alto'] ?? '',
       proyectoAsignado: v['proyectoAsignado'] ?? '',
-      numeroEjeId: v['numeroEjeId'] ?? null,
-      configuracionEjeId: v['configuracionEjeId'] ?? null,
+      numeroEjeId: resolveCatalogIdByName(this.catalogs?.numeroEjes, v['numeroEjeId'], v['numeroEjesLabel']),
+      configuracionEjeId: resolveCatalogIdByName(
+        this.catalogs?.configuracionEjes,
+        v['configuracionEjeId'],
+        v['configuracionEjes']
+      ),
       medidaNeumaticos: v['medidaNeumaticos'] ?? '',
       marcaNeumatico: v['marcaNeumatico'] ?? '',
       kmReencauche: v['kmReencauche'] ?? '',
@@ -380,7 +420,7 @@ export class NuevaFichaComponent implements OnInit {
     if (id == null || !this.catalogs?.tipoVehiculos) {
       return '';
     }
-    return this.catalogs.tipoVehiculos.find(t => t.id === id)?.name ?? '';
+    return this.catalogs.tipoVehiculos.find(t => Number(t.id) === Number(id))?.name ?? '';
   }
 
   selectedClaseVehiculoName(): string {
@@ -388,7 +428,7 @@ export class NuevaFichaComponent implements OnInit {
     if (id == null || !this.catalogs?.claseVehiculos) {
       return '';
     }
-    return this.catalogs.claseVehiculos.find(c => c.id === id)?.name ?? '';
+    return this.catalogs.claseVehiculos.find(c => Number(c.id) === Number(id))?.name ?? '';
   }
 
   fichaTitleSuffix(): string {

@@ -1384,10 +1384,11 @@
               <label class="form-label fw-semibold small mb-1">Tipo de vehículo</label>
               <select
                 class="form-select form-select-sm"
-                [ngModel]="selectedDocsTipoId"
-                (ngModelChange)="onSelectDocsTipo($event ? +$event : null)">
+                [(ngModel)]="selectedDocsTipoId"
+                (ngModelChange)="onSelectDocsTipo($event)"
+                [ngModelOptions]="{ standalone: true }">
                 <option [ngValue]="null">— Seleccione —</option>
-                <option *ngFor="let t of tipoVehiculos" [ngValue]="t.id">
+                <option *ngFor="let t of tipoVehiculos" [ngValue]="+t.id">
                   {{ t.name }} ({{ docsCountForTipo(t.id) }} docs)
                 </option>
               </select>
@@ -1411,11 +1412,15 @@
                   <div class="fw-semibold small text-secondary mb-1">{{ g.label }}</div>
                   <div class="row g-2" *ngIf="g.items.length">
                     <div class="col-md-6" *ngFor="let er of g.items; trackBy: trackByErId">
-                      <button
-                        type="button"
-                        class="docs-tipo-item w-100 text-start"
-                        [class.docs-tipo-item--selected]="isDocSelectedForTipo(er.id)"
-                        (click)="onDocCheckClick($event, er.id)">
+                      <label
+                        class="docs-tipo-item w-100 text-start mb-0"
+                        [class.docs-tipo-item--selected]="isDocSelectedForTipo(er.id)">
+                        <input
+                          type="checkbox"
+                          class="docs-tipo-item__check"
+                          [checked]="isDocSelectedForTipo(er.id)"
+                          (change)="onDocCheckboxChange(er.id, $any($event.target).checked)"
+                          (click)="$event.stopPropagation()" />
                         <span class="docs-tipo-item__icon" aria-hidden="true">
                           <i class="fas" [ngClass]="isDocSelectedForTipo(er.id) ? 'fa-check-square' : 'fa-square'"></i>
                         </span>
@@ -1423,7 +1428,7 @@
                           <span class="docs-tipo-item__name">{{ er.name }}</span>
                           <span class="docs-tipo-item__desc" *ngIf="er.description">{{ er.description }}</span>
                         </span>
-                      </button>
+                      </label>
                     </div>
                   </div>
                   <div *ngIf="!g.items.length" class="text-muted small">Sin documentos en este grupo.</div>

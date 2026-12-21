@@ -43,7 +43,7 @@
           </div>
           <div class="col-md-4">
             <label class="form-label small fw-bold text-uppercase text-muted">País de origen</label>
-            <select formControlName="paisOrigenId" class="form-select bg-light border-0">
+            <select formControlName="paisOrigenId" class="form-select bg-light border-0" [compareWith]="compareCatalogId">
               <option [ngValue]="null">Seleccionar…</option>
               <option *ngFor="let t of (catalogs?.paisOrigenes || [])" [ngValue]="t.id">{{ t.name }}</option>
             </select>

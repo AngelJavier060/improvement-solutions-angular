@@ -20,7 +20,7 @@
           </div>
           <div class="col-md-4">
             <label class="form-label small fw-bold text-uppercase text-muted">Marca</label>
-            <select formControlName="marcaVehiculoId" class="form-select bg-light border-0">
+            <select formControlName="marcaVehiculoId" class="form-select bg-light border-0" [compareWith]="compareCatalogId">
               <option [ngValue]="null">Seleccionar…</option>
               <option *ngFor="let t of (catalogs?.marcaVehiculos || [])" [ngValue]="t.id">{{ t.name }}</option>
             </select>
@@ -43,28 +43,35 @@
           </div>
           <div class="col-md-4">
             <label class="form-label small fw-bold text-uppercase text-muted">Propietario</label>
-            <select formControlName="propietarioVehiculoId" class="form-select bg-light border-0">
+            <select formControlName="propietarioVehiculoId" class="form-select bg-light border-0" [compareWith]="compareCatalogId">
               <option [ngValue]="null">Seleccionar…</option>
               <option *ngFor="let t of (catalogs?.propietarioVehiculos || [])" [ngValue]="t.id">{{ t.name }}</option>
             </select>
           </div>
           <div class="col-md-4">
             <label class="form-label small fw-bold text-uppercase text-muted">Combustible</label>
-            <select formControlName="tipoCombustibleId" class="form-select bg-light border-0">
+            <select formControlName="tipoCombustibleId" class="form-select bg-light border-0" [compareWith]="compareCatalogId">
               <option [ngValue]="null">Seleccionar…</option>
               <option *ngFor="let t of (catalogs?.tipoCombustibles || [])" [ngValue]="t.id">{{ t.name }}</option>
             </select>
           </div>
           <div class="col-md-4">
             <label class="form-label small fw-bold text-uppercase text-muted">Color</label>
-            <select formControlName="colorVehiculoId" class="form-select bg-light border-0">
+            <select formControlName="colorVehiculoId" class="form-select bg-light border-0" [compareWith]="compareCatalogId">
               <option [ngValue]="null">Seleccionar…</option>
               <option *ngFor="let t of (catalogs?.colorVehiculos || [])" [ngValue]="t.id">{{ t.name }}</option>
             </select>
           </div>
           <div class="col-md-4">
+            <label class="form-label small fw-bold text-uppercase text-muted">País de origen</label>
+            <select formControlName="paisOrigenId" class="form-select bg-light border-0" [compareWith]="compareCatalogId">
+              <option [ngValue]="null">Seleccionar…</option>
+              <option *ngFor="let t of (catalogs?.paisOrigenes || [])" [ngValue]="t.id">{{ t.name }}</option>
+            </select>
+          </div>
+          <div class="col-md-4">
             <label class="form-label small fw-bold text-uppercase text-muted">Estado de la unidad</label>
-            <select formControlName="estadoUnidadId" class="form-select bg-light border-0">
+            <select formControlName="estadoUnidadId" class="form-select bg-light border-0" [compareWith]="compareCatalogId">
               <option [ngValue]="null">Seleccionar…</option>
               <option *ngFor="let t of (catalogs?.estadoUnidades || [])" [ngValue]="t.id">{{ t.name }}</option>
             </select>

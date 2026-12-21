@@ -14,12 +14,50 @@
   <div *ngIf="error" class="alert alert-danger">{{ error }}</div>
   <div *ngIf="loading" class="loading">Cargando...</div>
 
+  <div *ngIf="!loading && items.length > 0" class="config-list-toolbar">
+    <div class="config-search" role="search">
+      <i class="fas fa-search config-search__icon" aria-hidden="true"></i>
+      <input
+        type="search"
+        class="config-search__input"
+        [(ngModel)]="searchTerm"
+        (ngModelChange)="onSearchChange()"
+        placeholder="Buscar por nombre del documento, entidad o grupo…"
+        aria-label="Buscar entidad remitente" />
+      <button
+        type="button"
+        class="config-search__clear"
+        *ngIf="searchTerm || categoryFilter"
+        (click)="clearFilters()"
+        title="Limpiar búsqueda">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+    <select
+      class="config-filter-select"
+      [(ngModel)]="categoryFilter"
+      (ngModelChange)="onSearchChange()"
+      aria-label="Filtrar por grupo">
+      <option value="">Todos los grupos</option>
+      <option *ngFor="let cat of categoryOptions" [value]="cat.code">{{ cat.label }}</option>
+    </select>
+    <span class="config-list-count">
+      {{ filteredItems.length }} de {{ items.length }} registro{{ items.length === 1 ? '' : 's' }}
+    </span>
+  </div>
+
   <div *ngIf="!loading && items.length === 0" class="empty-state">
     <i class="fas fa-inbox"></i>
     <p>No hay registros disponibles</p>
   </div>
 
-  <table *ngIf="!loading && items.length > 0" class="config-table">
+  <div *ngIf="!loading && items.length > 0 && filteredItems.length === 0" class="empty-state">
+    <i class="fas fa-search"></i>
+    <p>No hay coincidencias para su búsqueda</p>
+    <button type="button" class="btn-link-clear" (click)="clearFilters()">Limpiar filtros</button>
+  </div>
+
+  <table *ngIf="!loading && filteredItems.length > 0" class="config-table">
     <thead>
       <tr>
         <th>Nombre del Documento</th>
@@ -29,7 +67,7 @@
       </tr>
     </thead>
     <tbody>
-      <tr *ngFor="let item of items">
+      <tr *ngFor="let item of filteredItems">
         <td>{{ item.name }}</td>
         <td>{{ categoryLabel(item.category) }}</td>
         <td>{{ item.description || '-' }}</td>
