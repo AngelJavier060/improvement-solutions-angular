@@ -466,7 +466,7 @@ export class FleetDocumentationService {
         action: 'UPDATED' as const,
         snapshot: this.cloneDoc(d),
         changedAt: d.updatedAt || d.createdAt,
-        note: 'Renovación: versión anterior archivada'
+        note: 'Versión archivada en historial'
       }));
     return [...fromServer, ...local].sort(
       (a, b) => new Date(b.changedAt).getTime() - new Date(a.changedAt).getTime()
@@ -627,6 +627,74 @@ export class FleetDocumentationService {
         }),
         catchError(err => {
           console.error('[FleetDocs] renovar remoto falló', err);
+          return throwError(() => err);
+        })
+      );
+  }
+
+  /**
+   * Envía el documento vigente al historial sin crear una versión nueva.
+   * Desaparece del listado de la unidad; el tipo queda libre para registrarlo después.
+   */
+  archiveDocument$(ruc: string, vehicleId: number, docId: string): Observable<FleetComplianceDoc> {
+    const prev = this.getDocumentById(vehicleId, docId);
+    if (!prev) {
+      return throwError(() => new Error('Documento no encontrado.'));
+    }
+    const numericId = Number(docId);
+    const payload: FleetDocRegistroPayload = {
+      typeCode: prev.typeCode,
+      typeLabel: prev.typeLabel,
+      docCategory: prev.docCategory,
+      entidadRemitenteId: prev.entidadRemitenteId,
+      entidadRemitenteName: prev.entidadRemitenteName,
+      referenceId: prev.referenceId || '',
+      issueDate: prev.issueDate,
+      expiryDate: prev.expiryDate,
+      active: false,
+      historicMode: true,
+      fileName: prev.fileName,
+      fileSizeLabel: prev.fileSizeLabel,
+      attachedFleetDocumentId: prev.attachedFleetDocumentId,
+      attachedDocumentUrl: prev.attachedDocumentUrl
+    };
+
+    const applyLocal = (archived: FleetComplianceDoc) => {
+      this.pushHistory(
+        vehicleId,
+        String(docId),
+        'UPDATED',
+        prev,
+        'Enviado a histórico (sin renovación)'
+      );
+      const b = this.bucket(vehicleId);
+      const idx = b.docs.findIndex(d => String(d.id) === String(docId));
+      if (idx >= 0) b.docs[idx] = archived;
+      else b.docs.push(archived);
+      this.persist(this.read());
+    };
+
+    if (!Number.isFinite(numericId) || numericId <= 0) {
+      const archived: FleetComplianceDoc = {
+        ...prev,
+        active: false,
+        historicMode: true,
+        updatedAt: new Date().toISOString()
+      };
+      applyLocal(archived);
+      return of(archived);
+    }
+
+    return this.http
+      .put<FleetComplianceApiDto>(
+        `${this.baseUrl}/${encodeURIComponent(ruc)}/vehicles/${vehicleId}/compliance-docs/${numericId}`,
+        this.toApiBody(payload)
+      )
+      .pipe(
+        map(dto => this.fromApi(dto)),
+        tap(archived => applyLocal(archived)),
+        catchError(err => {
+          console.error('[FleetDocs] archivar remoto falló', err);
           return throwError(() => err);
         })
       );

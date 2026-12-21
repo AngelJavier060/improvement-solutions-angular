@@ -2,8 +2,18 @@
   <form [formGroup]="vehicleForm" (ngSubmit)="onSubmit()">
     <div class="d-flex justify-content-between align-items-end mb-4">
       <div>
-        <h2 class="display-6 fw-bold text-primary mb-1">{{ editingVehicleId != null ? 'Editar Ficha Técnica' : 'Nueva Ficha Técnica' }}</h2>
-        <p class="text-muted">Los listados provienen de la configuración de mantenimiento de su empresa.</p>
+        <h2 class="display-6 fw-bold text-primary mb-1">
+          {{ editingVehicleId != null ? 'Editar Ficha Técnica' : 'Nueva Ficha Técnica' }}{{ fichaTitleSuffix() }}
+        </h2>
+        <p class="text-muted mb-1">Los listados provienen de la configuración de mantenimiento de su empresa.</p>
+        <span *ngIf="isPlataformaFicha() || isVacuumFicha()" class="badge rounded-pill bg-primary-subtle text-primary">
+          <i class="fas fa-trailer me-1"></i>
+          {{ medicionBadgeLabel() }}
+        </span>
+        <span *ngIf="isGruaFicha() || isMaquinariaFicha() || isMontacargasFicha()" class="badge rounded-pill bg-warning-subtle text-warning-emphasis">
+          <i class="fas fa-hard-hat me-1"></i>
+          {{ medicionBadgeLabel() }}
+        </span>
       </div>
       <div class="d-flex gap-3">
         <button type="button" (click)="onCancel()" class="btn btn-outline-secondary px-4" [disabled]="loading">
@@ -11,7 +21,7 @@
         </button>
         <button type="submit" [disabled]="loading || catalogsLoading || !catalogs" class="btn btn-primary px-4">
           <i class="fas fa-save me-2"></i>
-          {{ loading ? 'Guardando...' : (editingVehicleId != null ? 'Actualizar ficha' : 'Guardar Activo') }}
+          {{ saveButtonLabel() }}
         </button>
       </div>
     </div>
@@ -25,7 +35,85 @@
       <i class="fas fa-exclamation-triangle me-2"></i>{{ error }}
     </div>
 
-    <div class="row g-4">
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-body p-4">
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label class="form-label small fw-bold text-uppercase text-muted">Tipo de vehículo / Maquinaria</label>
+            <select formControlName="tipoVehiculoId" class="form-select bg-light border-0">
+              <option [ngValue]="null">Seleccionar…</option>
+              <option *ngFor="let t of (catalogs?.tipoVehiculos || [])" [ngValue]="t.id">{{ t.name }}</option>
+            </select>
+            <small class="text-muted">El formulario se define por el <strong>tipo</strong> o la <strong>clase</strong> (ej. clase Montacargas).</small>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-bold text-uppercase text-muted">Clase</label>
+            <select formControlName="claseVehiculoId" class="form-select bg-light border-0">
+              <option [ngValue]="null">Seleccionar…</option>
+              <option *ngFor="let c of (catalogs?.claseVehiculos || [])" [ngValue]="c.id">{{ c.name }}</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-bold text-uppercase text-muted">Código Equipo *</label>
+            <input formControlName="codigoEquipo" class="form-control bg-light border-0" placeholder="EQ-0000" type="text" [class.is-invalid]="isFieldInvalid('codigoEquipo')">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <app-nueva-ficha-grua-section
+      *ngIf="isGruaFicha()"
+      [form]="vehicleForm"
+      [catalogs]="catalogs"
+      [fotoPrincipalPreview]="fotoPrincipalPreview"
+      [fotoLateralPreview]="fotoLateralPreview"
+      [fotoInteriorPreview]="fotoInteriorPreview"
+      (fileSelected)="onProfileFileSelected($event)">
+    </app-nueva-ficha-grua-section>
+
+    <app-nueva-ficha-maquinaria-section
+      *ngIf="isMaquinariaFicha()"
+      [form]="vehicleForm"
+      [catalogs]="catalogs"
+      [profile]="fichaProfile()"
+      [tipoLabel]="selectedTipoVehiculoName()"
+      [fotoPrincipalPreview]="fotoPrincipalPreview"
+      [fotoLateralPreview]="fotoLateralPreview"
+      [fotoInteriorPreview]="fotoInteriorPreview"
+      (fileSelected)="onProfileFileSelected($event)">
+    </app-nueva-ficha-maquinaria-section>
+
+    <app-nueva-ficha-vacuum-section
+      *ngIf="isVacuumFicha()"
+      [form]="vehicleForm"
+      [catalogs]="catalogs"
+      [fotoPrincipalPreview]="fotoPrincipalPreview"
+      [fotoLateralPreview]="fotoLateralPreview"
+      [fotoInteriorPreview]="fotoInteriorPreview"
+      (fileSelected)="onProfileFileSelected($event)">
+    </app-nueva-ficha-vacuum-section>
+
+    <app-nueva-ficha-montacargas-section
+      *ngIf="isMontacargasFicha()"
+      [form]="vehicleForm"
+      [catalogs]="catalogs"
+      [fotoPrincipalPreview]="fotoPrincipalPreview"
+      [fotoLateralPreview]="fotoLateralPreview"
+      [fotoInteriorPreview]="fotoInteriorPreview"
+      (fileSelected)="onProfileFileSelected($event)">
+    </app-nueva-ficha-montacargas-section>
+
+    <app-nueva-ficha-plataforma-section
+      *ngIf="isPlataformaFicha()"
+      [form]="vehicleForm"
+      [catalogs]="catalogs"
+      [fotoPrincipalPreview]="fotoPrincipalPreview"
+      [fotoLateralPreview]="fotoLateralPreview"
+      [fotoInteriorPreview]="fotoInteriorPreview"
+      (fileSelected)="onProfileFileSelected($event)">
+    </app-nueva-ficha-plataforma-section>
+
+    <div class="row g-4" *ngIf="isVehiculoFicha()">
       <div class="col-lg-8">
         <div class="card border-0 shadow-sm">
           <div class="card-body p-4">
@@ -35,29 +123,10 @@
               </div>
               <h5 class="fw-bold mb-0">1. Datos de Identificación del Vehículo</h5>
             </div>
-
             <div class="row g-3 mb-4">
-              <div class="col-md-4">
-                <label class="form-label small fw-bold text-uppercase text-muted">Código Equipo *</label>
-                <input formControlName="codigoEquipo" class="form-control bg-light border-0" placeholder="EQ-0000" type="text" [class.is-invalid]="isFieldInvalid('codigoEquipo')">
-              </div>
               <div class="col-md-4">
                 <label class="form-label small fw-bold text-uppercase text-muted">Placa *</label>
                 <input formControlName="placa" class="form-control bg-light border-0" placeholder="ABC-1234" type="text" [class.is-invalid]="isFieldInvalid('placa')">
-              </div>
-              <div class="col-md-4">
-                <label class="form-label small fw-bold text-uppercase text-muted">Clase</label>
-                <select formControlName="claseVehiculoId" class="form-select bg-light border-0">
-                  <option [ngValue]="null">Seleccionar…</option>
-                  <option *ngFor="let c of (catalogs?.claseVehiculos || [])" [ngValue]="c.id">{{ c.name }}</option>
-                </select>
-              </div>
-              <div class="col-md-4">
-                <label class="form-label small fw-bold text-uppercase text-muted">Tipo de vehículo</label>
-                <select formControlName="tipoVehiculoId" class="form-select bg-light border-0">
-                  <option [ngValue]="null">Seleccionar…</option>
-                  <option *ngFor="let t of (catalogs?.tipoVehiculos || [])" [ngValue]="t.id">{{ t.name }}</option>
-                </select>
               </div>
               <div class="col-md-4">
                 <label class="form-label small fw-bold text-uppercase text-muted">Marca</label>

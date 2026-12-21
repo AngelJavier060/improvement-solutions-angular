@@ -42,6 +42,8 @@ public class FleetVehicleWriteDto {
     private String kmReencauche;
     private Integer numeroRepuestos;
     private String observaciones;
+    /** JSON con datos por tipo de unidad (grúa, maquinaria, etc.). */
+    private String especificaciones;
     private String fotoPrincipal;
     private String fotoLateral;
     private String fotoInterior;

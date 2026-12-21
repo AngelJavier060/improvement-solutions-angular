@@ -162,6 +162,10 @@ public class FleetVehicle {
     @Column(columnDefinition = "TEXT")
     private String observaciones;
 
+    /** Campos específicos por perfil de ficha (grúa, excavadora, etc.) en JSON. */
+    @Column(columnDefinition = "TEXT")
+    private String especificaciones;
+
     @Column(name = "foto_principal", columnDefinition = "TEXT")
     private String fotoPrincipal;
 

@@ -16,6 +16,7 @@
       <p class="dr-lead">
         <ng-container *ngIf="renewFromId">
           Ingrese las nuevas fechas y adjunte el PDF renovado. El documento anterior y su respaldo quedan en el historial.
+          Si este documento no se va a volver a hacer, use <strong>Enviar a histórico</strong>.
         </ng-container>
         <ng-container *ngIf="!renewFromId">
           Complete los datos del documento. Puede adjuntar un PDF como respaldo; se guarda en el servidor vinculado a la unidad.
@@ -243,6 +244,15 @@
         </div>
 
         <div class="dr-actions">
+          <button
+            type="button"
+            class="dr-btn dr-btn--archive"
+            *ngIf="renewFromId"
+            [disabled]="saving"
+            (click)="sendToHistory()">
+            <i class="fas fa-archive"></i>
+            Enviar a histórico
+          </button>
           <button type="button" class="dr-btn dr-btn--ghost" [disabled]="saving" (click)="cancel()">
             Cancelar
           </button>

@@ -1,0 +1,224 @@
+<div class="ficha-overlay" (click)="close()">
+  <div class="ficha-shell" role="dialog" aria-modal="true" aria-label="Ficha técnica de activo" (click)="$event.stopPropagation()">
+    <div class="ficha-toolbar">
+      <div>
+        <strong>Ficha técnica</strong>
+        <span class="ficha-toolbar__sub">{{ vehicle?.codigoEquipo || vehicle?.placa || 'Activo' }} · {{ profileLabel }}</span>
+      </div>
+      <div class="ficha-toolbar__actions">
+        <button type="button" class="ficha-btn ficha-btn--primary" (click)="printSheet()" [disabled]="loading || !vehicle">
+          <i class="fas fa-print"></i>
+          Imprimir / PDF
+        </button>
+        <button type="button" class="ficha-btn" (click)="close()">
+          <i class="fas fa-times"></i>
+          Cerrar
+        </button>
+      </div>
+    </div>
+
+    <div class="ficha-scroll">
+      <div *ngIf="loading" class="ficha-loading">
+        <i class="fas fa-spinner fa-spin"></i>
+        Cargando ficha técnica…
+      </div>
+
+      <div class="ficha-doc" *ngIf="!loading && vehicle && executive">
+        <article class="ficha-sheet">
+          <!-- Encabezado corporativo -->
+          <header class="ficha-exec-head card-elevated">
+            <div class="ficha-exec-head__row">
+              <div class="ficha-exec-head__brand">
+                <img *ngIf="companyLogo" [src]="companyLogo" [alt]="companyName" class="ficha-exec-head__logo">
+                <div>
+                  <div class="ficha-exec-head__company">{{ companyName }}</div>
+                  <div class="ficha-exec-head__sub">{{ companySubtitle }}</div>
+                </div>
+              </div>
+              <div class="ficha-exec-head__doc-meta">
+                <div class="ficha-exec-head__doc-no">FICHA N° {{ executive.docNumber }}</div>
+                <div class="ficha-exec-head__updated">Actualizado: {{ executive.updatedLabel }}</div>
+                <span
+                  class="ficha-status-pill"
+                  [class.ficha-status-pill--ok]="vehicle.estadoActivo === 'ACTIVO'"
+                  [class.ficha-status-pill--warn]="vehicle.estadoActivo === 'EN_TALLER'"
+                  [class.ficha-status-pill--off]="vehicle.estadoActivo === 'DADO_DE_BAJA'">
+                  <i class="fas fa-check-circle" *ngIf="vehicle.estadoActivo === 'ACTIVO'"></i>
+                  <i class="fas fa-wrench" *ngIf="vehicle.estadoActivo === 'EN_TALLER'"></i>
+                  <i class="fas fa-ban" *ngIf="vehicle.estadoActivo === 'DADO_DE_BAJA'"></i>
+                  {{ estadoBadge }}
+                </span>
+              </div>
+            </div>
+
+            <div class="ficha-hero-grid">
+              <div class="ficha-hero-grid__text">
+                <div class="ficha-kicker">FICHA TÉCNICA DE ACTIVO</div>
+                <h1 class="ficha-hero-title">{{ heroTitle }}</h1>
+                <p class="ficha-hero-sub">{{ heroSubtitle }}</p>
+                <div class="ficha-kpi-strip">
+                  <div class="ficha-kpi" *ngFor="let k of heroKpis">
+                    <span class="ficha-kpi__label">{{ k.label }}</span>
+                    <span class="ficha-kpi__value" [class.ficha-kpi__value--mono]="k.mono">{{ k.value }}</span>
+                  </div>
+                </div>
+              </div>
+              <div class="ficha-hero-grid__photo">
+                <img *ngIf="vehicle.fotoPrincipal" [src]="vehicle.fotoPrincipal" [alt]="heroTitle">
+                <div *ngIf="!vehicle.fotoPrincipal" class="ficha-photo-empty">Sin foto principal</div>
+              </div>
+            </div>
+          </header>
+
+          <!-- Identificación -->
+          <section class="ficha-card card-elevated">
+            <header class="ficha-card__head">
+              <i class="fas fa-fingerprint"></i>
+              <h2>{{ executive.identSectionTitle }}</h2>
+            </header>
+            <div class="ficha-field-grid">
+              <div class="ficha-field" *ngFor="let item of executive.identification">
+                <span class="ficha-field__label">{{ item.label }}</span>
+                <strong class="ficha-field__value">{{ item.value }}</strong>
+              </div>
+            </div>
+          </section>
+
+          <!-- Ejes / rodaje -->
+          <section class="ficha-card card-elevated" *ngIf="executive.chassis as chassis">
+            <header class="ficha-card__head">
+              <i class="fas fa-truck-monster"></i>
+              <h2>{{ chassis.title }}</h2>
+            </header>
+            <div class="ficha-field-grid ficha-field-grid--4">
+              <div class="ficha-field" *ngFor="let k of chassis.kpis">
+                <span class="ficha-field__label">{{ k.label }}</span>
+                <strong class="ficha-field__value">{{ k.value }}</strong>
+              </div>
+            </div>
+            <div class="ficha-diagram" *ngIf="chassisSvg">
+              <div class="ficha-diagram__text">
+                <strong>{{ chassis.diagramTitle }}</strong>
+                <span>{{ chassis.diagramSubtitle }}</span>
+              </div>
+              <div class="ficha-diagram__svg" [innerHTML]="chassisSvg"></div>
+              <div class="ficha-diagram__legend">
+                <div class="ficha-diagram__legend-item" *ngFor="let leg of chassis.legend">
+                  <span class="ficha-diagram__swatch" [class.ficha-diagram__swatch--steer]="leg.variant === 'steer'" [class.ficha-diagram__swatch--drive]="leg.variant === 'drive'" [class.ficha-diagram__swatch--track]="leg.variant === 'track'"></span>
+                  <span>{{ leg.label }}</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- Datos técnicos -->
+          <section class="ficha-card card-elevated">
+            <header class="ficha-card__head">
+              <i class="fas fa-cogs"></i>
+              <h2>2. Datos generales y técnicos</h2>
+            </header>
+            <div class="ficha-field-grid">
+              <div class="ficha-field" *ngFor="let item of executive.technical">
+                <span class="ficha-field__label">{{ item.label }}</span>
+                <strong class="ficha-field__value">{{ item.value }}</strong>
+              </div>
+            </div>
+          </section>
+
+          <!-- Detalle + documentos -->
+          <div class="ficha-split">
+            <section class="ficha-card card-elevated">
+              <header class="ficha-card__head">
+                <i class="fas fa-list-alt"></i>
+                <h2>{{ executive.detailTitle }}</h2>
+              </header>
+              <div class="ficha-field-grid ficha-field-grid--2">
+                <div class="ficha-field" *ngFor="let item of executive.detailFields">
+                  <span class="ficha-field__label">{{ item.label }}</span>
+                  <strong class="ficha-field__value">{{ item.value }}</strong>
+                </div>
+              </div>
+            </section>
+
+            <section class="ficha-card card-elevated">
+              <header class="ficha-card__head">
+                <i class="fas fa-shield-alt"></i>
+                <h2>Documentos y vencimientos</h2>
+              </header>
+              <div *ngIf="documentRows.length === 0" class="ficha-empty-docs">
+                Sin documentos registrados para esta unidad.
+              </div>
+              <div class="ficha-field-grid ficha-field-grid--2" *ngIf="documentRows.length">
+                <div class="ficha-field ficha-field--doc" *ngFor="let doc of documentRows">
+                  <span class="ficha-field__label">{{ doc.label }}</span>
+                  <div class="ficha-doc-line">
+                    <span class="ficha-doc-pill" [class.ficha-doc-pill--ok]="doc.statusClass === 'ok'" [class.ficha-doc-pill--warn]="doc.statusClass === 'warn'" [class.ficha-doc-pill--danger]="doc.statusClass === 'danger'" [class.ficha-doc-pill--muted]="doc.statusClass === 'muted'">
+                      {{ doc.statusLabel }}
+                    </span>
+                    <span class="ficha-doc-date">{{ doc.dateLabel }}</span>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <!-- Seguridad / accesorios -->
+          <section class="ficha-card card-elevated" *ngIf="checks?.items?.length">
+            <header class="ficha-card__head">
+              <i class="fas fa-check-double"></i>
+              <h2>{{ checks?.title }}</h2>
+            </header>
+            <div class="ficha-checks">
+              <div class="ficha-check" *ngFor="let item of checks?.items" [class.is-on]="item.on">
+                <i class="fas" [class.fa-check-circle]="item.on" [class.fa-minus-circle]="!item.on"></i>
+                {{ item.label }}
+              </div>
+            </div>
+          </section>
+
+          <!-- Observaciones -->
+          <section class="ficha-card card-elevated">
+            <header class="ficha-card__head">
+              <i class="fas fa-comment-alt"></i>
+              <h2>4. Observaciones generales</h2>
+            </header>
+            <div class="ficha-obs-block">
+              <span class="ficha-field__label">OBSERVACIÓN</span>
+              <p>{{ dash(vehicle.observaciones) }}</p>
+            </div>
+          </section>
+
+          <!-- Multimedia -->
+          <section class="ficha-card card-elevated">
+            <header class="ficha-card__head">
+              <i class="fas fa-images"></i>
+              <h2>5. Multimedia</h2>
+            </header>
+            <div class="ficha-gallery">
+              <figure>
+                <img *ngIf="vehicle.fotoPrincipal" [src]="vehicle.fotoPrincipal" alt="Foto principal">
+                <div *ngIf="!vehicle.fotoPrincipal" class="ficha-photo-empty">Sin foto</div>
+                <figcaption>Foto principal</figcaption>
+              </figure>
+              <figure>
+                <img *ngIf="vehicle.fotoLateral" [src]="vehicle.fotoLateral" alt="Vista lateral">
+                <div *ngIf="!vehicle.fotoLateral" class="ficha-photo-empty">Sin foto</div>
+                <figcaption>Vista lateral</figcaption>
+              </figure>
+              <figure>
+                <img *ngIf="vehicle.fotoInterior" [src]="vehicle.fotoInterior" [alt]="interiorLabel">
+                <div *ngIf="!vehicle.fotoInterior" class="ficha-photo-empty">Sin foto</div>
+                <figcaption>{{ interiorLabel }}</figcaption>
+              </figure>
+            </div>
+          </section>
+
+          <footer class="ficha-doc-foot">
+            <span>{{ companyName }} · Sistema de Gestión de Activos</span>
+            <span class="ficha-doc-foot__code">{{ vehicle.codigoEquipo || '—' }} · {{ docNumber }}</span>
+          </footer>
+        </article>
+      </div>
+    </div>
+  </div>
+</div>

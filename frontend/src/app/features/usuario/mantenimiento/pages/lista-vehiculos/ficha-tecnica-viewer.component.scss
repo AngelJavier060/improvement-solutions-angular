@@ -1,0 +1,613 @@
+$primary: #0050cb;
+$on-primary: #fff;
+$success: #15803d;
+$success-container: #dcfce7;
+$on-success-container: #14532d;
+$surface: #faf8ff;
+$on-surface: #191b24;
+$on-surface-variant: #424656;
+$surface-low: #f2f3ff;
+$surface-container: #ecedfa;
+$outline-variant: #c2c6d8;
+$card-bg: #fff;
+
+.ficha-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: rgba(16, 19, 28, 0.62);
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  padding: 0.5rem;
+}
+
+.ficha-shell {
+  width: min(1152px, 100%);
+  background: $surface;
+  border-radius: 12px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 24px 60px rgba(16, 19, 28, 0.28);
+}
+
+.ficha-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.85rem 1.1rem;
+  background: #1d1f28;
+  color: #fff;
+  flex-shrink: 0;
+}
+
+.ficha-toolbar__sub {
+  display: block;
+  font-size: 12px;
+  color: #c2c6d8;
+  font-weight: 500;
+}
+
+.ficha-toolbar__actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.ficha-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid #727687;
+  background: transparent;
+  color: #fff;
+  border-radius: 8px;
+  padding: 0.45rem 0.8rem;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.ficha-btn--primary {
+  background: $primary;
+  border-color: $primary;
+}
+
+.ficha-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.ficha-scroll {
+  overflow: auto;
+  padding: 1rem;
+  flex: 1;
+}
+
+.ficha-loading {
+  text-align: center;
+  padding: 3rem 1rem;
+  color: $on-surface-variant;
+}
+
+.ficha-doc {
+  max-width: 72rem;
+  margin: 0 auto;
+}
+
+.ficha-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  color: $on-surface;
+}
+
+.card-elevated {
+  background: $card-bg;
+  border: 1px solid $outline-variant;
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(16, 19, 28, 0.06);
+}
+
+.ficha-exec-head {
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.ficha-exec-head__row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid $outline-variant;
+}
+
+.ficha-exec-head__brand {
+  display: flex;
+  gap: 0.85rem;
+  align-items: center;
+  min-width: 0;
+}
+
+.ficha-exec-head__logo {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  border: 1px solid $outline-variant;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.ficha-exec-head__company {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.ficha-exec-head__sub {
+  font-size: 12px;
+  color: $on-surface-variant;
+  margin-top: 0.15rem;
+}
+
+.ficha-exec-head__doc-meta {
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.35rem;
+}
+
+.ficha-exec-head__doc-no {
+  font-family: ui-monospace, 'Courier New', monospace;
+  font-size: 12px;
+  color: $on-surface-variant;
+}
+
+.ficha-exec-head__updated {
+  font-size: 12px;
+  color: $on-surface-variant;
+}
+
+.ficha-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.85rem;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+  background: #e2e8f0;
+  color: $on-surface;
+}
+
+.ficha-status-pill--ok {
+  background: $success;
+  color: #fff;
+}
+
+.ficha-status-pill--warn {
+  background: #fef3c7;
+  color: #78350f;
+}
+
+.ficha-status-pill--off {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.ficha-hero-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.25rem;
+  align-items: center;
+}
+
+.ficha-kicker {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: $primary;
+  text-transform: uppercase;
+}
+
+.ficha-hero-title {
+  font-size: 1.75rem;
+  line-height: 1.2;
+  font-weight: 700;
+  margin: 0.25rem 0;
+  letter-spacing: -0.02em;
+}
+
+.ficha-hero-sub {
+  font-size: 14px;
+  color: $on-surface-variant;
+  margin: 0 0 0.5rem;
+}
+
+.ficha-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.ficha-kpi {
+  background: $surface-low;
+  border-radius: 8px;
+  padding: 0.5rem 0.65rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.ficha-kpi__label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: $on-surface-variant;
+}
+
+.ficha-kpi__value {
+  font-size: 14px;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.ficha-kpi__value--mono {
+  font-family: ui-monospace, 'Courier New', monospace;
+  font-size: 12px;
+}
+
+.ficha-hero-grid__photo {
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid $outline-variant;
+  background: $surface-low;
+  min-height: 12rem;
+
+  img {
+    width: 100%;
+    height: 12rem;
+    object-fit: cover;
+    display: block;
+  }
+}
+
+.ficha-photo-empty {
+  height: 11rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #8c90a1;
+  font-size: 13px;
+}
+
+.ficha-card__head {
+  background: $primary;
+  color: $on-primary;
+  padding: 0.55rem 1.1rem;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+
+  h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 700;
+  }
+
+  i {
+    font-size: 16px;
+    opacity: 0.95;
+  }
+}
+
+.ficha-field-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  border-top: 1px solid $outline-variant;
+
+  &--2 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  &--4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.ficha-field {
+  padding: 0.85rem 1rem;
+  border-bottom: 1px solid $outline-variant;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+
+  &:not(:last-child) {
+    border-right: 0;
+  }
+}
+
+.ficha-field__label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: $on-surface-variant;
+  text-transform: uppercase;
+}
+
+.ficha-field__value {
+  font-size: 14px;
+  font-weight: 600;
+  word-break: break-word;
+}
+
+.ficha-diagram {
+  padding: 1.25rem;
+  background: $surface-low;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  border-top: 1px solid $outline-variant;
+}
+
+.ficha-diagram__text {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+
+  strong {
+    font-size: 15px;
+  }
+
+  span {
+    font-size: 12px;
+    color: $on-surface-variant;
+  }
+}
+
+.ficha-diagram__legend {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 12px;
+  color: $on-surface-variant;
+}
+
+.ficha-diagram__legend-item {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ficha-diagram__swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 2px;
+  display: inline-block;
+  background: #727687;
+
+  &--steer {
+    background: #727687;
+  }
+
+  &--drive {
+    background: $primary;
+  }
+
+  &--track {
+    background: $primary;
+  }
+}
+
+.ficha-split {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1.25rem;
+}
+
+.ficha-empty-docs {
+  padding: 1.25rem 1rem;
+  font-size: 13px;
+  color: $on-surface-variant;
+}
+
+.ficha-doc-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.ficha-doc-pill {
+  font-size: 12px;
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  font-weight: 600;
+  background: $surface-container;
+  color: $on-surface-variant;
+}
+
+.ficha-doc-pill--ok {
+  background: $success-container;
+  color: $on-success-container;
+}
+
+.ficha-doc-pill--warn {
+  background: #fef3c7;
+  color: #78350f;
+}
+
+.ficha-doc-pill--danger {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.ficha-doc-date {
+  font-size: 12px;
+  color: $on-surface;
+}
+
+.ficha-checks {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.35rem 0.75rem;
+  padding: 1rem;
+}
+
+.ficha-check {
+  font-size: 13px;
+  color: $on-surface-variant;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+
+  &.is-on {
+    color: $success;
+    font-weight: 600;
+  }
+}
+
+.ficha-obs-block {
+  padding: 1rem;
+
+  p {
+    margin: 0.35rem 0 0;
+    font-size: 14px;
+    white-space: pre-wrap;
+  }
+}
+
+.ficha-gallery {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  padding: 1rem;
+
+  figure {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  img,
+  .ficha-photo-empty {
+    width: 100%;
+    height: 11rem;
+    object-fit: cover;
+    border-radius: 8px;
+    border: 1px solid $outline-variant;
+  }
+
+  figcaption {
+    font-size: 12px;
+    text-align: center;
+    color: $on-surface-variant;
+    font-weight: 600;
+  }
+}
+
+.ficha-doc-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.25rem 0.5rem 0.5rem;
+  font-size: 12px;
+  color: $on-surface-variant;
+}
+
+.ficha-doc-foot__code {
+  font-family: ui-monospace, 'Courier New', monospace;
+}
+
+@media (min-width: 640px) {
+  .ficha-kpi-strip {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .ficha-field-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    &--4 {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  .ficha-checks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .ficha-hero-grid {
+    grid-template-columns: 7fr 5fr;
+  }
+
+  .ficha-field-grid:not(.ficha-field-grid--2):not(.ficha-field-grid--4) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .ficha-split {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .ficha-gallery {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .ficha-diagram {
+    flex-direction: row;
+    justify-content: center;
+  }
+
+  .ficha-diagram__text {
+    text-align: right;
+    max-width: 11rem;
+  }
+}
+
+@media print {
+  body.ficha-print-mode * {
+    visibility: hidden !important;
+  }
+
+  body.ficha-print-mode .ficha-sheet,
+  body.ficha-print-mode .ficha-sheet * {
+    visibility: visible !important;
+  }
+
+  body.ficha-print-mode .ficha-overlay,
+  body.ficha-print-mode .ficha-shell,
+  body.ficha-print-mode .ficha-scroll {
+    position: static !important;
+    background: #fff !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    width: 100% !important;
+    max-width: none !important;
+  }
+
+  body.ficha-print-mode .ficha-toolbar,
+  body.ficha-print-mode .ficha-loading {
+    display: none !important;
+  }
+
+  body.ficha-print-mode .ficha-sheet {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+  }
+}

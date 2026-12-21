@@ -67,6 +67,7 @@
           <tr>
             <th class="text-uppercase small fw-bold">Foto</th>
             <th class="text-uppercase small fw-bold">Identidad</th>
+            <th class="text-uppercase small fw-bold">Tipo</th>
             <th class="text-uppercase small fw-bold">Marca</th>
             <th class="text-uppercase small fw-bold">Modelo</th>
             <th class="text-uppercase small fw-bold">Serie Motor</th>
@@ -93,6 +94,11 @@
             <td class="p-3">
               <div class="fw-bold text-primary">{{ vehicle.placa }}</div>
               <small class="text-muted">Año: {{ vehicle.anio || '—' }}</small>
+            </td>
+
+            <!-- Tipo -->
+            <td class="p-3">
+              <div class="fw-semibold text-break">{{ vehicle.tipoVehiculo || '—' }}</div>
             </td>
             
             <!-- Marca -->
@@ -135,15 +141,17 @@
 
             <!-- Acciones -->
             <td class="p-3 text-end" (click)="$event.stopPropagation()">
-              <div class="d-flex flex-wrap gap-1 justify-content-end" *ngIf="vehicle.id != null && canWrite">
-                <button type="button" class="btn btn-sm btn-outline-primary" (click)="editarFicha(vehicle)" title="Editar ficha técnica">
+              <div class="d-flex flex-wrap gap-1 justify-content-end" *ngIf="vehicle.id != null">
+                <button type="button" class="btn btn-sm btn-outline-secondary" (click)="openFichaTecnica(vehicle, $event)" title="Ver ficha técnica">
+                  <i class="fas fa-file-alt me-1"></i>Ficha técnica
+                </button>
+                <button type="button" class="btn btn-sm btn-outline-primary" *ngIf="canWrite" (click)="editarFicha(vehicle)" title="Editar ficha técnica">
                   <i class="fas fa-edit me-1"></i>Editar
                 </button>
-                <button type="button" class="btn btn-sm btn-outline-danger" (click)="eliminarVehiculo(vehicle)" title="Eliminar de la flota">
+                <button type="button" class="btn btn-sm btn-outline-danger" *ngIf="canWrite" (click)="eliminarVehiculo(vehicle)" title="Eliminar de la flota">
                   <i class="fas fa-trash-alt me-1"></i>Eliminar
                 </button>
               </div>
-              <span class="text-muted small" *ngIf="!canWrite">—</span>
             </td>
           </tr>
         </tbody>
@@ -318,6 +326,14 @@
           <button
             type="button"
             class="fv-btn-primary"
+            *ngIf="selectedVehicle.id != null"
+            (click)="openFichaTecnica(selectedVehicle)">
+            <i class="fas fa-file-alt"></i>
+            Ver ficha técnica
+          </button>
+          <button
+            type="button"
+            class="fv-btn-primary"
             *ngIf="canWrite && selectedVehicle.id != null"
             (click)="editarFicha(selectedVehicle); closeVehicleDetail()">
             <i class="fas fa-edit"></i>
@@ -327,4 +343,13 @@
       </div>
     </div>
   </div>
+
+  <app-ficha-tecnica-viewer
+    *ngIf="fichaOpen"
+    [vehicle]="fichaVehicle"
+    [business]="business"
+    [businessRuc]="businessRuc"
+    [loading]="fichaLoading"
+    (closed)="closeFichaTecnica()">
+  </app-ficha-tecnica-viewer>
 </main>

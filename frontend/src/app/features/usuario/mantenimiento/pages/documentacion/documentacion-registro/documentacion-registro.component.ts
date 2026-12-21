@@ -778,6 +778,37 @@ export class DocumentacionRegistroComponent implements OnInit, OnDestroy {
     }
   }
 
+  /** Archiva el documento actual sin renovarlo: sale del listado y queda en el historial. */
+  sendToHistory(): void {
+    const vid = this.selectedVehicleId ?? this.vehicle?.id;
+    if (vid == null || !this.renewFromId) return;
+    const src = this.resolveDocForForm(this.renewFromId);
+    const label = src?.typeLabel || 'este documento';
+    if (
+      !confirm(
+        `¿Enviar "${label}" a histórico?\n\nSaldrá del listado vigente y quedará en el historial. Si más adelante se vuelve a hacer, puede registrarlo de nuevo.`
+      )
+    ) {
+      return;
+    }
+    if (this.saving) return;
+    this.saving = true;
+    this.error = '';
+    this.docService.archiveDocument$(this.businessRuc, vid, this.renewFromId).subscribe({
+      next: () => {
+        this.saving = false;
+        this.router.navigate(['/usuario', this.businessRuc, 'mantenimiento', 'documentacion', 'unidad', vid]);
+        this.cdr.markForCheck();
+      },
+      error: err => {
+        console.error(err);
+        this.error = 'No se pudo enviar el documento a histórico.';
+        this.saving = false;
+        this.cdr.markForCheck();
+      }
+    });
+  }
+
   vehicleSubtitle(v: Vehicle): string {
     const m = v.marca || '—';
     const mo = v.modelo || '';

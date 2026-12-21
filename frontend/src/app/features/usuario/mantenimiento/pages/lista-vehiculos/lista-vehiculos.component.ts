@@ -2,18 +2,22 @@ import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ActivatedRoute, Router } from '@angular/router';
 import { FleetService } from '../../../../../services/fleet.service';
+import { BusinessService } from '../../../../../services/business.service';
 import { Vehicle, VehicleKPIs } from '../../../../../models/vehicle.model';
+import { Business } from '../../../../../models/business.model';
 import { AuthService } from '../../../../../core/services/auth.service';
+import { FichaTecnicaViewerComponent } from './ficha-tecnica-viewer.component';
 
 @Component({
   selector: 'app-lista-vehiculos',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, FichaTecnicaViewerComponent],
   templateUrl: './lista-vehiculos.component.html',
   styleUrls: ['./lista-vehiculos.component.scss']
 })
 export class ListaVehiculosComponent implements OnInit {
   businessRuc: string = '';
+  business: Business | null = null;
   vehicles: Vehicle[] = [];
   kpis: VehicleKPIs = {
     saludOperativa: 0,
@@ -34,11 +38,15 @@ export class ListaVehiculosComponent implements OnInit {
   canWrite = false;
 
   selectedVehicle: Vehicle | null = null;
+  fichaVehicle: Vehicle | null = null;
+  fichaOpen = false;
+  fichaLoading = false;
 
   constructor(
     private route: ActivatedRoute,
     private router: Router,
     private fleetService: FleetService,
+    private businessService: BusinessService,
     private authService: AuthService
   ) {}
 
@@ -49,6 +57,30 @@ export class ListaVehiculosComponent implements OnInit {
 
   closeVehicleDetail(): void {
     this.selectedVehicle = null;
+  }
+
+  openFichaTecnica(vehicle: Vehicle, event?: Event): void {
+    event?.stopPropagation();
+    if (vehicle.id == null) return;
+    this.selectedVehicle = null;
+    this.fichaOpen = true;
+    this.fichaLoading = true;
+    this.fichaVehicle = vehicle;
+    this.fleetService.getVehicleById(this.businessRuc, vehicle.id).subscribe({
+      next: full => {
+        this.fichaVehicle = full;
+        this.fichaLoading = false;
+      },
+      error: () => {
+        this.fichaLoading = false;
+      }
+    });
+  }
+
+  closeFichaTecnica(): void {
+    this.fichaOpen = false;
+    this.fichaVehicle = null;
+    this.fichaLoading = false;
   }
 
   editarFicha(vehicle: Vehicle): void {
@@ -92,7 +124,19 @@ export class ListaVehiculosComponent implements OnInit {
       if (ruc !== prev) {
         this.currentPage = 1;
       }
+      this.loadBusiness(ruc);
       this.loadVehicles();
+    });
+  }
+
+  private loadBusiness(ruc: string): void {
+    this.businessService.getByRuc(ruc).subscribe({
+      next: b => {
+        this.business = b;
+      },
+      error: () => {
+        this.business = { ruc, name: ruc } as Business;
+      }
     });
   }
 

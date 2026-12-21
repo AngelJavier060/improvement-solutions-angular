@@ -81,6 +81,8 @@ export interface Vehicle {
   
   // Observaciones
   observaciones?: string;
+  /** JSON: campos por perfil (grúa, excavadora, etc.) */
+  especificaciones?: string;
   
   // Multimedia
   fotoPrincipal?: string;
@@ -157,5 +159,6 @@ export interface CreateVehicleRequest {
   kmReencauche?: string;
   numeroRepuestos?: number;
   observaciones?: string;
+  especificaciones?: string;
   businessRuc: string;
 }

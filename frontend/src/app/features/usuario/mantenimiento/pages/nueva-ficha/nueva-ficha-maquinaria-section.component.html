@@ -1,0 +1,282 @@
+<div class="row g-4" [formGroup]="form">
+  <div class="col-lg-8 d-flex flex-column gap-4">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-4">
+        <div class="d-flex align-items-center gap-3 mb-4">
+          <div class="bg-warning text-white rounded p-2"><i class="fas fa-fingerprint fa-lg"></i></div>
+          <h5 class="fw-bold mb-0">1. Datos de Identificación de la Maquinaria</h5>
+        </div>
+        <div class="row g-3 mb-4">
+          <div class="col-md-4">
+            <label class="form-label small fw-bold text-uppercase text-muted">N° de matrícula *</label>
+            <input formControlName="placa" class="form-control bg-light border-0" placeholder="MAQ-000000" type="text" [class.is-invalid]="isFieldInvalid('placa')">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-bold text-uppercase text-muted">Medición de uso *</label>
+            <select formControlName="maqMedicionUso" class="form-select bg-light border-0">
+              <option value="horometro">Horómetro (Horas)</option>
+              <option value="horometro_km">Horómetro + Kilometraje</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-bold text-uppercase text-muted">Marca</label>
+            <select formControlName="marcaVehiculoId" class="form-select bg-light border-0">
+              <option [ngValue]="null">Seleccionar…</option>
+              <option *ngFor="let t of (catalogs?.marcaVehiculos || [])" [ngValue]="t.id">{{ t.name }}</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-bold text-uppercase text-muted">Modelo</label>
+            <input formControlName="modelo" class="form-control bg-light border-0" placeholder="Ej: 320 / PC200" type="text">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-bold text-uppercase text-muted">Año</label>
+            <input formControlName="anio" class="form-control bg-light border-0" placeholder="2024" type="number">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-bold text-uppercase text-muted">N° serie fabricante (PIN)</label>
+            <input formControlName="serieChasis" class="form-control bg-light border-0" placeholder="CAT0320XXXXX0000" type="text">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-bold text-uppercase text-muted">Serie motor</label>
+            <input formControlName="serieMotor" class="form-control bg-light border-0" placeholder="C7.1-000000" type="text">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-bold text-uppercase text-muted">Propietario</label>
+            <select formControlName="propietarioVehiculoId" class="form-select bg-light border-0">
+              <option [ngValue]="null">Seleccionar…</option>
+              <option *ngFor="let t of (catalogs?.propietarioVehiculos || [])" [ngValue]="t.id">{{ t.name }}</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-bold text-uppercase text-muted">Combustible</label>
+            <select formControlName="tipoCombustibleId" class="form-select bg-light border-0">
+              <option [ngValue]="null">Seleccionar…</option>
+              <option *ngFor="let t of (catalogs?.tipoCombustibles || [])" [ngValue]="t.id">{{ t.name }}</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-bold text-uppercase text-muted">Color</label>
+            <select formControlName="colorVehiculoId" class="form-select bg-light border-0">
+              <option [ngValue]="null">Seleccionar…</option>
+              <option *ngFor="let t of (catalogs?.colorVehiculos || [])" [ngValue]="t.id">{{ t.name }}</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-bold text-uppercase text-muted">Estado de la unidad</label>
+            <select formControlName="estadoUnidadId" class="form-select bg-light border-0">
+              <option [ngValue]="null">Seleccionar…</option>
+              <option *ngFor="let t of (catalogs?.estadoUnidades || [])" [ngValue]="t.id">{{ t.name }}</option>
+            </select>
+          </div>
+        </div>
+        <label class="form-label small fw-bold text-uppercase text-muted mb-3">Estado del activo en plataforma *</label>
+        <div class="d-flex flex-wrap gap-2">
+          <div class="form-check">
+            <input class="form-check-input" type="radio" formControlName="estadoActivo" value="ACTIVO" id="maq-activo">
+            <label class="form-check-label px-3 py-2 rounded-pill border" [class.bg-success]="form.get('estadoActivo')?.value === 'ACTIVO'" [class.text-white]="form.get('estadoActivo')?.value === 'ACTIVO'" for="maq-activo" style="cursor: pointer;"><i class="fas fa-check-circle me-1"></i> Activo</label>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="radio" formControlName="estadoActivo" value="EN_TALLER" id="maq-taller">
+            <label class="form-check-label px-3 py-2 rounded-pill border" for="maq-taller" style="cursor: pointer;"><i class="fas fa-wrench me-1"></i> En Taller</label>
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="radio" formControlName="estadoActivo" value="DADO_DE_BAJA" id="maq-baja">
+            <label class="form-check-label px-3 py-2 rounded-pill border" for="maq-baja" style="cursor: pointer;"><i class="fas fa-times-circle me-1"></i> Dado de Baja</label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-4">
+        <div class="d-flex align-items-center gap-3 mb-4">
+          <div class="bg-info text-white rounded p-2"><i class="fas fa-cog fa-lg"></i></div>
+          <h5 class="fw-bold mb-0">2. Datos Generales y Técnicos</h5>
+        </div>
+        <div class="row g-3">
+          <div class="col-md-3">
+            <label class="form-label small fw-bold text-uppercase text-muted">Peso operativo (T)</label>
+            <input formControlName="tonelaje" class="form-control bg-light border-0" placeholder="22" type="text">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-bold text-uppercase text-muted">Potencia neta (HP / kW)</label>
+            <input formControlName="potencia" class="form-control bg-light border-0" placeholder="162 HP / 121 kW" type="text">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-bold text-uppercase text-muted">Horómetro inicial (H)</label>
+            <input formControlName="maqHorometroInicial" class="form-control bg-light border-0" type="number" placeholder="4820">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-bold text-uppercase text-muted">Mantenimiento cada (H)</label>
+            <input formControlName="maqMantenimientoHoras" class="form-control bg-light border-0" type="number" placeholder="250">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-bold text-uppercase text-muted">Largo transporte (m)</label>
+            <input formControlName="largo" class="form-control bg-light border-0" placeholder="9.5" type="text">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-bold text-uppercase text-muted">Ancho transporte (m)</label>
+            <input formControlName="ancho" class="form-control bg-light border-0" placeholder="3.0" type="text">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-bold text-uppercase text-muted">Alto transporte (m)</label>
+            <input formControlName="alto" class="form-control bg-light border-0" placeholder="3.0" type="text">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-bold text-uppercase text-muted">Proyecto asignado</label>
+            <input formControlName="proyectoAsignado" class="form-control bg-light border-0" placeholder="Bloque 00 · Obras civiles" type="text">
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+          <div class="d-flex align-items-center gap-3">
+            <div class="bg-primary text-white rounded p-2"><i class="fas fa-link fa-lg"></i></div>
+            <h5 class="fw-bold mb-0">3. Tren de rodaje</h5>
+          </div>
+          <div class="btn-group btn-group-sm" role="group" aria-label="Tipo de rodaje">
+            <button type="button" class="btn" [class.btn-primary]="isOrugas()" [class.btn-outline-secondary]="!isOrugas()" (click)="setTrenRodaje('orugas')">Orugas</button>
+            <button type="button" class="btn" [class.btn-primary]="!isOrugas()" [class.btn-outline-secondary]="isOrugas()" (click)="setTrenRodaje('neumaticos')">Neumáticos</button>
+          </div>
+        </div>
+        <div class="row g-3" *ngIf="isOrugas()">
+          <div class="col-md-4">
+            <label class="form-label small fw-bold text-uppercase text-muted">Tipo de zapata</label>
+            <select formControlName="maqTipoZapata" class="form-select bg-light border-0">
+              <option value="triple_garra">Triple garra</option>
+              <option value="simple_garra">Simple garra</option>
+              <option value="caucho">Caucho</option>
+            </select>
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-bold text-uppercase text-muted">Ancho zapata (mm)</label>
+            <input formControlName="maqAnchoZapataMm" class="form-control bg-light border-0" type="number" placeholder="790">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-bold text-uppercase text-muted">Zapatas por lado</label>
+            <input formControlName="maqZapatasPorLado" class="form-control bg-light border-0" type="number" placeholder="45">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-bold text-uppercase text-muted">Longitud de oruga (m)</label>
+            <input formControlName="maqLongitudOruga" class="form-control bg-light border-0" type="text" placeholder="4.4">
+          </div>
+          <div class="col-md-8">
+            <label class="form-label small fw-bold text-uppercase text-muted">Horas por cambio de rodaje</label>
+            <input formControlName="maqHorasCambioRodaje" class="form-control bg-light border-0" type="number" placeholder="5000">
+          </div>
+        </div>
+        <div class="row g-3" *ngIf="!isOrugas()">
+          <div class="col-md-4">
+            <label class="form-label small fw-bold text-uppercase text-muted">Medida de neumáticos</label>
+            <input formControlName="medidaNeumaticos" class="form-control bg-light border-0" placeholder="20.5 R25" type="text">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-bold text-uppercase text-muted">Marca neumático</label>
+            <input formControlName="marcaNeumatico" class="form-control bg-light border-0" placeholder="Michelin" type="text">
+          </div>
+          <div class="col-md-4">
+            <label class="form-label small fw-bold text-uppercase text-muted">N° de repuesto(s)</label>
+            <select formControlName="numeroRepuestos" class="form-select bg-light border-0">
+              <option [ngValue]="0">0</option>
+              <option [ngValue]="1">1</option>
+              <option [ngValue]="2">2</option>
+            </select>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card border-0 shadow-sm" *ngIf="isExcavadora()">
+      <div class="card-body p-4">
+        <div class="d-flex align-items-center gap-3 mb-4">
+          <div class="bg-warning text-white rounded p-2"><i class="fas fa-sliders-h fa-lg"></i></div>
+          <div>
+            <h5 class="fw-bold mb-0">{{ especificosTitle() }}</h5>
+            <p class="text-muted small mb-0">Parámetros operativos de excavación.</p>
+          </div>
+        </div>
+        <div class="row g-3 mb-3">
+          <div class="col-md-3">
+            <label class="form-label small fw-bold text-uppercase text-muted">Capacidad cucharón (m³)</label>
+            <input formControlName="capacidad" class="form-control bg-light border-0" placeholder="1.2" type="text">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-bold text-uppercase text-muted">Prof. máx. excavación (m)</label>
+            <input formControlName="excProfMaxExcavacion" class="form-control bg-light border-0" placeholder="6.7" type="text">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-bold text-uppercase text-muted">Alcance máximo (m)</label>
+            <input formControlName="excAlcanceMax" class="form-control bg-light border-0" placeholder="9.9" type="text">
+          </div>
+          <div class="col-md-3">
+            <label class="form-label small fw-bold text-uppercase text-muted">Altura máx. descarga (m)</label>
+            <input formControlName="excAlturaMaxDescarga" class="form-control bg-light border-0" placeholder="6.5" type="text">
+          </div>
+        </div>
+        <label class="form-label small fw-bold text-uppercase text-muted mb-2">Accesorios instalados / compatibles</label>
+        <div class="row g-2">
+          <div class="col-md-6" *ngFor="let a of accesoriosItems">
+            <label class="ficha-grua-seg-chip d-flex align-items-center gap-2 px-3 py-2 border rounded bg-light small mb-0">
+              <input type="checkbox" class="form-check-input" [formControlName]="a.key">
+              {{ a.label }}
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-4">
+        <div class="d-flex align-items-center gap-3 mb-3">
+          <div class="bg-secondary text-white rounded p-2"><i class="fas fa-sticky-note fa-lg"></i></div>
+          <h5 class="fw-bold mb-0">4. Observaciones generales</h5>
+        </div>
+        <textarea formControlName="observaciones" class="form-control bg-light border-0" rows="4" placeholder="Ej: Equipo con martillo hidráulico. Próximo mantenimiento a las 5 000 h…"></textarea>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card border-0 shadow-sm h-100">
+      <div class="card-body p-4">
+        <div class="d-flex align-items-center gap-3 mb-4">
+          <div class="bg-success text-white rounded p-2"><i class="fas fa-images fa-lg"></i></div>
+          <h5 class="fw-bold mb-0">5. Multimedia</h5>
+        </div>
+        <div class="mb-4">
+          <label class="form-label small fw-bold text-uppercase text-muted">Foto principal</label>
+          <div class="photo-dropzone border border-2 border-dashed rounded bg-light" style="min-height: 200px;">
+            <img *ngIf="fotoPrincipalPreview" [src]="fotoPrincipalPreview" class="photo-dropzone__preview rounded" alt="Principal">
+            <div class="photo-dropzone__placeholder" *ngIf="!fotoPrincipalPreview">
+              <i class="fas fa-cloud-upload-alt fa-3x text-primary mb-2"></i>
+              <p class="small fw-bold text-primary text-uppercase mb-0">Tocar o clic para subir</p>
+            </div>
+            <input type="file" accept="image/*" (change)="onFile($event, 'principal')" class="photo-dropzone__input" title="Subir foto principal">
+          </div>
+        </div>
+        <div class="row g-3">
+          <div class="col-6">
+            <label class="form-label small fw-bold text-uppercase text-muted">Vista lateral</label>
+            <div class="photo-dropzone photo-dropzone--square border border-2 border-dashed rounded bg-light">
+              <img *ngIf="fotoLateralPreview" [src]="fotoLateralPreview" class="photo-dropzone__preview rounded" alt="Lateral">
+              <div class="photo-dropzone__placeholder" *ngIf="!fotoLateralPreview"><i class="fas fa-camera text-muted fa-2x"></i></div>
+              <input type="file" accept="image/*" (change)="onFile($event, 'lateral')" class="photo-dropzone__input" title="Subir vista lateral">
+            </div>
+          </div>
+          <div class="col-6">
+            <label class="form-label small fw-bold text-uppercase text-muted">Cabina</label>
+            <div class="photo-dropzone photo-dropzone--square border border-2 border-dashed rounded bg-light">
+              <img *ngIf="fotoInteriorPreview" [src]="fotoInteriorPreview" class="photo-dropzone__preview rounded" alt="Cabina">
+              <div class="photo-dropzone__placeholder" *ngIf="!fotoInteriorPreview"><i class="fas fa-camera text-muted fa-2x"></i></div>
+              <input type="file" accept="image/*" (change)="onFile($event, 'interior')" class="photo-dropzone__input" title="Subir cabina">
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

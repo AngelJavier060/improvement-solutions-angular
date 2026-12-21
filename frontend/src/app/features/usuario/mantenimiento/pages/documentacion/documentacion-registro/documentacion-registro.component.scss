@@ -708,6 +708,17 @@
       background: #1e293b;
     }
   }
+
+  &--archive {
+    margin-right: auto;
+    background: #fff;
+    color: #92400e;
+    border-color: #f59e0b;
+
+    &:hover:not(:disabled) {
+      background: #fffbeb;
+    }
+  }
 }
 
 .dr-audit {

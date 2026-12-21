@@ -300,6 +300,7 @@ public class FleetVehicleService {
                 .kmReencauche(dto.getKmReencauche())
                 .numeroRepuestos(dto.getNumeroRepuestos() != null ? dto.getNumeroRepuestos() : 0)
                 .observaciones(dto.getObservaciones())
+                .especificaciones(blankToNull(dto.getEspecificaciones()))
                 .fotoPrincipal(null)
                 .fotoLateral(null)
                 .fotoInterior(null)
@@ -372,6 +373,7 @@ public class FleetVehicleService {
         v.setKmReencauche(dto.getKmReencauche());
         v.setNumeroRepuestos(dto.getNumeroRepuestos() != null ? dto.getNumeroRepuestos() : 0);
         v.setObservaciones(dto.getObservaciones());
+        v.setEspecificaciones(blankToNull(dto.getEspecificaciones()));
 
         v.setTipoVehiculo(resolveTipo(full, dto.getTipoVehiculoId()));
         v.setMarcaVehiculo(resolveMarca(full, dto.getMarcaVehiculoId()));
@@ -550,6 +552,7 @@ public class FleetVehicleService {
         m.put("kmReencauche", v.getKmReencauche());
         m.put("numeroRepuestos", v.getNumeroRepuestos());
         m.put("observaciones", v.getObservaciones());
+        m.put("especificaciones", v.getEspecificaciones());
         m.put("fotoPrincipal", v.getFotoPrincipal());
         m.put("fotoLateral", v.getFotoLateral());
         m.put("fotoInterior", v.getFotoInterior());

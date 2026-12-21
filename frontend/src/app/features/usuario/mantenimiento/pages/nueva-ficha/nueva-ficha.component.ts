@@ -6,11 +6,32 @@ import { map, distinctUntilChanged, switchMap } from 'rxjs/operators';
 import { of } from 'rxjs';
 import { FleetService } from '../../../../../services/fleet.service';
 import { CreateVehicleRequest, FichaCatalogsResponse } from '../../../../../models/vehicle.model';
+import {
+  FichaTipoProfile,
+  isMaquinariaProfile,
+  isMontacargasProfile,
+  isPlataformaProfile,
+  isVacuumProfile,
+  resolveFichaProfile
+} from './ficha-tipo-profile.util';
+import { NuevaFichaVacuumSectionComponent } from './nueva-ficha-vacuum-section.component';
+import { NuevaFichaGruaSectionComponent } from './nueva-ficha-grua-section.component';
+import { NuevaFichaMaquinariaSectionComponent } from './nueva-ficha-maquinaria-section.component';
+import { NuevaFichaPlataformaSectionComponent } from './nueva-ficha-plataforma-section.component';
+import { NuevaFichaMontacargasSectionComponent } from './nueva-ficha-montacargas-section.component';
 
 @Component({
   selector: 'app-nueva-ficha',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [
+    CommonModule,
+    ReactiveFormsModule,
+    NuevaFichaGruaSectionComponent,
+    NuevaFichaMaquinariaSectionComponent,
+    NuevaFichaPlataformaSectionComponent,
+    NuevaFichaMontacargasSectionComponent,
+    NuevaFichaVacuumSectionComponent
+  ],
   templateUrl: './nueva-ficha.component.html',
   styleUrls: ['./nueva-ficha.component.scss']
 })
@@ -157,6 +178,7 @@ export class NuevaFichaComponent implements OnInit {
       numeroRepuestos: v['numeroRepuestos'] ?? 0,
       observaciones: v['observaciones'] ?? ''
     });
+    this.patchEspecificacionesFromJson(v['especificaciones'] as string | undefined);
     this.fotoPrincipalPreview = (v['fotoPrincipal'] as string) || '';
     this.fotoLateralPreview = (v['fotoLateral'] as string) || '';
     this.fotoInteriorPreview = (v['fotoInterior'] as string) || '';
@@ -197,9 +219,600 @@ export class NuevaFichaComponent implements OnInit {
       marcaNeumatico: [''],
       kmReencauche: [''],
       numeroRepuestos: [0],
-      observaciones: ['']
+      observaciones: [''],
+      gruaMedicionUso: ['horometro_km'],
+      gruaColorTexto: [''],
+      gruaHorometroInicial: [null as number | null],
+      gruaMantenimientoHoras: [null as number | null],
+      gruaTipo: ['articulada_camion'],
+      gruaSeccionesPluma: [null as number | null],
+      gruaPlumaMin: [''],
+      gruaPlumaMax: [''],
+      gruaJibPlumin: [''],
+      gruaRadioMaxTrabajo: [''],
+      gruaAlturaMaxIzaje: [''],
+      gruaContrapeso: [''],
+      gruaEstabilizadores: ['si'],
+      gruaAperturaEstabilizadores: [''],
+      gruaRodaje: ['neumaticos_camion'],
+      gruaSegLmi: [true],
+      gruaSegAnguloRadio: [true],
+      gruaSegAnemometro: [false],
+      gruaSegAntiTwoBlock: [true],
+      gruaSegAlarmaRetroceso: [true],
+      gruaSegPestilloGancho: [true],
+      gruaSegParoEmergencia: [true],
+      gruaSegExtintor: [true],
+      maqMedicionUso: ['horometro'],
+      maqHorometroInicial: [null as number | null],
+      maqMantenimientoHoras: [null as number | null],
+      maqTrenRodaje: ['orugas'],
+      maqTipoZapata: ['triple_garra'],
+      maqAnchoZapataMm: [null as number | null],
+      maqZapatasPorLado: [null as number | null],
+      maqLongitudOruga: [''],
+      maqHorasCambioRodaje: [null as number | null],
+      excProfMaxExcavacion: [''],
+      excAlcanceMax: [''],
+      excAlturaMaxDescarga: [''],
+      maqAccMartillo: [true],
+      maqAccCucharonZanja: [true],
+      maqAccAcopleRapido: [true],
+      maqAccRipper: [false],
+      maqAccPinza: [false],
+      platMedicionUso: ['odometro_cubo'],
+      platEjeLevantable: ['si_eje1'],
+      platNumeroEjes: [3],
+      platPesoBruto: [''],
+      platTipoPlataforma: ['plana'],
+      platTipoPiso: ['madera_acero'],
+      platSuspension: ['neumatica'],
+      platFrenos: ['aire_abs'],
+      platKingPin: ['2'],
+      platPatasApoyo: ['mecanicas_2v'],
+      platTwistlocks: [null as number | null],
+      platPuntosAmarre: [null as number | null],
+      platMalacates: [null as number | null],
+      platEstacas: ['removibles'],
+      platRampas: ['no_tiene'],
+      platCajaHerramientas: ['si'],
+      platSegGuardachoques: [true],
+      platSegCintaReflectiva: [true],
+      platSegLuces: [true],
+      platSegLoderas: [true],
+      platSegCadenas: [true],
+      platSegConos: [true],
+      platSegBanderolas: [true],
+      platSegExtintor: [false],
+      mcMedicionUso: ['horometro'],
+      mcTipoEnergia: ['diesel'],
+      mcHorometroInicial: [null as number | null],
+      mcMantenimientoHoras: [null as number | null],
+      mcTipoLlanta: ['neumatica'],
+      mcMedidaDelantera: [''],
+      mcMedidaTrasera: [''],
+      mcLlantasMontadas: ['6_doble'],
+      mcCapacidadNominalKg: [null as number | null],
+      mcCentroCargaMm: [null as number | null],
+      mcAlturaMaxElevacion: [''],
+      mcTipoMastil: ['triplex'],
+      mcLargoUnasMm: [null as number | null],
+      mcDesplazadorLateral: ['si'],
+      mcVoltajeBateria: [''],
+      mcCambioBateria: ['no_aplica'],
+      mcSegAlarmaRetroceso: [true],
+      mcSegLuzRetroceso: [true],
+      mcSegLuzAzul: [true],
+      mcSegCinturon: [true],
+      mcSegFops: [true],
+      mcSegExtintor: [true],
+      mcSegPlacaCapacidad: [true],
+      mcSegBocina: [true],
+      vacModalidadUnidad: ['remolque'],
+      vacMedicionUso: ['km_horometro'],
+      vacKingPin: ['2'],
+      vacNumeroEjes: [3],
+      vacEjesMotrices: ['no_aplica'],
+      vacEjeLevantable: ['no'],
+      vacHorometroBomba: [null as number | null],
+      vacPesoBruto: [''],
+      vacSuspension: ['neumatica'],
+      vacFrenos: ['aire_abs'],
+      vacPatasApoyo: ['mecanicas_2v'],
+      vacNumeroCompartimentos: [1],
+      vacCapacidadTanqueBbl: [''],
+      vacMaterialTanque: ['acero_carbono'],
+      vacEspesorParedMm: [null as number | null],
+      vacFluidosAutorizados: [''],
+      vacPresionVacioMax: [''],
+      vacMarcaModeloBomba: [''],
+      vacCaudalBombaCfm: [null as number | null],
+      vacAccionamientoBomba: ['hidraulico'],
+      vacMangueras: [''],
+      vacValvulaDescarga: [''],
+      vacTapaInspeccion: [''],
+      vacRecubrimientoInterno: ['epoxico'],
+      vacSegAlivioPresion: [true],
+      vacSegAlivioVacio: [true],
+      vacSegRebosePrimario: [true],
+      vacSegReboseSecundario: [true],
+      vacSegVacuometro: [true],
+      vacSegArrestallamas: [true],
+      vacSegPuestaTierra: [true],
+      vacSegRomboNfpa: [true],
+      vacSegKitAntiderrames: [true],
+      vacSegGuardachoques: [true],
+      vacSegCintaReflectiva: [true],
+      vacSegPasarelaBaranda: [true]
     });
   }
+
+  fichaProfile(): FichaTipoProfile {
+    return resolveFichaProfile(this.selectedTipoVehiculoName(), this.selectedClaseVehiculoName());
+  }
+
+  isGruaFicha(): boolean {
+    return this.fichaProfile() === 'grua';
+  }
+
+  isMaquinariaFicha(): boolean {
+    return isMaquinariaProfile(this.fichaProfile());
+  }
+
+  isVehiculoFicha(): boolean {
+    return this.fichaProfile() === 'vehiculo';
+  }
+
+  isPlataformaFicha(): boolean {
+    return isPlataformaProfile(this.fichaProfile());
+  }
+
+  isMontacargasFicha(): boolean {
+    return isMontacargasProfile(this.fichaProfile());
+  }
+
+  isVacuumFicha(): boolean {
+    return isVacuumProfile(this.fichaProfile());
+  }
+
+  selectedTipoVehiculoName(): string {
+    const id = this.vehicleForm?.get('tipoVehiculoId')?.value;
+    if (id == null || !this.catalogs?.tipoVehiculos) {
+      return '';
+    }
+    return this.catalogs.tipoVehiculos.find(t => t.id === id)?.name ?? '';
+  }
+
+  selectedClaseVehiculoName(): string {
+    const id = this.vehicleForm?.get('claseVehiculoId')?.value;
+    if (id == null || !this.catalogs?.claseVehiculos) {
+      return '';
+    }
+    return this.catalogs.claseVehiculos.find(c => c.id === id)?.name ?? '';
+  }
+
+  fichaTitleSuffix(): string {
+    const profile = this.fichaProfile();
+    if (profile === 'grua') {
+      return ' — Grúa';
+    }
+    if (profile === 'excavadora') {
+      return ' — Excavadora';
+    }
+    if (profile === 'maquinaria') {
+      return ' — Maquinaria';
+    }
+    if (profile === 'plataforma') {
+      return ' — Plataforma';
+    }
+    if (profile === 'montacargas') {
+      return ' — Montacargas';
+    }
+    if (profile === 'vacuum') {
+      return ' — Vacuum';
+    }
+    return '';
+  }
+
+  medicionBadgeLabel(): string {
+    if (this.isGruaFicha()) {
+      return this.vehicleForm.get('gruaMedicionUso')?.value === 'horometro_km'
+        ? 'HORÓMETRO + KILOMETRAJE'
+        : 'MANTENIMIENTO POR HORAS';
+    }
+    if (this.isMaquinariaFicha() || this.isMontacargasFicha()) {
+      if (this.isMontacargasFicha()) {
+        return 'MANTENIMIENTO POR HORAS';
+      }
+      return this.vehicleForm.get('maqMedicionUso')?.value === 'horometro_km'
+        ? 'HORÓMETRO + KILOMETRAJE'
+        : 'MANTENIMIENTO POR HORAS';
+    }
+    if (this.isPlataformaFicha()) {
+      return this.vehicleForm.get('platMedicionUso')?.value === 'gps'
+        ? 'KILOMETRAJE (GPS)'
+        : 'KILOMETRAJE (ODÓMETRO DE CUBO)';
+    }
+    if (this.isVacuumFicha()) {
+      return this.vehicleForm.get('vacMedicionUso')?.value === 'km'
+        ? 'KILOMETRAJE'
+        : 'KM + HORÓMETRO BOMBA';
+    }
+    return '';
+  }
+
+  saveButtonLabel(): string {
+    if (this.loading) {
+      return 'Guardando...';
+    }
+    const profile = this.fichaProfile();
+    if (this.editingVehicleId != null) {
+      if (profile === 'grua') return 'Actualizar grúa';
+      if (profile === 'excavadora') return 'Actualizar excavadora';
+      if (profile === 'maquinaria') return 'Actualizar maquinaria';
+      if (profile === 'plataforma') return 'Actualizar plataforma';
+      if (profile === 'montacargas') return 'Actualizar montacargas';
+      if (profile === 'vacuum') return 'Actualizar vacuum';
+      return 'Actualizar ficha';
+    }
+    if (profile === 'grua') return 'Guardar grúa';
+    if (profile === 'excavadora') return 'Guardar excavadora';
+    if (profile === 'maquinaria') return 'Guardar maquinaria';
+    if (profile === 'plataforma') return 'Guardar plataforma';
+    if (profile === 'montacargas') return 'Guardar montacargas';
+    if (profile === 'vacuum') return 'Guardar vacuum';
+    return 'Guardar Activo';
+  }
+
+  private patchEspecificacionesFromJson(raw: string | undefined): void {
+    if (!raw?.trim()) {
+      return;
+    }
+    try {
+      const data = JSON.parse(raw) as Record<string, unknown>;
+      const profile = data['profile'];
+      if (profile === 'grua') {
+        this.patchGruaFieldsFromJson(data);
+      } else if (profile === 'excavadora' || profile === 'maquinaria') {
+        this.patchMaquinariaFieldsFromJson(data);
+      } else if (profile === 'plataforma') {
+        this.patchPlataformaFieldsFromJson(data);
+      } else if (profile === 'montacargas') {
+        this.patchMontacargasFieldsFromJson(data);
+      } else if (profile === 'vacuum') {
+        this.patchVacuumFieldsFromJson(data);
+      }
+    } catch {
+      // JSON inválido
+    }
+  }
+
+  private patchGruaFieldsFromJson(data: Record<string, unknown>): void {
+      const patch: Record<string, unknown> = {};
+      const keys = [
+        'gruaMedicionUso', 'gruaColorTexto',
+        'gruaHorometroInicial', 'gruaMantenimientoHoras', 'gruaTipo', 'gruaSeccionesPluma', 'gruaPlumaMin',
+        'gruaPlumaMax', 'gruaJibPlumin', 'gruaRadioMaxTrabajo', 'gruaAlturaMaxIzaje', 'gruaContrapeso',
+        'gruaEstabilizadores', 'gruaAperturaEstabilizadores', 'gruaRodaje'
+      ];
+      for (const k of keys) {
+        if (data[k] !== undefined) {
+          patch[k] = data[k];
+        }
+      }
+      const seg = data['seguridad'] as Record<string, boolean> | undefined;
+      if (seg) {
+        patch['gruaSegLmi'] = !!seg['lmi'];
+        patch['gruaSegAnguloRadio'] = !!seg['anguloRadio'];
+        patch['gruaSegAnemometro'] = !!seg['anemometro'];
+        patch['gruaSegAntiTwoBlock'] = !!seg['antiTwoBlock'];
+        patch['gruaSegAlarmaRetroceso'] = !!seg['alarmaRetroceso'];
+        patch['gruaSegPestilloGancho'] = !!seg['pestilloGancho'];
+        patch['gruaSegParoEmergencia'] = !!seg['paroEmergencia'];
+        patch['gruaSegExtintor'] = !!seg['extintor'];
+      }
+    this.vehicleForm.patchValue(patch);
+  }
+
+  private patchMaquinariaFieldsFromJson(data: Record<string, unknown>): void {
+    const keys = [
+      'maqMedicionUso', 'maqHorometroInicial', 'maqMantenimientoHoras', 'maqTrenRodaje', 'maqTipoZapata',
+      'maqAnchoZapataMm', 'maqZapatasPorLado', 'maqLongitudOruga', 'maqHorasCambioRodaje',
+      'excProfMaxExcavacion', 'excAlcanceMax', 'excAlturaMaxDescarga'
+    ];
+    const patch: Record<string, unknown> = {};
+    for (const k of keys) {
+      if (data[k] !== undefined) {
+        patch[k] = data[k];
+      }
+    }
+    const acc = data['accesorios'] as Record<string, boolean> | undefined;
+    if (acc) {
+      patch['maqAccMartillo'] = !!acc['martillo'];
+      patch['maqAccCucharonZanja'] = !!acc['cucharonZanja'];
+      patch['maqAccAcopleRapido'] = !!acc['acopleRapido'];
+      patch['maqAccRipper'] = !!acc['ripper'];
+      patch['maqAccPinza'] = !!acc['pinza'];
+    }
+    this.vehicleForm.patchValue(patch);
+  }
+
+  private patchPlataformaFieldsFromJson(data: Record<string, unknown>): void {
+    const keys = [
+      'platMedicionUso', 'platEjeLevantable', 'platNumeroEjes', 'platPesoBruto',
+      'platTipoPlataforma', 'platTipoPiso', 'platSuspension', 'platFrenos', 'platKingPin', 'platPatasApoyo',
+      'platTwistlocks', 'platPuntosAmarre', 'platMalacates', 'platEstacas', 'platRampas', 'platCajaHerramientas'
+    ];
+    const patch: Record<string, unknown> = {};
+    for (const k of keys) {
+      if (data[k] !== undefined) {
+        patch[k] = data[k];
+      }
+    }
+    const seg = data['seguridad'] as Record<string, boolean> | undefined;
+    if (seg) {
+      patch['platSegGuardachoques'] = !!seg['guardachoques'];
+      patch['platSegCintaReflectiva'] = !!seg['cintaReflectiva'];
+      patch['platSegLuces'] = !!seg['luces'];
+      patch['platSegLoderas'] = !!seg['loderas'];
+      patch['platSegCadenas'] = !!seg['cadenas'];
+      patch['platSegConos'] = !!seg['conos'];
+      patch['platSegBanderolas'] = !!seg['banderolas'];
+      patch['platSegExtintor'] = !!seg['extintor'];
+    }
+    this.vehicleForm.patchValue(patch);
+  }
+
+  private patchMontacargasFieldsFromJson(data: Record<string, unknown>): void {
+    const keys = [
+      'mcMedicionUso', 'mcTipoEnergia', 'mcHorometroInicial', 'mcMantenimientoHoras', 'mcTipoLlanta',
+      'mcMedidaDelantera', 'mcMedidaTrasera', 'mcLlantasMontadas', 'mcCapacidadNominalKg', 'mcCentroCargaMm',
+      'mcAlturaMaxElevacion', 'mcTipoMastil', 'mcLargoUnasMm', 'mcDesplazadorLateral', 'mcVoltajeBateria',
+      'mcCambioBateria'
+    ];
+    const patch: Record<string, unknown> = {};
+    for (const k of keys) {
+      if (data[k] !== undefined) {
+        patch[k] = data[k];
+      }
+    }
+    const seg = data['seguridad'] as Record<string, boolean> | undefined;
+    if (seg) {
+      patch['mcSegAlarmaRetroceso'] = !!seg['alarmaRetroceso'];
+      patch['mcSegLuzRetroceso'] = !!seg['luzRetroceso'];
+      patch['mcSegLuzAzul'] = !!seg['luzAzul'];
+      patch['mcSegCinturon'] = !!seg['cinturon'];
+      patch['mcSegFops'] = !!seg['fops'];
+      patch['mcSegExtintor'] = !!seg['extintor'];
+      patch['mcSegPlacaCapacidad'] = !!seg['placaCapacidad'];
+      patch['mcSegBocina'] = !!seg['bocina'];
+    }
+    this.vehicleForm.patchValue(patch);
+  }
+
+  private buildEspecificacionesJson(v: Record<string, unknown>): string | undefined {
+    const profile = this.fichaProfile();
+    if (profile === 'grua') {
+      return this.buildGruaEspecificacionesJson(v);
+    }
+    if (profile === 'excavadora' || profile === 'maquinaria') {
+      return this.buildMaquinariaEspecificacionesJson(v, profile);
+    }
+    if (profile === 'plataforma') {
+      return this.buildPlataformaEspecificacionesJson(v);
+    }
+    if (profile === 'montacargas') {
+      return this.buildMontacargasEspecificacionesJson(v);
+    }
+    if (profile === 'vacuum') {
+      return this.buildVacuumEspecificacionesJson(v);
+    }
+    return undefined;
+  }
+
+  private buildGruaEspecificacionesJson(v: Record<string, unknown>): string {
+    return JSON.stringify({
+      profile: 'grua',
+      gruaMedicionUso: v['gruaMedicionUso'],
+      gruaColorTexto: v['gruaColorTexto'],
+      gruaHorometroInicial: v['gruaHorometroInicial'],
+      gruaMantenimientoHoras: v['gruaMantenimientoHoras'],
+      gruaTipo: v['gruaTipo'],
+      gruaSeccionesPluma: v['gruaSeccionesPluma'],
+      gruaPlumaMin: v['gruaPlumaMin'],
+      gruaPlumaMax: v['gruaPlumaMax'],
+      gruaJibPlumin: v['gruaJibPlumin'],
+      gruaRadioMaxTrabajo: v['gruaRadioMaxTrabajo'],
+      gruaAlturaMaxIzaje: v['gruaAlturaMaxIzaje'],
+      gruaContrapeso: v['gruaContrapeso'],
+      gruaEstabilizadores: v['gruaEstabilizadores'],
+      gruaAperturaEstabilizadores: v['gruaAperturaEstabilizadores'],
+      gruaRodaje: v['gruaRodaje'],
+      seguridad: {
+        lmi: !!v['gruaSegLmi'],
+        anguloRadio: !!v['gruaSegAnguloRadio'],
+        anemometro: !!v['gruaSegAnemometro'],
+        antiTwoBlock: !!v['gruaSegAntiTwoBlock'],
+        alarmaRetroceso: !!v['gruaSegAlarmaRetroceso'],
+        pestilloGancho: !!v['gruaSegPestilloGancho'],
+        paroEmergencia: !!v['gruaSegParoEmergencia'],
+        extintor: !!v['gruaSegExtintor']
+      }
+    });
+  }
+
+  private buildMaquinariaEspecificacionesJson(
+    v: Record<string, unknown>,
+    profile: 'excavadora' | 'maquinaria'
+  ): string {
+    return JSON.stringify({
+      profile,
+      maqMedicionUso: v['maqMedicionUso'],
+      maqHorometroInicial: v['maqHorometroInicial'],
+      maqMantenimientoHoras: v['maqMantenimientoHoras'],
+      maqTrenRodaje: v['maqTrenRodaje'],
+      maqTipoZapata: v['maqTipoZapata'],
+      maqAnchoZapataMm: v['maqAnchoZapataMm'],
+      maqZapatasPorLado: v['maqZapatasPorLado'],
+      maqLongitudOruga: v['maqLongitudOruga'],
+      maqHorasCambioRodaje: v['maqHorasCambioRodaje'],
+      excProfMaxExcavacion: v['excProfMaxExcavacion'],
+      excAlcanceMax: v['excAlcanceMax'],
+      excAlturaMaxDescarga: v['excAlturaMaxDescarga'],
+      accesorios: {
+        martillo: !!v['maqAccMartillo'],
+        cucharonZanja: !!v['maqAccCucharonZanja'],
+        acopleRapido: !!v['maqAccAcopleRapido'],
+        ripper: !!v['maqAccRipper'],
+        pinza: !!v['maqAccPinza']
+      }
+    });
+  }
+
+  private buildPlataformaEspecificacionesJson(v: Record<string, unknown>): string {
+    return JSON.stringify({
+      profile: 'plataforma',
+      platMedicionUso: v['platMedicionUso'],
+      platEjeLevantable: v['platEjeLevantable'],
+      platNumeroEjes: v['platNumeroEjes'],
+      platPesoBruto: v['platPesoBruto'],
+      platTipoPlataforma: v['platTipoPlataforma'],
+      platTipoPiso: v['platTipoPiso'],
+      platSuspension: v['platSuspension'],
+      platFrenos: v['platFrenos'],
+      platKingPin: v['platKingPin'],
+      platPatasApoyo: v['platPatasApoyo'],
+      platTwistlocks: v['platTwistlocks'],
+      platPuntosAmarre: v['platPuntosAmarre'],
+      platMalacates: v['platMalacates'],
+      platEstacas: v['platEstacas'],
+      platRampas: v['platRampas'],
+      platCajaHerramientas: v['platCajaHerramientas'],
+      seguridad: {
+        guardachoques: !!v['platSegGuardachoques'],
+        cintaReflectiva: !!v['platSegCintaReflectiva'],
+        luces: !!v['platSegLuces'],
+        loderas: !!v['platSegLoderas'],
+        cadenas: !!v['platSegCadenas'],
+        conos: !!v['platSegConos'],
+        banderolas: !!v['platSegBanderolas'],
+        extintor: !!v['platSegExtintor']
+      }
+    });
+  }
+
+  private buildMontacargasEspecificacionesJson(v: Record<string, unknown>): string {
+    return JSON.stringify({
+      profile: 'montacargas',
+      mcMedicionUso: v['mcMedicionUso'],
+      mcTipoEnergia: v['mcTipoEnergia'],
+      mcHorometroInicial: v['mcHorometroInicial'],
+      mcMantenimientoHoras: v['mcMantenimientoHoras'],
+      mcTipoLlanta: v['mcTipoLlanta'],
+      mcMedidaDelantera: v['mcMedidaDelantera'],
+      mcMedidaTrasera: v['mcMedidaTrasera'],
+      mcLlantasMontadas: v['mcLlantasMontadas'],
+      mcCapacidadNominalKg: v['mcCapacidadNominalKg'],
+      mcCentroCargaMm: v['mcCentroCargaMm'],
+      mcAlturaMaxElevacion: v['mcAlturaMaxElevacion'],
+      mcTipoMastil: v['mcTipoMastil'],
+      mcLargoUnasMm: v['mcLargoUnasMm'],
+      mcDesplazadorLateral: v['mcDesplazadorLateral'],
+      mcVoltajeBateria: v['mcVoltajeBateria'],
+      mcCambioBateria: v['mcCambioBateria'],
+      seguridad: {
+        alarmaRetroceso: !!v['mcSegAlarmaRetroceso'],
+        luzRetroceso: !!v['mcSegLuzRetroceso'],
+        luzAzul: !!v['mcSegLuzAzul'],
+        cinturon: !!v['mcSegCinturon'],
+        fops: !!v['mcSegFops'],
+        extintor: !!v['mcSegExtintor'],
+        placaCapacidad: !!v['mcSegPlacaCapacidad'],
+        bocina: !!v['mcSegBocina']
+      }
+    });
+  }
+
+  private patchVacuumFieldsFromJson(data: Record<string, unknown>): void {
+    const keys = [
+      'vacModalidadUnidad', 'vacMedicionUso', 'vacKingPin', 'vacNumeroEjes', 'vacEjesMotrices', 'vacEjeLevantable',
+      'vacHorometroBomba', 'vacPesoBruto', 'vacSuspension', 'vacFrenos', 'vacPatasApoyo', 'vacNumeroCompartimentos',
+      'vacCapacidadTanqueBbl', 'vacMaterialTanque', 'vacEspesorParedMm', 'vacFluidosAutorizados', 'vacPresionVacioMax',
+      'vacMarcaModeloBomba', 'vacCaudalBombaCfm', 'vacAccionamientoBomba', 'vacMangueras', 'vacValvulaDescarga',
+      'vacTapaInspeccion', 'vacRecubrimientoInterno'
+    ];
+    const patch: Record<string, unknown> = {};
+    for (const k of keys) {
+      if (data[k] !== undefined) {
+        patch[k] = data[k];
+      }
+    }
+    const seg = data['seguridad'] as Record<string, boolean> | undefined;
+    if (seg) {
+      patch['vacSegAlivioPresion'] = !!seg['alivioPresion'];
+      patch['vacSegAlivioVacio'] = !!seg['alivioVacio'];
+      patch['vacSegRebosePrimario'] = !!seg['rebosePrimario'];
+      patch['vacSegReboseSecundario'] = !!seg['reboseSecundario'];
+      patch['vacSegVacuometro'] = !!seg['vacuometro'];
+      patch['vacSegArrestallamas'] = !!seg['arrestallamas'];
+      patch['vacSegPuestaTierra'] = !!seg['puestaTierra'];
+      patch['vacSegRomboNfpa'] = !!seg['romboNfpa'];
+      patch['vacSegKitAntiderrames'] = !!seg['kitAntiderrames'];
+      patch['vacSegGuardachoques'] = !!seg['guardachoques'];
+      patch['vacSegCintaReflectiva'] = !!seg['cintaReflectiva'];
+      patch['vacSegPasarelaBaranda'] = !!seg['pasarelaBaranda'];
+    }
+    this.vehicleForm.patchValue(patch);
+  }
+
+  private buildVacuumEspecificacionesJson(v: Record<string, unknown>): string {
+    return JSON.stringify({
+      profile: 'vacuum',
+      vacModalidadUnidad: v['vacModalidadUnidad'],
+      vacMedicionUso: v['vacMedicionUso'],
+      vacKingPin: v['vacKingPin'],
+      vacNumeroEjes: v['vacNumeroEjes'],
+      vacEjesMotrices: v['vacEjesMotrices'],
+      vacEjeLevantable: v['vacEjeLevantable'],
+      vacHorometroBomba: v['vacHorometroBomba'],
+      vacPesoBruto: v['vacPesoBruto'],
+      vacSuspension: v['vacSuspension'],
+      vacFrenos: v['vacFrenos'],
+      vacPatasApoyo: v['vacPatasApoyo'],
+      vacNumeroCompartimentos: v['vacNumeroCompartimentos'],
+      vacCapacidadTanqueBbl: v['vacCapacidadTanqueBbl'],
+      vacMaterialTanque: v['vacMaterialTanque'],
+      vacEspesorParedMm: v['vacEspesorParedMm'],
+      vacFluidosAutorizados: v['vacFluidosAutorizados'],
+      vacPresionVacioMax: v['vacPresionVacioMax'],
+      vacMarcaModeloBomba: v['vacMarcaModeloBomba'],
+      vacCaudalBombaCfm: v['vacCaudalBombaCfm'],
+      vacAccionamientoBomba: v['vacAccionamientoBomba'],
+      vacMangueras: v['vacMangueras'],
+      vacValvulaDescarga: v['vacValvulaDescarga'],
+      vacTapaInspeccion: v['vacTapaInspeccion'],
+      vacRecubrimientoInterno: v['vacRecubrimientoInterno'],
+      seguridad: {
+        alivioPresion: !!v['vacSegAlivioPresion'],
+        alivioVacio: !!v['vacSegAlivioVacio'],
+        rebosePrimario: !!v['vacSegRebosePrimario'],
+        reboseSecundario: !!v['vacSegReboseSecundario'],
+        vacuometro: !!v['vacSegVacuometro'],
+        arrestallamas: !!v['vacSegArrestallamas'],
+        puestaTierra: !!v['vacSegPuestaTierra'],
+        romboNfpa: !!v['vacSegRomboNfpa'],
+        kitAntiderrames: !!v['vacSegKitAntiderrames'],
+        guardachoques: !!v['vacSegGuardachoques'],
+        cintaReflectiva: !!v['vacSegCintaReflectiva'],
+        pasarelaBaranda: !!v['vacSegPasarelaBaranda']
+      }
+    });
+  }
+
+  onProfileFileSelected(payload: { event: Event; type: 'principal' | 'lateral' | 'interior' }): void {
+    this.onFileSelected(payload.event, payload.type);
+  }
+
 
   schematicAxleCount(): number {
     const id = this.vehicleForm.get('numeroEjeId')?.value;
@@ -275,7 +888,7 @@ export class NuevaFichaComponent implements OnInit {
     if (this.vehicleForm.valid && !this.catalogsLoading) {
       this.loading = true;
       this.error = '';
-      const v = this.vehicleForm.value;
+      const v = this.vehicleForm.getRawValue();
       const vehicleData: CreateVehicleRequest = {
         codigoEquipo: v.codigoEquipo,
         placa: v.placa,
@@ -312,6 +925,7 @@ export class NuevaFichaComponent implements OnInit {
         kmReencauche: v.kmReencauche || undefined,
         numeroRepuestos: v.numeroRepuestos,
         observaciones: v.observaciones || undefined,
+        especificaciones: this.buildEspecificacionesJson(v),
         businessRuc: this.businessRuc
       };
       const payload = vehicleData as CreateVehicleRequest & {

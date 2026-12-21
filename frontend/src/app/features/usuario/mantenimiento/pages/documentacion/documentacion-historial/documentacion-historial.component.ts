@@ -105,7 +105,9 @@ export class DocumentacionHistorialComponent implements OnInit, OnDestroy {
 
   actionLabel(e: FleetDocHistoryEntry): string {
     const note = (e.note || '').toLowerCase();
+    if (note.includes('sin renov')) return 'Histórico';
     if (note.includes('renov')) return 'Renovación';
+    if (note.includes('archiv') || note.includes('histórico') || note.includes('historico')) return 'Histórico';
     if (e.action === 'UPDATED') return 'Actualización';
     if (e.action === 'DELETED') return 'Eliminación';
     return e.action;
@@ -113,14 +115,22 @@ export class DocumentacionHistorialComponent implements OnInit, OnDestroy {
 
   actionBadgeClass(e: FleetDocHistoryEntry): string {
     if (e.action === 'DELETED') return 'doc-badge doc-badge--vencido';
-    if ((e.note || '').toLowerCase().includes('renov')) return 'doc-badge doc-badge--proximo';
+    const note = (e.note || '').toLowerCase();
+    if (note.includes('sin renov') || note.includes('archiv') || note.includes('histórico') || note.includes('historico')) {
+      return 'doc-badge doc-badge--neutral';
+    }
+    if (note.includes('renov')) return 'doc-badge doc-badge--proximo';
     if (e.action === 'UPDATED') return 'doc-badge doc-badge--proximo';
     return 'doc-badge doc-badge--neutral';
   }
 
   actionIcon(e: FleetDocHistoryEntry): string {
     if (e.action === 'DELETED') return 'fa-trash-alt';
-    if ((e.note || '').toLowerCase().includes('renov')) return 'fa-sync-alt';
+    const note = (e.note || '').toLowerCase();
+    if (note.includes('sin renov') || note.includes('archiv') || note.includes('histórico') || note.includes('historico')) {
+      return 'fa-archive';
+    }
+    if (note.includes('renov')) return 'fa-sync-alt';
     return 'fa-file-alt';
   }
 
