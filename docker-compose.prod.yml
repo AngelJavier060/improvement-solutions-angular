@@ -26,12 +26,15 @@ services:
       SMTP_USERNAME: ${SMTP_USERNAME:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       SMTP_FROM_NAME: ${SMTP_FROM_NAME:-Improvement Solutions}
+      BACKUP_REPORT_TOKEN: ${BACKUP_REPORT_TOKEN:-}
+      BACKUP_STATUS_FILE: ${BACKUP_STATUS_FILE:-/app/backup-status/backup-status.json}
       JAVA_OPTS: "${JAVA_OPTS:--Xms512m -Xmx2048m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom}"
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8082}:8081"
     volumes:
       - backend-uploads:/app/uploads
       - backend-logs:/app/logs
+      - /var/backups/improvement-solutions:/app/backup-status
     extra_hosts:
       - "host.docker.internal:host-gateway"
     labels:

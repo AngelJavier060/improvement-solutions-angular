@@ -4,6 +4,7 @@ import { Router, NavigationEnd } from '@angular/router';
 import { filter } from 'rxjs/operators';
 import { AuthService } from '../../../core/services/auth.service';
 import { UserAdminService } from './usuarios/user-admin.service';
+import { AdminBackupStatusService, BackupAlert, BackupStatusResponse } from '../../../services/admin-backup-status.service';
 import { environment } from '../../../../environments/environment';
 
 @Component({
@@ -26,10 +27,16 @@ export class DashboardAdminComponent implements OnInit {
   companyId: number | null = null;
   companyName: string = '';
 
+  backupStatus: BackupStatusResponse | null = null;
+  backupAlerts: BackupAlert[] = [];
+  backupLoading = false;
+  backupError = '';
+
   constructor(
     public router: Router,
     private authService: AuthService,
     private userAdminService: UserAdminService,
+    private backupStatusService: AdminBackupStatusService,
     private http: HttpClient
   ) { }
 
@@ -75,6 +82,10 @@ export class DashboardAdminComponent implements OnInit {
       const roles: string[] = user.roles || [];
       this.isSuperAdmin = roles.includes('ROLE_SUPER_ADMIN');
       this.isCompanyAdmin = roles.includes('ROLE_ADMIN') && !this.isSuperAdmin;
+
+      if (this.isSuperAdmin) {
+        this.loadBackupStatus();
+      }
 
       // Admin de empresa en /dashboard/admin → su pantalla de parámetros
       if (this.isCompanyAdmin && user.businesses && user.businesses.length > 0) {
@@ -188,5 +199,27 @@ export class DashboardAdminComponent implements OnInit {
     this.isSidebarOpen = !this.isSidebarOpen;
     // Guardar la preferencia del usuario
     this.saveSidebarPreference();
+  }
+
+  loadBackupStatus(): void {
+    this.backupLoading = true;
+    this.backupError = '';
+    this.backupStatusService.getStatus().subscribe({
+      next: (data) => {
+        this.backupStatus = data;
+        this.backupAlerts = data?.alerts || [];
+        this.backupLoading = false;
+      },
+      error: () => {
+        this.backupError = 'No se pudo cargar el estado de respaldos.';
+        this.backupLoading = false;
+      }
+    });
+  }
+
+  alertClass(level: string): string {
+    if (level === 'danger') return 'alert-danger';
+    if (level === 'warning') return 'alert-warning';
+    return 'alert-success';
   }
 }

@@ -147,6 +147,61 @@
           </div>
         </div>
 
+        <div class="dashboard-backups py-4" *ngIf="isSuperAdmin">
+          <div class="container">
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <h3 class="mb-0"><i class="fas fa-database me-2"></i>Respaldos del sistema</h3>
+              <button type="button" class="btn btn-outline-primary btn-sm" (click)="loadBackupStatus()" [disabled]="backupLoading">
+                <i class="fas fa-sync-alt me-1"></i> Actualizar
+              </button>
+            </div>
+            <p class="text-muted small mb-3">
+              Servidor en la nube (base + archivos) y copia en su PC los viernes. Si el equipo estaba apagado, aquí verá la alerta.
+            </p>
+            <div *ngIf="backupLoading" class="alert alert-light border">Cargando estado de respaldos…</div>
+            <div *ngIf="backupError" class="alert alert-warning">{{ backupError }}</div>
+            <ng-container *ngIf="!backupLoading && backupAlerts.length">
+              <div *ngFor="let a of backupAlerts" class="alert mb-2" [ngClass]="alertClass(a.level)" role="alert">
+                <i class="fas me-2" [ngClass]="{
+                  'fa-check-circle': a.level === 'success',
+                  'fa-exclamation-triangle': a.level === 'warning',
+                  'fa-times-circle': a.level === 'danger'
+                }"></i>
+                {{ a.text }}
+              </div>
+            </ng-container>
+            <div class="row g-3 mt-1" *ngIf="backupStatus as b">
+              <div class="col-md-4">
+                <div class="card border-0 shadow-sm h-100">
+                  <div class="card-body">
+                    <h6 class="text-muted">Servidor — base de datos</h6>
+                    <p class="mb-0 small">{{ b.serverDatabase?.message || '—' }}</p>
+                    <small class="text-muted" *ngIf="b.serverDatabase?.file">{{ b.serverDatabase?.file }}</small>
+                  </div>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="card border-0 shadow-sm h-100">
+                  <div class="card-body">
+                    <h6 class="text-muted">Servidor — PDF y fotos</h6>
+                    <p class="mb-0 small">{{ b.serverFiles?.message || '—' }}</p>
+                    <small class="text-muted" *ngIf="b.serverFiles?.file">{{ b.serverFiles?.file }}</small>
+                  </div>
+                </div>
+              </div>
+              <div class="col-md-4">
+                <div class="card border-0 shadow-sm h-100">
+                  <div class="card-body">
+                    <h6 class="text-muted">Copia en su PC</h6>
+                    <p class="mb-0 small">{{ b.localCopy?.message || 'Sin reporte aún' }}</p>
+                    <small class="text-muted" *ngIf="b.localCopy?.dbFile">{{ b.localCopy?.dbFile }}</small>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <div class="dashboard-stats py-5">
           <div class="container">
             <h3 class="mb-4">Estadísticas del Sistema</h3>
